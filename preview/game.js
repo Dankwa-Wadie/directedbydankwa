@@ -36,10 +36,12 @@ function start() {
     W = innerWidth; H = innerHeight; const r = devicePixelRatio || 1; cv.width = W * r; cv.height = H * r; g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
     document.documentElement.classList.add('fighting');
     const take = (+localStorage.getItem('finalcut-takes') || 12) + 1; localStorage.setItem('finalcut-takes', take);
+    const h1 = document.querySelector('h1').getBoundingClientRect(), sx = h1.left + h1.width / 2, sy = h1.top;
     const docH = document.documentElement.scrollHeight, eot = document.getElementById('eot').getBoundingClientRect();
     F = {
       t: 0, take, state: 'intro', stateT: 0, cam: 0, docH,
-      p: { x: 120, y: H - BAR - 40, vx: 0, vy: 0, h: 42, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0, warp: 0, scarf: Array.from({ length: 7 }, () => [120, H - 100]) },
+      spawn: { x: sx, y: sy - 24 },
+      p: { x: sx, y: sy, vx: 0, vy: 0, h: 42, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0, warp: 0, scarf: Array.from({ length: 7 }, () => [sx, sy - 25]) },
       weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity],
       // a fixed pair joins the top of the page to its end; slots 2 and 3 are the pair you place with the portal gun
       portals: [{ x: W - 70, y: H * 0.62, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: Math.min(W - 60, eot.right + 90), y: eot.top + eot.height / 2, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
@@ -203,7 +205,7 @@ function update(dt) {
   F.t += dt; F.stateT += dt; sayT -= dt; F.flash -= dt; F.shake -= dt; F.cool -= dt; F.blink -= dt;
   const e = F.eye, p = F.p;
   e.y = F.cam + H * 0.36;   // the god hangs over wherever you are on the page
-  if (F.state === 'intro') { e.open = Math.min(1, F.stateT / 1.6); if (F.stateT > 2.2) { F.state = 'fight'; F.stateT = 0; } }
+  if (F.state === 'intro') { e.open = Math.min(1, F.stateT / 1.6); if (F.stateT > 2.2) { F.state = 'fight'; F.stateT = 0; F.p.vx = 120; sfx('warp'); burst(F.spawn.x, F.spawn.y, 30, [ANSI.bcyn, BONE], '@%*.'); } }
   // eye behaviour: tracks you, blinks, then its pupil is wide for a moment (that's when it's vulnerable)
   if (F.state === 'fight') {
     const tx = Math.max(-1, Math.min(1, (p.x - e.x) / (W * 0.4))), ty = Math.max(-1, Math.min(1, (p.y - e.y) / (H * 0.4)));
@@ -372,8 +374,11 @@ function render() {
   F.shots.forEach((s) => { if (s.k === 'ink') txt('•', s.x, s.y, BONE, 14, 'center');
     if (s.k === 'reel') txt('◎', s.x, s.y, SAND, 18, 'center');
     if (s.k === 'apple') { txt('@', s.x, s.y, ANSI.bred, 20, 'center'); txt('`', s.x + 3, s.y - 12, ANSI.grn, 16, 'center'); } });
+  // the spawn portal: opens during the intro, the director steps out, then it closes
+  const sk = F.state === 'intro' ? Math.min(1, F.stateT / 0.8) : F.state === 'fight' ? Math.max(0, 1 - F.stateT / 0.6) : 0;
+  if (sk > 0) for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + F.t * 3; txt('@%#*+=-:'[(i + Math.floor(F.t * 8)) % 8], F.spawn.x + Math.cos(a) * 15 * sk, F.spawn.y + Math.sin(a) * PR * sk, ANSI.bcyn, 12, 'center'); }
   // you
-  if (F.state !== 'lost') {
+  if (F.state !== 'lost' && F.state !== 'intro') {
     for (let i = p.scarf.length - 1; i > 0; i--) { g.fillStyle = i % 2 ? ANSI.red : BLOOD; const [x, y] = p.scarf[i], s = 5 - i * 0.4; g.fillRect(x - s / 2, y - s / 2, s, s); }
     sprite(p);
     const a = Math.atan2(my() - (p.y - 25), mx() - p.x);   // arm and the gun in it, pointing at the cursor
