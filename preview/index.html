@@ -61,6 +61,15 @@ h1{margin-top:2px!important}
 @media (max-width:900px){#imagine{position:relative;right:auto;top:auto;width:100%;height:280px;display:none;margin:12px 0}#imagine.on{display:block}}
 #toast{position:fixed;left:18px;bottom:18px;z-index:7;max-width:min(560px,calc(100% - 36px));font:13px Menlo,monospace;color:var(--sand);background:rgba(0,0,0,.85);border:1px solid var(--line);padding:9px 12px;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
+.ansi-title{margin:0 0 6px;font-family:Menlo,monospace;line-height:1;letter-spacing:0;white-space:pre;background:linear-gradient(90deg,#ece6dc,#d8c9b0 40%,#b3262d);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;animation:flick 6s infinite steps(1)}
+@keyframes flick{0%,92%,100%{opacity:1}93%{opacity:.4}95%{opacity:.9}97%{opacity:.2}}
+.has-ansi{font-size:0!important;margin-top:26px!important}.has-ansi .ansi-title{font-size:7px}
+.sec{max-width:1100px;margin:30px auto 0;padding:0 20px;position:relative;z-index:1}
+canvas.develop{position:absolute;left:0;top:0;width:100%;z-index:3;pointer-events:none}
+#camera{font:12px/1.15 Menlo,monospace;color:var(--dim);margin:10px 0 24px;overflow:hidden;white-space:pre}
+#camera .rec{color:var(--blood)}
+@media (max-width:600px){#camera{font-size:8px}}
+#dust{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-bottom:22px}
 @media (prefers-reduced-motion:reduce){video{display:none}}
@@ -84,6 +93,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   </ul>
 </header>
 
+<h2 class="sec" data-ansi="SELECTED WORK"><span class="sr">Selected work</span></h2>
 <main id="work">
 <article>
   <video src="../media/last-signal.mp4" poster="../media/last-signal.jpg" autoplay muted loop playsinline aria-label="Last Signal gameplay"></video>
@@ -184,6 +194,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 </section>
 
 <footer>
+  <pre id="camera" aria-hidden="true"></pre>
   <div class="contact">
     <a href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356">LinkedIn</a>
     <a href="https://github.com/Dankwa-Wadie">GitHub</a>
@@ -195,5 +206,6 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <script src="eye-gl.js"></script>
 <script src="haunt.js"></script>
 <script src="imagine.js"></script>
+<script src="ascii-art.js"></script>
 </body>
 </html>

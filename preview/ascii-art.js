@@ -1,0 +1,121 @@
+// More ASCII/ANSI art: block-letter section titles, project clips that "develop" out of ANSI characters, and a film camera in the footer.
+(() => {
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ANSI16 = [[0,0,0],[205,49,49],[13,188,121],[229,229,16],[36,114,200],[188,63,188],[17,168,205],[229,229,229],
+  [102,102,102],[241,76,76],[35,209,139],[245,245,67],[59,142,234],[214,112,214],[41,184,219],[255,255,255]];
+const nearest = (r, g, b) => { let best = 0, bd = 1e9; ANSI16.forEach((c, i) => { const d = (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2; if (d < bd) { bd = d; best = i; } }); return ANSI16[best]; };
+
+// ---------- 1. block-letter titles: rasterise the word, then pair pixel rows into ▀ ▄ █ ----------
+function blockText(text) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), H = 14;
+  g.font = `bold ${H}px Menlo,monospace`; c.width = Math.ceil(g.measureText(text).width) + 2; c.height = H + 2;
+  g.font = `bold ${H}px Menlo,monospace`; g.textBaseline = 'top'; g.fillStyle = '#fff'; g.fillText(text, 1, 1);
+  const d = g.getImageData(0, 0, c.width, c.height).data, on = (x, y) => y < c.height && d[(y * c.width + x) * 4 + 3] > 110;
+  const lines = [];
+  for (let y = 0; y < c.height; y += 2) { let s = ''; for (let x = 0; x < c.width; x++) { const a = on(x, y), b = on(x, y + 1); s += a && b ? '█' : a ? '▀' : b ? '▄' : ' '; } lines.push(s.replace(/\s+$/, '')); }
+  while (lines.length && !lines[0]) lines.shift(); while (lines.length && !lines[lines.length - 1]) lines.pop();
+  return [lines.join('\n'), c.width];
+}
+document.querySelectorAll('[data-ansi], .info h2').forEach((el) => {
+  const [art, cols] = blockText((el.dataset.ansi || el.textContent).toUpperCase());
+  const pre = document.createElement('pre'); pre.className = 'ansi-title'; pre.setAttribute('aria-hidden', 'true'); pre.textContent = art;
+  pre.style.fontSize = `min(7px, calc((100vw - 48px) / ${cols} / 0.6))`;
+  el.classList.add('has-ansi'); el.prepend(pre);
+});
+
+// ---------- 2. project clips develop out of ANSI characters as they scroll into view ----------
+const CW = 6, CH = 10;
+function develop(card) {
+  const media = card.querySelector('video, .shots'); if (!media) return;
+  const cv = document.createElement('canvas'); cv.className = 'develop'; card.prepend(cv);
+  const w = media.clientWidth, h = media.clientHeight, r = devicePixelRatio || 1;
+  cv.width = w * r; cv.height = h * r; cv.style.height = h + 'px'; const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
+  const cols = Math.ceil(w / CW), rows = Math.ceil(h / CH), s = document.createElement('canvas'); s.width = cols; s.height = rows; const sg = s.getContext('2d');
+  const RAMP = ' .:-=+*#%@', t0 = performance.now();
+  g.font = `bold ${CH}px Menlo,monospace`; g.textBaseline = 'top';
+  (function frame(now) {
+    const p = Math.min(1, (now - t0) / 1600);
+    try {
+      if (media.tagName === 'VIDEO') sg.drawImage(media, 0, 0, cols, rows);
+      else media.querySelectorAll('img').forEach((im) => sg.drawImage(im, im.offsetLeft / w * cols, 0, im.clientWidth / w * cols, rows));
+    } catch (e) { /* frame not ready yet */ }
+    let d; try { d = sg.getImageData(0, 0, cols, rows).data; } catch (e) { cv.remove(); return; }   // media we can't read: skip the effect
+    const edge = p * rows;
+    g.clearRect(0, 0, w, h);
+    for (let y = Math.floor(edge); y < rows; y++) {
+      g.fillStyle = '#000'; g.fillRect(0, y * CH, w, CH);
+      for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4, L = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255;
+        const [cr, cg, cb] = nearest(d[i], d[i + 1], d[i + 2]); g.fillStyle = `rgb(${cr},${cg},${cb})`;
+        g.fillText(RAMP[Math.min(9, Math.floor(L * 10))] === ' ' ? '.' : RAMP[Math.min(9, Math.floor(L * 10))], x * CW, y * CH); }
+    }
+    g.fillStyle = 'rgba(236,230,220,.9)'; g.fillRect(0, edge * CH - 1, w, 2);   // the developing line
+    if (p < 1) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+if (!calm && 'IntersectionObserver' in window) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); develop(e.target); } }), { threshold: 0.45 });
+  document.querySelectorAll('main article').forEach((a) => io.observe(a));
+}
+
+// ---------- 3. a film camera in the footer: reels spin, REC blinks, film runs out of the lens ----------
+const cam = document.getElementById('camera');
+if (cam) {
+  function reel(a) {
+    const out = [];
+    for (let r = 0; r < 7; r++) { let s = '';
+      for (let c = 0; c < 15; c++) { const x = (c - 7) / 7, y = (r - 3) / 3.1, d = Math.hypot(x, y), t = Math.atan2(y, x);
+        let ch = ' ';
+        if (Math.abs(d - 1) < 0.17) ch = Math.abs(Math.sin(t)) > 0.92 ? '-' : Math.abs(Math.cos(t)) > 0.92 ? '|' : Math.sin(t) * Math.cos(t) > 0 ? '\\' : '/';
+        else if (d < 0.2) ch = 'O';
+        else if (d < 0.85) for (let k = 0; k < 3; k++) { let df = t - (a + k * 2.094); df = Math.atan2(Math.sin(df), Math.cos(df));
+          if (Math.abs(df) < 0.22 / d * 0.35) { const sa = a + k * 2.094, m = Math.abs(Math.tan(sa)); ch = m < 0.4 ? '-' : m > 2.5 ? '|' : Math.tan(sa) > 0 ? '\\' : '/'; } }
+        s += ch; }
+      out.push(s); }
+    return out;
+  }
+  const BODY = [
+    '  .==============================.',
+    '  |  REC #   SCENE 13  TAKE 13   |____',
+    '  |                              |    \\',
+    '  |      DIRECTED BY DANKWA      | () |@@@@',
+    '  |                              |____/',
+    "  '==============================''",
+    '         /\\              /\\',
+    '        /  \\            /  \\'];
+  let f = 0;
+  function draw() {
+    const a = calm ? 0.4 : f * 0.35, L = reel(a), R = reel(a + 1);
+    const film = '▯▮'.repeat(20).slice(f % 2, 30 + (f % 2));
+    const top = L.map((l, i) => '   ' + l + '   ' + R[i]);
+    const body = BODY.map((l) => l.replace('@@@@', film));
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    cam.innerHTML = esc(top.concat(body).join('\n')).replace('#', `<span class="rec">${f % 12 < 6 ? '●' : ' '}</span>`);
+    f++;
+  }
+  draw(); if (!calm) setInterval(() => { if (cam.getBoundingClientRect().top < innerHeight) draw(); }, 90);
+}
+
+// ---------- 4. disintegrate: turn any canvas into ASCII dust that blows away left to right ----------
+let dcv, dg, dust = [], dRaf = 0;
+window.Dust = function (src, rect) {
+  if (calm) return;
+  if (!dcv) { dcv = document.createElement('canvas'); dcv.id = 'dust'; document.body.appendChild(dcv); }
+  const r = devicePixelRatio || 1; dcv.width = innerWidth * r; dcv.height = innerHeight * r; dg = dcv.getContext('2d'); dg.setTransform(r, 0, 0, r, 0, 0);
+  const cw = 7, ch = 9, cols = Math.ceil(rect.width / cw), rows = Math.ceil(rect.height / ch);
+  const s = document.createElement('canvas'); s.width = cols; s.height = rows; const sg = s.getContext('2d'); sg.drawImage(src, 0, 0, cols, rows);
+  const d = sg.getImageData(0, 0, cols, rows).data, now = performance.now();
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4, L = (d[i] + d[i + 1] + d[i + 2]) / 765;
+    dust.push({ x: rect.left + x * cw, y: rect.top + y * ch, c: `${d[i]},${d[i + 1]},${d[i + 2]}`, ch: '@%#*+=-:. '[Math.min(9, Math.floor(L * 10))] || '.',
+      t0: now + ((x / cols) * 0.55 + Math.random() * 0.25) * 1000, vx: 40 + Math.random() * 140, vy: -20 - Math.random() * 90, life: 0.7 + Math.random() * 0.6 }); }
+  cancelAnimationFrame(dRaf); dRaf = requestAnimationFrame(tick);
+};
+function tick(now) {
+  dg.clearRect(0, 0, innerWidth, innerHeight); dg.font = 'bold 9px Menlo,monospace'; dg.textBaseline = 'top';
+  dust = dust.filter((p) => { const k = (now - p.t0) / 1000;
+    if (k > p.life) return false;
+    const e = Math.max(0, k), a = k < 0 ? 1 : 1 - e / p.life;
+    dg.fillStyle = `rgba(${p.c},${a})`; dg.fillText(k < 0 ? p.ch : '.:*'[Math.floor(e * 7) % 3], p.x + p.vx * e + 30 * e * e, p.y + p.vy * e - 40 * e * e);
+    return true; });
+  if (dust.length) dRaf = requestAnimationFrame(tick); else dg.clearRect(0, 0, innerWidth, innerHeight);
+}
+})();

@@ -14,26 +14,39 @@ let g, W, H, t0 = 0, raf = 0, shown = false;
 function fit() { const r = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * r; cv.height = H * r; g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); }
 const hash = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
 
-// one ASCII apple: a slightly squashed sphere, lit from the top left, with streaks that turn as it spins
+// one ASCII apple, ray-traced in 3D: it spins about a tilted axis, so the stem and leaf circle the top
+// and the bite cuts a real notch in the outline as it comes round
+const TILT = 0.45, BITE = [0.92, 0.12, 0], RB = 0.5, LIGHT = (() => { const l = [-0.5, 0.6, 0.65], n = Math.hypot(...l); return l.map((v) => v / n); })();
+function toView(o, a) { const [x, y, z] = o, x1 = x * Math.cos(a) + z * Math.sin(a), z1 = -x * Math.sin(a) + z * Math.cos(a);
+  return [x1, y * Math.cos(TILT) - z1 * Math.sin(TILT), y * Math.sin(TILT) + z1 * Math.cos(TILT)]; }
+function toObj(v, a) { const [x, y, z] = v, y1 = y * Math.cos(TILT) + z * Math.sin(TILT), z1 = -y * Math.sin(TILT) + z * Math.cos(TILT);
+  return [x * Math.cos(a) - z1 * Math.sin(a), y1, x * Math.sin(a) + z1 * Math.cos(a)]; }
 function apple(cx, cy, R, ang, red) {
-  const cw = Math.max(3, R / 7), ch = cw * 1.6; g.font = `bold ${ch * 1.05}px Menlo,monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (let y = -R * 1.05; y <= R * 1.05; y += ch) for (let x = -R * 1.1; x <= R * 1.1; x += cw) {
-    const u = x / (R * 1.08), v = y / R + 0.12 * Math.exp(-((x / R) ** 2) * 6) * (y < 0 ? 1 : -0.6);   // dimples top and bottom
-    const r2 = u * u + v * v; if (r2 > 1) continue;
-    const nz = Math.sqrt(1 - r2), nx = u, ny = -v;
-    const ox = nx * Math.cos(ang) - nz * Math.sin(ang), oz = nx * Math.sin(ang) + nz * Math.cos(ang);
-    const lon = Math.atan2(ox, oz), streak = 0.5 + 0.5 * Math.sin(lon * 7 + ny * 3);
-    let L = Math.max(0, -0.45 * nx + 0.55 * ny + 0.7 * nz) * (0.7 + 0.45 * streak);
-    // a bite out of one side: it swings round as the apple spins, so you can see it turn
-    const bd = Math.hypot(ox - 0.95, ny - 0.05, oz);
-    if (bd < 0.55) { g.fillStyle = red ? '#d9a77a' : '#9a8a7a'; g.fillText(bd > 0.45 ? '(' : '.', cx + x, cy + y); continue; }
-    if (Math.exp(-((nx + 0.38) ** 2 + (ny - 0.42) ** 2) / 0.02) > 0.5) L = 1.2;   // glossy highlight
-    const ink = Math.min(1, Math.max(0, 1 - L) * 1.1 + 0.08);
-    g.fillStyle = red ? RED : INK; g.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(ink * RAMP.length))], cx + x, cy + y);
+  const cw = Math.max(3, R / 7.5), ch = cw * 1.6; g.font = `bold ${ch * 1.05}px Menlo,monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const cb = toView(BITE, ang);
+  for (let py = -R * 1.05; py <= R * 1.05; py += ch) for (let px = -R * 1.05; px <= R * 1.05; px += cw) {
+    const x = px / R, y = -py / R, r2 = x * x + y * y; if (r2 >= 1) continue;
+    let p = [x, y, Math.sqrt(1 - r2)], n = p, flesh = false;
+    if (Math.hypot(p[0] - cb[0], p[1] - cb[1], p[2] - cb[2]) < RB) {          // the ray enters the bite
+      const d2 = (x - cb[0]) ** 2 + (y - cb[1]) ** 2; if (d2 >= RB * RB) continue;
+      p = [x, y, cb[2] - Math.sqrt(RB * RB - d2)];
+      if (Math.hypot(...p) >= 1) continue;                                      // straight through: a notch in the outline
+      n = [(cb[0] - p[0]) / RB, (cb[1] - p[1]) / RB, (cb[2] - p[2]) / RB]; flesh = true;
+    }
+    const o = toObj(n, ang), streak = 0.5 + 0.5 * Math.sin(Math.atan2(o[0], o[2]) * 7 + o[1] * 3);
+    let L = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) * 0.85 + 0.12;
+    if (!flesh) { L *= 0.72 + 0.4 * streak; if (o[1] > 0.9) L *= 0.45; }       // skin streaks, dimple round the stem
+    if (!flesh && Math.exp(-((n[0] + 0.35) ** 2 + (n[1] - 0.45) ** 2) / 0.018) > 0.5) L = 1.3;   // glossy highlight
+    const ink = Math.min(1, Math.max(0, 1 - L) * 1.15 + 0.06);
+    g.fillStyle = flesh ? (red ? '#c98a4a' : '#8a7560') : red ? RED : INK;
+    g.fillText(flesh ? ':;.'[Math.floor(Math.min(.99, ink) * 3)] : RAMP[Math.min(RAMP.length - 1, Math.floor(ink * RAMP.length))], cx + px, cy + py);
   }
-  // stem and a leaf that swings round as the apple turns
-  g.fillStyle = INK; g.fillText('|', cx, cy - R * 1.12); g.fillText('/', cx + cw * .6, cy - R * 1.12 - ch * .8);
-  const lx = Math.cos(ang) * R * 0.38; if (Math.sin(ang) > -0.3) g.fillText('~', cx + lx + cw, cy - R * 1.05);
+  // stem and leaf live in the apple's own space, so they swing round and hide behind it
+  const hidden = (v) => v[2] < 0 && v[0] * v[0] + v[1] * v[1] < 1;
+  g.fillStyle = INK;
+  for (let k = 0; k <= 1; k += 0.25) { const v = toView([0.08 * k, 0.88 + 0.42 * k, 0], ang); if (!hidden(v)) g.fillText(k < .5 ? '|' : '/', cx + v[0] * R, cy - v[1] * R); }
+  g.fillStyle = red ? '#2f7d32' : INK;
+  for (const [a, b] of [[0.18, 1.08], [0.3, 1.13], [0.42, 1.12], [0.52, 1.06]]) { const v = toView([a, b, 0.06], ang); if (!hidden(v)) g.fillText(a < .45 ? '@' : '~', cx + v[0] * R, cy - v[1] * R); }
 }
 
 const SLOTS = [[0, 0, 1]].concat(Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2 + 0.5; return [Math.cos(a) * 0.98, Math.sin(a) * 0.86, 0.4 + 0.06 * hash(i)]; }));
@@ -70,7 +83,8 @@ function draw(now) {
 }
 
 function show() { if (shown) return; shown = true; panel.classList.add('on'); fit(); t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
-function hide() { shown = false; panel.classList.remove('on'); cancelAnimationFrame(raf); }
+function hide() { if (shown && window.Dust) { panel.style.transition = 'none'; Dust(cv, cv.getBoundingClientRect()); setTimeout(() => (panel.style.transition = ''), 50); }
+  shown = false; panel.classList.remove('on'); cancelAnimationFrame(raf); }
 let timer;
 [trigger, lede].forEach((el) => {
   el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') timer = setTimeout(show, 250); });
