@@ -27,7 +27,7 @@ const SCENE = `#version 300 es
 precision highp float;
 uniform vec2 uRes; uniform float uT, uER, uOpen, uTear, uPh, uRun, uAir, uJet, uSq, uBlink, uHit;
 uniform vec3 uCam, uFwd, uRight, uUp, uE, uG, uP, uF, uAim, uPage, uPageN, uBeret, uClipP, uClipN;
-uniform float uReach, uClipOn, uForm, uFlesh, uDome; uniform vec4 uSpk[6];   // root reach 0..1; spikes: x, z, height, radius
+uniform float uReach, uClipOn, uForm, uFlesh, uDome; uniform vec4 uSpk[6]; uniform vec4 uTg; uniform float uTgH;   // root reach 0..1; spikes: x, z, height, radius
 out vec4 o;
 const vec3 KEY = normalize(vec3(.35, .8, .45));
 const float FLOOR_R = 20.; const vec2 NF = vec2(.05, 120.);
@@ -89,6 +89,9 @@ vec2 map(vec3 p) {
     float w = sin(u * .8 - uT * 2.4 + fi * 1.7) * (.15 + .6 * k) + .25 * sin(u * 1.9 + uT * 3.1 + fi) * k, lf = (.5 + .5 * sin(u * .7 - uT * 1.6 + fi * 2.3)) * 1.1 * k * k;
     vec3 q = p - vec3(sd.x * w, lf, sd.y * w);
     rt = min(rt, .7 * sdCap(q, vec3(c.x * uER * 1.1 + uE.x, .5, c.y * uER * 1.1 + uE.z), vec3(c.x * R1 + uE.x, -.12, c.y * R1 + uE.z), mix(.34, .2, clamp((length(p.xz - uE.xz) - uER) / R1, 0., 1.)))); }
+  if (uTgH > 0.) { vec2 a = uTg.xy, b = uTg.zw, ab = b - a; float L = length(ab), u = clamp(dot(p.xz - a, ab) / (L * L), 0., 1.); vec2 sd = vec2(-ab.y, ab.x) / L;   // the grabbing tentacle
+    float w = sin(u * L * .9 - uT * 9.) * .35 * u * (1. - u) * 4.; vec3 q = p - vec3(sd.x * w, 0., sd.y * w);
+    rt = min(rt, .7 * sdCap(q, vec3(a.x, .6, a.y), vec3(b.x, uTgH, b.y), mix(.42, .16, u))); }
   // and the spikes it drives up through the floor, anywhere
   for (int i = 0; i < 6; i++) { vec4 s = uSpk[i]; if (s.z > .02) rt = min(rt, sdRoundCone(p - vec3(s.x, -.3, s.y), s.w, .04, s.z + .3)); }
   U(r, rt, 5.);
@@ -314,7 +317,7 @@ let ER = 3.2; const EYE = [0, 5.4, 0], PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE =
 const keys = {}; let S;
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: false, cy: Math.PI, cp: 0.12, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1], target: [0, 5, 0],
   finish: null, final: 0, formT: 0, form: 0, flesh: 0, grab: null, boss: { stun: 0, hp: BOSS_HP, phase: 1, orbT: 3, lasT: 6, waveT: 8, spkT: 5, laser: null, glare: 0, daze: 0, dazeCD: 0, reach: 0, guard: 0, guardT: 6, gdir: [0, 0, 1], nodes: null }, spikes: [], eyeP: [0, 0], eyeTo: [0, 0], moveT: 5, lunge: 0, lungeWarn: 0, reels: 6, picks: [], pickT: 8, arenaR: 18.9, php: 100, ihit: 0, shots: [], haz: [], fx: [], booms: [], splats: [], pops: [], portals: [null, null], portalNext: 0, ptCool: 0,
-  cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, dash: 3, fightT: 0, diff0: null, win: 0, dead: 0 }; ER = 3.2; S.squeeze = null; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0; }
+  cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, dash: 3, fightT: 0, diff0: null, win: 0, dead: 0 }; ER = 3.2; S.squeeze = null; S.tg = null; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0; }
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
 addEventListener('mousemove', (e) => { if (document.pointerLockElement) { S.cy -= e.movementX * 0.0026; S.cp = Math.max(-0.45, Math.min(0.75, S.cp - e.movementY * 0.0022)); } else if (e.buttons) mdx += e.movementX; });
@@ -388,7 +391,7 @@ function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no war
   if ((B.forb -= dt * S.ramp) <= 0) { B.forb = 1.7; const pu = add(S.eye, mul(S.G, ER)); for (let i = 0; i < 3; i++) { const d = nrm(add(sub(P, pu), [(i - 1) * 2.2, 0, (1 - i) * 1.4])); S.haz.push({ k: 'orb', p: [...pu], v: mul(d, 10), t: 0, psy: 1 }); } sfx('charge'); }
   if (!S.grab && (B.fgrab -= dt * S.ramp) <= 0) { B.fgrab = 6.5; S.grab = { x: P[0], z: P[2], t: 0 }; sfx('open'); }
   if (S.grab) { const G = S.grab; G.t += dt;
-    if (G.t >= 0.5 && !G.done) { G.done = 1; if (Math.hypot(P[0] - G.x, P[2] - G.z) < 1.7 && p.roll <= 0) { hurtMe(25); p.vy = 15; p.ground = false; S.shake = 0.6; spark(P, [2.5, 0.8, 4], 20, 8); } else stunBoss(3, 'YOU SLIPPED ITS GRIP'); }
+    if (G.t >= 0.5 && !G.done) { G.done = 1; if (Math.hypot(P[0] - G.x, P[2] - G.z) < 1.7 && p.roll <= 0) { hurtMe(25); p.vy = 15; p.ground = false; S.shake = 0.6; spark(P, [2.5, 0.8, 4], 20, 8); } else if (p.roll > 0) stunBoss(3, 'YOU SLIPPED ITS GRIP'); }
     if (G.t > 0.9) S.grab = null; } }
 // the god and your portals. drifting, it goes round them. charging, it hits one: with the other open it's squeezed in
 // and pushed out the far side, dazed; with only one open there's nowhere to go, so it smashes the portal and stops
@@ -422,7 +425,32 @@ const rootR1 = () => ER * 2.7 + (19.2 - ER * 2.7) * S.boss.reach;
 const nodePos = (n) => { const a = n.i / 6 * Math.PI * 2 + 0.3 + Math.sin(S.t * 0.3 + n.i) * 0.04 * S.boss.reach, L = rootR1() - ER * 1.1, u = L * 0.5, k = 0.5, c = [Math.cos(a), Math.sin(a)], sd = [-c[1], c[0]];   // ride the same wave the shader bends the root with
   const w = Math.sin(u * 0.8 - S.t * 2.4 + n.i * 1.7) * (0.15 + 0.6 * k) + 0.25 * Math.sin(u * 1.9 + S.t * 3.1 + n.i) * k, lf = (0.5 + 0.5 * Math.sin(u * 0.7 - S.t * 1.6 + n.i * 2.3)) * 1.1 * k * k, r = ER * 1.1 + u;
   return [c[0] * r + sd[0] * w + S.eye[0], 0.4 + 0.5 * k + lf, c[1] * r + sd[1] * w + S.eye[2]]; };
-function hitNode(o) { const B = S.boss; if (!B.nodes || o.k === 'orb' || o.k === 'portal') return false;
+// the tentacle grab: one root rears, glows, then lashes out along the floor. dash through it at the last instant and it
+// sticks in the floor (shoot the glowing tip: stunned); get caught and it lifts you and slams you; send it through a portal and it whips the god
+function tgTip() { const T = S.tg; if (T.ph === 'warn') return [T.a[0] + T.d[0] * 1.5, 0.6 + 2.4 * Math.min(1, T.t / 0.4), T.a[1] + T.d[1] * 1.5];
+  return [T.a[0] + T.d[0] * T.L, T.ph === 'hold' ? 0.4 + 3 * Math.min(1, T.t / 0.5) : 0.35, T.a[1] + T.d[1] * T.L]; }
+function tentacle(dt) {
+  const B = S.boss, p = S.p, P = pos(p);
+  if (!S.tg) { if (S.final || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) return;
+    if ((B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) > 0) return; B.tgT = [0, 9, 7, 5.5][B.phase];
+    const ang = Math.atan2(P[2] - S.eye[2], P[0] - S.eye[0]) + (Math.random() - 0.5) * 0.6, a = [S.eye[0] + Math.cos(ang) * ER * 1.1, S.eye[2] + Math.sin(ang) * ER * 1.1];
+    S.tg = { ph: 'warn', t: 0, a, d: [0, 0], L: 1.5 }; sfx('open'); }
+  const T = S.tg; T.t += dt;
+  if (T.ph === 'warn') { const dx = P[0] - T.a[0], dz = P[2] - T.a[1], d = Math.hypot(dx, dz) || 1; T.d = [dx / d, dz / d]; T.reach = Math.min(16, d + 3);   // it tracks you while it rears
+    if (Math.random() < 0.6) spark(tgTip(), [4, 1.2, 0.5], 1, 3, 0.3); if (T.t > 0.6) { T.ph = 'lunge'; T.t = 0; sfx('boom'); } return; }
+  if (T.ph === 'lunge') { const L0 = T.L; T.L = Math.min(T.reach, T.L + 42 * dt);
+    for (let i = 0; i < 2; i++) { const q = S.portals[i], o = S.portals[1 - i]; if (q && o && Math.hypot(T.a[0] + T.d[0] * T.L - q.p[0], T.a[1] + T.d[1] * T.L - q.p[2]) < 1.6) {
+      S.tg = null; spark(o.p, [3, 1, 3.6], 20, 7); stunBoss(2.5, 'IT WHIPPED ITSELF'); hurtBoss(40, add(S.eye, [0, ER, 0])); return; } }
+    const u = (P[0] - T.a[0]) * T.d[0] + (P[2] - T.a[1]) * T.d[1], side = Math.abs((P[0] - T.a[0]) * T.d[1] - (P[2] - T.a[1]) * T.d[0]);
+    if (u > L0 - 1 && u < T.L + 0.6 && side < 1.1 && p.y < 1.6) { if (p.roll > 0) T.dodged = 1; else if (!T.dodged && S.ihit <= 0) { T.ph = 'hold'; T.t = 0; T.L = Math.max(1.5, u); sfx('crack'); } }
+    if (T.ph === 'lunge' && T.L >= T.reach) { if (T.dodged) { T.ph = 'stuck'; T.t = 0; S.pops.push({ p: tgTip(), v: 0, txt: 'PERFECT DODGE · SHOOT THE TIP', t: 0 }); } else { T.ph = 'back'; T.t = 0; } } return; }
+  if (T.ph === 'hold') { const b = tgTip(); p.th = Math.atan2(b[2], b[0]); p.r = Math.hypot(b[0], b[2]); p.y = b[1] - 0.4; p.vy = 0; p.ground = false;   // wrapped and lifted
+    if (T.t > 0.7) { S.ihit = 0; hurtMe(30); p.y = 0; p.vy = 0; p.ground = true; S.shake = 0.9; spark([b[0], 0.1, b[2]], [3, 0.8, 0.5], 30, 9); sfx('boom'); T.ph = 'back'; T.t = 0; } return; }   // and slammed
+  if (T.ph === 'stuck') { if (T.t > 2) { T.ph = 'back'; T.t = 0; } return; }
+  T.L -= 30 * dt; if (T.L <= 1.5) S.tg = null; }
+function hitTip(o) { const T = S.tg; if (!T || T.ph !== 'stuck' || o.k === 'orb' || o.k === 'portal' || len(sub(o.p, tgTip())) > 1) return false;
+  S.tg.ph = 'back'; S.tg.t = 0; sfx('crack'); spark(o.p, [4, 1.2, 0.5], 24, 8); stunBoss(3, 'PINNED'); return true; }
+function hitNode(o) { if (hitTip(o)) return true; const B = S.boss; if (!B.nodes || o.k === 'orb' || o.k === 'portal') return false;
   for (const n of B.nodes) if (n.hp > 0 && len(sub(o.p, nodePos(n))) < 0.75) { const q = nodePos(n); n.hp -= o.k === 'reel' ? 30 : 6; spark(q, [4, 2.4, 0.6], 6, 4);
     if (n.hp <= 0) { sfx('crack'); S.shake = 0.3; spark(q, [4, 1.5, 0.4], 26, 8, 0.9, 0.1); S.picks.push({ p: [q[0], 0.4, q[2]], n: 2 }); S.pops.push({ p: q, v: 0, txt: `ROOT NODE ${B.nodes.filter((m) => m.hp > 0).length ? 'BROKEN' : 'BROKEN · IT CAN BLEED NOW'}`, t: 0 }); }
     if (o.k === 'reel') impact(o, o.p, false); return true; } return false; }
@@ -495,13 +523,14 @@ function fight(dt) {
   if (S.final && S.formT > 3 && B.hp > 0 && S.php > 0 && !S.finish && B.daze <= 0 && B.stun <= 0) finalAttacks(dt, P);
   if (S.finish) finishStep(dt);
   if (S.squeeze) squeezeStep(dt);
+  tentacle(dt);
   if (B.hp > 0 && S.php > 0 && S.t > 4 && B.daze <= 0 && B.stun <= 0 && !S.squeeze) {
     if ((S.moveT -= dt) <= 0) { S.moveT = 3.5 + Math.random() * 2.5; S.lunge = 0;
       if (B.phase >= 2 && !S.final && Math.random() < (B.phase === 3 ? 0.55 : 0.35)) { const d = nrm([P[0] - S.eyeP[0], 0, P[2] - S.eyeP[1]]); S.eyeTo = [P[0] - d[0] * ER * 0.9, P[2] - d[2] * ER * 0.9]; S.lungeWarn = 0.8; S.lunge = 1; sfx('charge'); }
       else { const a = Math.random() * 6.283, r = 2 + Math.random() * 5; S.eyeTo = [Math.cos(a) * r, Math.sin(a) * r]; } }
     { const L = Math.hypot(S.eyeTo[0], S.eyeTo[1]); if (L > 9) S.eyeTo = [S.eyeTo[0] * 9 / L, S.eyeTo[1] * 9 / L]; }
     S.lungeWarn -= dt; const sp = S.lunge ? (S.lungeWarn > 0 ? 0 : 11) : [0, 1.2, 1.8, 3.4][B.phase] * S.ramp, dx = S.eyeTo[0] - S.eyeP[0], dz = S.eyeTo[1] - S.eyeP[1], dd = Math.hypot(dx, dz);
-    if (dd > 0.05) { const m = Math.min(dd, sp * dt); S.eyeP = [S.eyeP[0] + dx / dd * m, S.eyeP[1] + dz / dd * m]; portalBump(); } else { if (S.lunge && S.lungeWarn <= 0) stunBoss(3.5, 'MISSED YOU'); S.lunge = 0; } }
+    if (dd > 0.05) { const m = Math.min(dd, sp * dt); S.eyeP = [S.eyeP[0] + dx / dd * m, S.eyeP[1] + dz / dd * m]; portalBump(); } else { if (S.lunge && S.lungeWarn <= 0) B.stun = Math.max(B.stun, 0.5); S.lunge = 0; } }
   { const dx = P[0] - S.eyeP[0], dz = P[2] - S.eyeP[1], dd = Math.hypot(dx, dz) || 1, min = S.form ? 1.1 : ER * 1.45;   // you can't stand inside it; a charge that reaches you hits hard
     if (dd < min && p.y < 6) { const np = [S.eyeP[0] + dx / dd * min, S.eyeP[1] + dz / dd * min]; p.th = Math.atan2(np[1], np[0]); p.r = Math.hypot(np[0], np[1]); if (S.lunge && S.lungeWarn <= 0) { hurtMe(22); p.vy = Math.max(p.vy, 7); S.lunge = 0; } } }
   // ---- the spike wall ----
@@ -539,7 +568,7 @@ function fight(dt) {
       L.gp = [Math.cos(th) * L.r, 0.05, Math.sin(th) * L.r]; L.live = L.t > 1.1;
       if (L.live && Math.hypot(P[0] - L.gp[0], P[2] - L.gp[2]) < 0.9 && p.y < 1.3) hurtMe(25);
       if (L.live && Math.random() < 0.5) spark(L.gp, [4, 0.7, 0.4], 1, 4, 0.4);
-      if (L.t > 2.9) { B.laser = null; stunBoss(3, 'SPENT'); } }   // the sweep wears it out
+      if (L.t > 2.9) { B.laser = null; B.stun = Math.max(B.stun, 0.5); } }   // the sweep wears it out
   }
   for (const s of S.spikes) {   // 0.9s of warning (a crack glowing on the floor), a burst up, a hold, back down
     s.t += dt; const w = s.w || 0.9, k = s.t < w ? 0 : s.t < w + 0.15 ? (s.t - w) / 0.15 : s.t < w + 0.95 ? 1 : Math.max(0, 1 - (s.t - w - 0.95) / 0.3); s.h = s.H * k;
@@ -576,6 +605,7 @@ function drawFight(mu, one) {
   if (S.form) for (let i = 0; i < 3; i++) { const c = add(S.eye, [0, -0.9 - i * 0.45, 0]), r = 0.75 + i * 0.25; draw(RING, M4.mul(orient(c, [Math.sin(S.t + i) * 0.25, 1, Math.cos(S.t * 0.7 + i) * 0.25], [r, r, 0.5]), M4.Rz(S.t * (1 + i * 0.5))), [2.2, 0.6, 3.8].map((v) => v * (0.6 + 0.4 * Math.sin(S.t * 4 + i)))); }   // it holds itself up with its mind
   if (S.grab && S.grab.t < 0.6) { const k = 1 - S.grab.t / 0.6; draw(RING, orient([S.grab.x, 0.06, S.grab.z], [0, 1, 0], [1.7 + k, 1.7 + k, 1]), [2.6, 0.7, 4]); draw(DISC, orient([S.grab.x, 0.03, S.grab.z], [0, 1, 0], [1.7, 1.7, 1]), [0.5, 0.15, 0.8]); }   // the psychic grab closing on you
   if (S.lungeWarn > 0) draw(DISC, orient([S.eyeP[0], 0.03, S.eyeP[1]], [0, 1, 0], [ER * 1.6, ER * 1.6, 1]), [3 + Math.sin(S.t * 30), 0.3, 0.25]);   // it's about to charge
+  if (S.tg && S.tg.ph !== 'back') { const k = S.tg.ph === 'stuck' ? 0.55 + 0.15 * Math.sin(S.t * 10) : 0.35; draw(SPH, orient(tgTip(), [0, 0, 1], [k, k, k]), [4, 1.2, 0.5]); }
   if (B.nodes) for (const n of B.nodes) if (n.hp > 0) { const q = nodePos(n), k = 1 + 0.12 * Math.sin(S.t * 6 + n.i); draw(SPH, orient(q, [0, 0, 1], [0.5 * k, 0.5 * k, 0.5 * k]), [4, 2.2, 0.5]); }
   if (B.guard > 0) { const q = add(S.eye, mul(B.gdir, ER * 1.12)); draw(RING, orient(q, B.gdir, [ER * 0.75, ER * 0.75, 1]), [2.6, 2.6, 2.8]); }   // a ward ring over its front while it guards
   if (S.arenaR < 18.85) for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, h = 2.4 + 0.8 * Math.sin(i * 2.3); draw(CONE, orient([Math.cos(a) * S.arenaR, -0.1, Math.sin(a) * S.arenaR], [0, 1, 0], [0.55, 0.55, h]), [0.35, 0.05, 0.07]); }
@@ -655,7 +685,7 @@ function render(dt) {
   const fwd = nrm(sub(S.cam.to, S.cam.at)), rt = nrm(cross(fwd, [0, 1, 0])), up = cross(rt, fwd), u = SC.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(SC.p);
   gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, S.t < 3.2 ? Math.min(2.6, Math.max(0, (S.t - 0.4) * 4)) : 2.6 + (S.t - 3.2) * 5);   // after you're through, the tear eats the page
-  gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); gl.uniform1f(u.uDome, S.final ? Math.min(1, Math.max(0, (S.formT - 1.5) / 2.5)) : 0); gl.uniform1f(u.uClipOn, 0);
+  gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); { const T = S.tg; if (T) { const b = tgTip(); gl.uniform4f(u.uTg, T.a[0], T.a[1], b[0], b[2]); gl.uniform1f(u.uTgH, b[1]); } else gl.uniform1f(u.uTgH, 0); } gl.uniform1f(u.uDome, S.final ? Math.min(1, Math.max(0, (S.formT - 1.5) / 2.5)) : 0); gl.uniform1f(u.uClipOn, 0);
   { const sp = new Float32Array(24); S.spikes.slice(0, 6).forEach((s, i) => sp.set([s.x, s.z, s.h, 0.55], i * 4)); gl.uniform4fv(u['uSpk[0]'], sp); }
   gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
   gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, S.hit || 0);
@@ -722,7 +752,7 @@ function render(dt) {
     for (const q of S.pops) { const s = proj(q.p); if (s) txt(g, q.txt || (q.crit ? `${Math.round(q.v)}!` : `${Math.round(q.v)}`), s[0], s[1] - q.t * 40, q.txt ? '#ffd86a' : q.crit ? '#ff5a4a' : BONE, q.crit || q.txt ? 16 : 12, 'center'); }
     if (!document.pointerLockElement && !S.win && S.php > 0 && !S.paused && !S.finish) txt(g, 'CLICK TO START · mouse locks to the camera · ESC pauses', V.W / 2, V.H / 2 + 60, '#888', 12, 'center');
     if (B.stun > 0) txt(g, `STUNNED ${B.stun.toFixed(1)}s · HIT IT NOW`, V.W / 2, 124, '#ffd86a', 14, 'center');
-    const danger = S.php > 0 && !S.finish && ((S.lungeWarn > 0) || (B.laser && B.laser.t < 1.1) || (S.grab && S.grab.t < 0.5) || S.spikes.some((s) => s.t < (s.w || 0.9) && Math.hypot(s.x - pos(p)[0], s.z - pos(p)[2]) < 1.6));
+    const danger = S.php > 0 && !S.finish && ((S.lungeWarn > 0) || (B.laser && B.laser.t < 1.1) || (S.grab && S.grab.t < 0.5) || (S.tg && (S.tg.ph === 'warn' || S.tg.ph === 'lunge')) || S.spikes.some((s) => s.t < (s.w || 0.9) && Math.hypot(s.x - pos(p)[0], s.z - pos(p)[2]) < 1.6));
     if (danger && Math.sin(S.t * 22) > -0.3) txt(g, 'DODGE!', V.W / 2, V.H * 0.62, '#ff5a4a', 26, 'center');   // like the Ben 10 dodge prompt
     if (S.finish) { const F = S.finish, st = FIN[F.step], cx = V.W / 2, cy2 = V.H * 0.66;
       txt(g, `FINISH IT · ${F.step + 1}/3`, cx, cy2 - 54, '#888', 12, 'center'); txt(g, st.txt, cx, cy2 - 24, BONE, 20, 'center');
