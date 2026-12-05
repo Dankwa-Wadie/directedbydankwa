@@ -240,9 +240,10 @@ function update(dt) {
   // player: run, jump, jetpack (hold jump in the air)
   const left = keys.a || keys.arrowleft, right = keys.d || keys.arrowright, jump = keys.w || keys[' '] || keys.arrowup;
   p.vx += ((right ? 1 : 0) - (left ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
-  if (jump && p.ground) { p.vy = -560; p.ground = false; p.jetReady = false; }
-  if (!jump) p.jetReady = true;
-  p.jet = jump && !p.ground && p.jetReady;   // unlimited fuel
+  const press = jump && !p.held; p.held = jump; if (p.ground) p.flipped = false;
+  if (press) { if (p.ground) { p.vy = -560; p.ground = false; } else if (!p.flipped) { p.vy = -560; p.flipped = true; p.flip = 0.35; } }   // tap: jump, tap again: double jump
+  p.holdT = jump ? (p.holdT || 0) + dt : 0; p.flip = (p.flip || 0) - dt;
+  p.jet = jump && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
   const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
@@ -386,7 +387,7 @@ function render() {
   // you
   if (F.state !== 'lost' && F.state !== 'intro') {
     for (let i = p.scarf.length - 1; i > 0; i--) { g.fillStyle = i % 2 ? ANSI.red : BLOOD; const [x, y] = p.scarf[i], s = 5 - i * 0.4; g.fillRect(x - s / 2, y - s / 2, s, s); }
-    sprite(p);
+    { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } sprite(p); g.restore(); }
     const a = Math.atan2(my() - (p.y - 25), mx() - p.x);   // arm and the gun in it, pointing at the cursor
     g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = PAL.c; g.fillRect(0, -2, 11, 4); g.fillStyle = PAL.S; g.fillRect(10, -2, 3, 4); g.fillStyle = GUNCOL[F.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
     if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 12); g.beginPath(); g.arc(p.x, p.y - 21, 30, 0, 7); g.stroke(); g.globalAlpha = 1; }
@@ -410,7 +411,7 @@ function render() {
   txt('INK', 530, y, '#888', 11); bar(560, y, 8, p.ink, ANSI.cyn);
   txt(`TAKE ${F.take} · ${(F.time || F.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
   if (F.state === 'fight' && F.stateT < 8) {
-    txt('A/D run · W hold = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT + drag to draw (line = platform, circle = shield) · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
+    txt('A/D run · W jump · W again = double jump · hold W = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT + drag to draw (line = platform, circle = shield) · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
     txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);
