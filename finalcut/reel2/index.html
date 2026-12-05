@@ -72,14 +72,16 @@ function update(dt) {
   p.x += p.vx * dt;
   for (const r of sol) if (p.x + hw > r.x && p.x - hw < r.x + r.w && p.y > r.y && p.y - p.h < r.y + r.h) p.x = p.x < r.x + r.w / 2 ? r.x - hw : r.x + r.w + hw;   // pushed by sliding barriers too
   p.x = Math.max(hw, Math.min(S.W - hw, p.x));
-  const py0 = p.y; p.y += p.vy * dt; p.ground = false;
+  const air0 = !p.ground, vy0 = p.vy; const py0 = p.y; p.y += p.vy * dt; p.ground = false;
   for (const r of sol) if (p.x + hw > r.x && p.x - hw < r.x + r.w) {
     if (p.vy >= 0 && py0 <= r.y + 1 && p.y >= r.y) { p.y = r.y; p.vy = 0; p.ground = true; }
     else if (p.vy < 0 && py0 - p.h >= r.y + r.h - 1 && p.y - p.h < r.y + r.h) { p.y = r.y + r.h + p.h; p.vy = 0; } }
   if (p.y >= WH) { p.y = WH; p.vy = 0; p.ground = true; }
+  p.land = (p.land || 0) - dt; if (p.ground && air0 && vy0 > 250) { p.land = 0.2; sfx('thump'); for (let i = 0; i < 12; i++) S.parts.push({ x: p.x, y: p.y - 2, vx: (i % 2 ? 1 : -1) * (60 + Math.random() * 120), vy: -Math.random() * 60, g: 200, life: 0.4, t: 0, ch: '░.,'[i % 3], c: '#a89c8c' }); }   // landing: squash, dust, thud
   if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx); if (mouse.down) p.face = mx() >= p.x ? 1 : -1;
   p.hurt -= dt; p.shield -= dt; p.warp -= dt; p.ink = Math.min(1, p.ink + dt * 0.1);
-  if (p.warp <= 0) for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && Math.hypot(p.x - po.x, p.y - 20 - po.y) < FC.PR) { p.x = q.x; p.y = q.y + 20; p.warp = 0.6; sfx('warp'); FC.burst(S.parts, q.x, q.y, 20, [q.col, BONE], '@%*.'); break; } }
+  if (p.lastOut && Math.hypot(p.x - p.lastOut.x, p.y - 20 - p.lastOut.y) > FC.PR + 8) p.lastOut = null;
+  if (p.warp <= 0) for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && po !== p.lastOut && Math.hypot(p.x - po.x, p.y - 20 - po.y) < FC.PR) { p.x = q.x; p.y = q.y + 20; p.warp = 0.6; const fl = solids().filter((s) => p.x > s.x - 6 && p.x < s.x + s.w + 6 && s.y >= q.y - 10 && s.y - q.y < 140).sort((a, b) => a.y - b.y)[0]; if (fl) { p.y = fl.y; p.vy = 400; } else p.vy = Math.max(0, p.vy); p.lastOut = q; /* arrive on the nearest surface below the exit */ sfx('warp'); FC.burst(S.parts, q.x, q.y, 20, [q.col, BONE], '@%*.'); break; } }
   S.cam += (Math.max(0, Math.min(WH + 60 - V.H, p.y - V.H * 0.6)) - S.cam) * Math.min(1, dt * 6);
   if (p.y < TOP + 40) { S.state = 'clear'; S.st = 0; S.time = S.t; if (!best() || S.time < best()) localStorage.setItem('finalcut-r2-best', S.time.toFixed(1)); S.newBeret = FC.unlock('gold'); FC.progress(3); sfx('open'); }
   // ink pen
@@ -128,7 +130,7 @@ function render() {
   if (S.beam && S.beam.t <= 1) { g.strokeStyle = `rgba(241,76,76,${Math.random() * 0.7})`; g.beginPath(); g.moveTo(0, S.beam.y); g.lineTo(S.W, S.beam.y); g.stroke(); }
   if (S.beam && S.beam.segs) FC.beamSegs(g, S.beam.segs, [ANSI.bred, BLOOD], '█▓▒');
   S.shots.forEach((s) => txt(g, '•', s.x, s.y, BONE, 14, 'center'));
-  if (S.state !== 'lost') { { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2); g.restore(); }
+  if (S.state !== 'lost') { { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (p.land > 0) { const lk = p.land / 0.2; g.translate(p.x, p.y); g.scale(1 + 0.22 * lk, 1 - 0.22 * lk); g.translate(-p.x, -p.y); } if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2); g.restore(); }
     if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.beginPath(); g.arc(p.x, p.y - 20, 30, 0, 7); g.stroke(); } }
   FC.drawParts(g, S.parts);
   if (S.sayT > 0) txt(g, S.say, p.x, p.y - 58, ANSI.byel, 12, 'center');

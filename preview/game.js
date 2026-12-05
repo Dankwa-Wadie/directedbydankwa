@@ -44,7 +44,7 @@ function start() {
       p: { x: sx, y: sy, vx: 0, vy: 0, h: 42, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0, warp: 0, scarf: Array.from({ length: 7 }, () => [sx, sy - 25]) },
       weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity],
       // a fixed pair joins the top of the page to its end; slots 2 and 3 are the pair you place with the portal gun
-      portals: [{ x: W - 70, y: H * 0.62, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: Math.min(W - 60, eot.right + 90), y: eot.top + eot.height / 2, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
+      portals: [{ x: W - 70, y: H * 0.62, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: eot.left + 70, y: eot.top - 30, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
       mine: 0,
       plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [], spot: null,
       eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 3.5, nextTear: 2 },
@@ -246,17 +246,19 @@ function update(dt) {
   p.jet = jump && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
-  const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
+  const air0 = !p.ground, vy0 = p.vy; const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
   if (p.vy >= 0 && !keys.s && !keys.arrowdown) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && prev <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
   const floor = F.docH - BAR - 2; if (p.y >= floor) { p.y = floor; p.vy = 0; p.ground = true; }
+  p.land = (p.land || 0) - dt; if (p.ground && air0 && vy0 > 250) { p.land = 0.2; sfx('thump'); for (let i = 0; i < 12; i++) F.parts.push({ x: p.x, y: p.y - 2, vx: (i % 2 ? 1 : -1) * (60 + Math.random() * 120), vy: -Math.random() * 60, g: 200, life: 0.4, t: 0, ch: '░.,'[i % 3], c: '#a89c8c' }); }   // landing: squash, dust, thud
   if (p.y - p.h < BAR) { p.y = BAR + p.h; p.vy = Math.max(0, p.vy); }
   p.x = Math.max(10, Math.min(W - 10, p.x));
   if (p.ground) p.fuel = Math.min(1, p.fuel + dt * 0.8);
   p.ink = Math.min(1, p.ink + dt * 0.1); p.hurt -= dt; p.shield -= dt; p.warp -= dt; if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx);
   if (mouse.down && !keys.shift) p.face = mx() >= p.x ? 1 : -1;
   // portals: step into one, come out of its twin with your speed kept
+  if (p.lastOut && Math.hypot(p.x - p.lastOut.x, p.y - 21 - p.lastOut.y) > PR + 8) p.lastOut = null;
   if (p.warp <= 0) for (const po of F.portals) { const q = po && F.portals[po.link];
-    if (q && Math.hypot(p.x - po.x, p.y - 21 - po.y) < PR) { burst(po.x, po.y, 25, [po.col, BONE], '@%*.'); p.x = q.x; p.y = q.y + 21; p.warp = 0.6; F.stats.warps++; burst(q.x, q.y, 25, [q.col, BONE], '@%*.'); sfx('warp'); break; } }
+    if (q && po !== p.lastOut && Math.hypot(p.x - po.x, p.y - 21 - po.y) < PR) { burst(po.x, po.y, 25, [po.col, BONE], '@%*.'); p.x = q.x; p.y = q.y + 21; p.warp = 0.6; const fl = solids().filter((s) => p.x > s.x - 6 && p.x < s.x + s.w + 6 && s.y >= q.y - 10 && s.y - q.y < 140).sort((a, b) => a.y - b.y)[0]; if (fl) { p.y = fl.y; p.vy = 400; } else p.vy = Math.max(0, p.vy); p.lastOut = q; /* arrive on the nearest surface below the exit */ F.stats.warps++; burst(q.x, q.y, 25, [q.col, BONE], '@%*.'); sfx('warp'); break; } }
   // camera follows you down the page; the real page scrolls under the game
   const target = Math.max(0, Math.min(F.docH - H, p.y - H * 0.55));
   F.cam += (target - F.cam) * Math.min(1, dt * 6); scrollTo(0, Math.round(F.cam));
@@ -388,7 +390,7 @@ function render() {
   // you
   if (F.state !== 'lost' && F.state !== 'intro') {
     for (let i = p.scarf.length - 1; i > 0; i--) { g.fillStyle = i % 2 ? ANSI.red : BLOOD; const [x, y] = p.scarf[i], s = 5 - i * 0.4; g.fillRect(x - s / 2, y - s / 2, s, s); }
-    { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } sprite(p); g.restore(); }
+    { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (p.land > 0) { const lk = p.land / 0.2; g.translate(p.x, p.y); g.scale(1 + 0.22 * lk, 1 - 0.22 * lk); g.translate(-p.x, -p.y); } if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } sprite(p); g.restore(); }
     const a = Math.atan2(my() - (p.y - 25), mx() - p.x);   // arm and the gun in it, pointing at the cursor
     g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = PAL.c; g.fillRect(0, -2, 11, 4); g.fillStyle = PAL.S; g.fillRect(10, -2, 3, 4); g.fillStyle = GUNCOL[F.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
     if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 12); g.beginPath(); g.arc(p.x, p.y - 21, 30, 0, 7); g.stroke(); g.globalAlpha = 1; }

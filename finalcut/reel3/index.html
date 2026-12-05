@@ -118,13 +118,15 @@ function update(dt) {
   p.jet = J && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 2; i++) S.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 100, g: 0, life: 0.3, t: 0, ch: '░▓'[i], c: [ANSI.yel, ANSI.red][i] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
-  const y0 = p.y; p.x = Math.max(10, Math.min(S.W - 10, p.x + p.vx * dt)); p.y += p.vy * dt; p.ground = false;
+  const air0 = !p.ground, vy0 = p.vy; const y0 = p.y; p.x = Math.max(10, Math.min(S.W - 10, p.x + p.vx * dt)); p.y += p.vy * dt; p.ground = false;
   if (p.vy >= 0 && !keys.s) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && y0 <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
   if (p.y >= S.floor) { p.y = S.floor; p.vy = 0; p.ground = true; }
+  p.land = (p.land || 0) - dt; if (p.ground && air0 && vy0 > 250) { p.land = 0.2; sfx('thump'); for (let i = 0; i < 12; i++) S.parts.push({ x: p.x, y: p.y - 2, vx: (i % 2 ? 1 : -1) * (60 + Math.random() * 120), vy: -Math.random() * 60, g: 200, life: 0.4, t: 0, ch: '░.,'[i % 3], c: '#a89c8c' }); }   // landing: squash, dust, thud
   if (p.y - p.h < BAR) { p.y = BAR + p.h; p.vy = Math.max(0, p.vy); }
   if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx); if (mouse.down && !keys.shift) p.face = mouse.x >= p.x ? 1 : -1;
   p.hurt -= dt; p.shield -= dt; p.warp -= dt; p.ink = Math.min(1, p.ink + dt * 0.1);
-  if (p.warp <= 0) for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && Math.hypot(p.x - po.x, p.y - 20 - po.y) < FC.PR) { p.x = q.x; p.y = q.y + 20; p.warp = 0.6; sfx('warp'); FC.burst(S.parts, q.x, q.y, 20, [q.col, BONE], '@%*.'); break; } }
+  if (p.lastOut && Math.hypot(p.x - p.lastOut.x, p.y - 20 - p.lastOut.y) > FC.PR + 8) p.lastOut = null;
+  if (p.warp <= 0) for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && po !== p.lastOut && Math.hypot(p.x - po.x, p.y - 20 - po.y) < FC.PR) { p.x = q.x; p.y = q.y + 20; p.warp = 0.6; const fl = solids().filter((s) => p.x > s.x - 6 && p.x < s.x + s.w + 6 && s.y >= q.y - 10 && s.y - q.y < 140).sort((a, b) => a.y - b.y)[0]; if (fl) { p.y = fl.y; p.vy = 400; } else p.vy = Math.max(0, p.vy); p.lastOut = q; /* arrive on the nearest surface below the exit */ sfx('warp'); FC.burst(S.parts, q.x, q.y, 20, [q.col, BONE], '@%*.'); break; } }
   S.pickups = S.pickups.filter((k) => { k.vy += 300 * dt; k.y = Math.min(S.floor - 10, k.y + k.vy * dt); if (Math.hypot(k.x - p.x, k.y - p.y + 20) < 26) { p.hp = Math.min(100, p.hp + 30); sfx('pick'); say('+30'); return false; } return true; });
   const sol = solids();
   // the gazes: they travel through portals, and burn any eye they come back into (including their own)
@@ -196,7 +198,7 @@ function render() {
   if (S.spot) FC.beamSegs(g, S.spot, [ANSI.byel, ANSI.yel], '=', 8);
   S.shots.forEach((s) => { if (s.k === 'ink') txt(g, '•', s.x, s.y, BONE, 14, 'center'); if (s.k === 'reel') txt(g, '◎', s.x, s.y, SAND, 18, 'center'); if (s.k === 'apple') { txt(g, '@', s.x, s.y, ANSI.bred, 20, 'center'); txt(g, '`', s.x + 3, s.y - 12, ANSI.grn, 16, 'center'); } });
   S.pickups.forEach((k) => txt(g, '♥', k.x, k.y, ANSI.bred, 18, 'center'));
-  if (S.state !== 'lost') { { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2); g.restore(); }
+  if (S.state !== 'lost') { { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (p.land > 0) { const lk = p.land / 0.2; g.translate(p.x, p.y); g.scale(1 + 0.22 * lk, 1 - 0.22 * lk); g.translate(-p.x, -p.y); } if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2); g.restore(); }
     const a = Math.atan2(mouse.y - (p.y - 25), mouse.x - p.x); g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = '#3d4152'; g.fillRect(0, -2, 11, 4); g.fillStyle = [BONE, SAND, ANSI.byel, ANSI.wht, ANSI.bred, ANSI.mag][S.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
     if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.beginPath(); g.arc(p.x, p.y - 20, 30, 0, 7); g.stroke(); } }
   FC.drawParts(g, S.parts);
@@ -204,8 +206,8 @@ function render() {
   g.restore();
   txt(g, '+', mouse.x, mouse.y, ANSI.bred, 16, 'center');
   FC.grain(g, W, H);
-  if (S.flash > 0) { g.fillStyle = `rgba(255,255,240,${S.flash * 2.5})`; g.fillRect(0, 0, W, H); }
-  if (S.blind > 0) { g.fillStyle = `rgba(255,255,240,${S.blind * 0.8})`; g.fillRect(0, 0, W, H); }
+  if (S.flash > 0) { g.fillStyle = `rgba(255,255,240,${Math.min(0.6, S.flash * 2)})`; g.fillRect(0, 0, W, H); }
+  if (S.blind > 0) { g.fillStyle = `rgba(255,255,240,${S.blind * 0.55})`; g.fillRect(0, 0, W, H); }
   // HUD
   g.fillStyle = '#000'; g.fillRect(0, 0, W, BAR); g.fillRect(0, H - BAR, W, BAR);
   txt(g, 'FINAL CUT · REEL 3: THE TRUE FORM', 18, BAR / 2, BLOOD, 12);
