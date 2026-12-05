@@ -23,7 +23,7 @@ function sfx(k) {
 }
 
 let cv, g, W, H, F = null, keys = {}, mouse = { x: 0, y: 0, down: false }, raf = 0, last = 0;
-const FIGHT = (window.FIGHT = { active: false, kill: () => F && F.state === 'fight' && (F.eye.hp = 0) });   // kill: test hook for the ending
+const FIGHT = (window.FIGHT = { active: false, kill: () => F && F.state === 'fight' && (F.eye.hp = 0, true) });   // kill: test hook for the ending
 const mx = () => mouse.x, my = () => mouse.y + (F ? F.cam : 0);   // the mouse in page (world) coordinates
 
 // ---------- entering and leaving ----------
@@ -315,8 +315,13 @@ function death(dt) {
         F.parts.push({ x, y, vx: (tx - x) / 0.9, vy: (ty - y) / 0.9, g: 0, life: 0.9, t: 0, ch: '░▒▓.:*'[i % 6], c: [BONE, SAND, ANSI.bcyn][i % 3] }); } });
     setTimeout(() => F && F.plats.forEach((q) => { if (q.hp <= 0) { q.hp = 3; q.el.style.visibility = ''; } }), 900);
   }
+  if (k > 11 && !F.twist) { F.twist = k; sfx('thump'); }
+  if (F.twist) { const z = k - F.twist; e.open = Math.min(1, z / 1.5); e.rage = 1; e.gx = Math.max(-1, Math.min(1, (F.p.x - e.x) / (W * 0.4))); e.gy = 0.9; F.shake = 0.12;
+    if (Math.random() < 0.08) sfx('crack');
+    if (z > 4.5 && !F.gone) { F.gone = true; localStorage.setItem('finalcut-reel', Math.max(1, +localStorage.getItem('finalcut-reel') || 0)); location.href = new URL('../finalcut/?twist=1', location.href).href; } }
 }
-const CREDITS = () => ['F I N A L   C U T', '', 'written and directed by', 'NANA DANKWA ODURO-WADIE', '', 'starring', 'YOU', '', 'and', 'THE FALLEN GOD  as itself', '',
+const glitch = (s) => s.replace(/\S/g, (c) => (Math.random() < 0.18 ? '▓█▒░'[Math.floor(Math.random() * 4)] : c));
+const CREDITS = () => ['F I N A L   C U T', '', 'written and directed by', 'NANA DANKWA ODURO-WADIE', '', 'starring', 'YOU', '', 'and', F.twist ? glitch('THE FALLEN GOD  is not finished') : 'THE FALLEN GOD  as itself', '',
   `take ${F.take} · ${F.time.toFixed(1)}s${best() ? ' · best ' + best() + 's' : ''}`, `${F.stats.shots} shots · ${F.stats.warps} portal jumps · ${Math.round(F.stats.burned)} burned by its own gaze`, '',
   'no websites were permanently harmed', '', 'thanks for watching', '', '▓ we never stopped recording ▓'];
 
@@ -411,7 +416,9 @@ function render() {
   if (F.state === 'won' && F.stateT > 4) { const L = CREDITS(), y0 = H - BAR - (F.stateT - 4) * 45;
     g.fillStyle = `rgba(0,0,0,${Math.min(0.72, (F.stateT - 4) * 0.5)})`; g.fillRect(W / 2 - 340, BAR, 680, H - 2 * BAR);
     L.forEach((l, i) => { const y = y0 + i * 26; if (y > BAR && y < H - BAR) txt(l, W / 2, y, i === 3 || i === 6 ? ANSI.byel : i === 0 ? BLOOD : SAND, i === 0 ? 22 : i === 3 || i === 6 ? 16 : 12, 'center'); });
-    if (y0 + L.length * 26 < H * 0.4) endCard(`CUT. THAT'S A WRAP.`, `${F.time.toFixed(1)}s · best take ${best()}s · fly around as long as you like`, ANSI.byel); }
+    if (F.twist) { const z = F.stateT - F.twist; g.fillStyle = `rgba(0,0,0,${Math.min(1, z / 3.5)})`; g.fillRect(0, 0, W, H);
+      if (z > 1.2) txt(glitch('YOU ARE GOING UNDER THE PAGE'), W / 2 + (Math.random() - 0.5) * 6, H * 0.5, BLOOD, 26, 'center'); }
+    else if (y0 + L.length * 26 < H * 0.4) endCard(`CUT. THAT'S A WRAP.`, `${F.time.toFixed(1)}s · best take ${best()}s · fly around as long as you like`, ANSI.byel); }
   if (F.state === 'lost') endCard(`TAKE ${F.take + 1}`, 'the god kept watching', BLOOD);
 }
 function mangaPanel(text, t) {   // a freeze-frame impact panel, like the imagination panel

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINAL CUT · Reel 1: The Cutting Room</title><meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}
+#back{position:fixed;left:14px;bottom:10px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
+<canvas id="c" aria-label="FINAL CUT, reel 1: a stealth maze. Move with WASD; stand still and the eye cannot see you."></canvas>
+<a id="back" href="../preview/">← back to the portfolio</a>
+<script>
+// FINAL CUT · REEL 1: THE CUTTING ROOM. Under the page, in the dark, the god's eye hunts you through a maze of film.
+// Its rule comes from Curse of Stillness: it only sees what moves. Find 3 frames of the film, then reach the projector.
+(() => {
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W, H; function fit() { const r = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; cv.style.width = W + 'px'; cv.style.height = H + 'px'; g.setTransform(r, 0, 0, r, 0, 0); } fit(); addEventListener('resize', fit);
+const ANSI = { red: '#cd3131', bred: '#f14c4c', grn: '#0dbc79', yel: '#e5e510', byel: '#f5f543', cyn: '#11a8cd', bcyn: '#29b8db' };
+const BONE = '#ece6dc', BLOOD = '#b3262d', SAND = '#d8c9b0';
+const T = 40, CW = 15, CH = 11, GW = CW * 2 + 1, GH = CH * 2 + 1;
+const twist = new URLSearchParams(location.search).has('twist');
+
+// ---------- the maze: a fixed seed so every take is the same room (fair for speedruns) ----------
+function rng(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const R = rng(13), M = Array.from({ length: GH }, () => Array(GW).fill(1));
+{ const st = [[0, 0]], seen = new Set(['0,0']); M[1][1] = 0;
+  while (st.length) { const [cx, cy] = st[st.length - 1], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy, dx, dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < CW && y < CH && !seen.has(x + ',' + y));
+    if (!nb.length) { st.pop(); continue; }
+    const [x, y, dx, dy] = nb[Math.floor(R() * nb.length)]; seen.add(x + ',' + y); M[cy * 2 + 1 + dy][cx * 2 + 1 + dx] = 0; M[y * 2 + 1][x * 2 + 1] = 0; st.push([x, y]); }
+  for (let i = 0; i < 45; i++) { const x = 1 + Math.floor(R() * (GW - 2)), y = 1 + Math.floor(R() * (GH - 2)); if ((x + y) % 2) M[y][x] = 0; }   // loops, so there's room to escape
+}
+const wallAt = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx < 0 || ty < 0 || tx >= GW || ty >= GH || M[ty][tx] === 1; };
+const ctr = (tx, ty) => [tx * T + T / 2, ty * T + T / 2];
+function bfs(sx, sy) { const D = Array.from({ length: GH }, () => Array(GW).fill(-1)), q = [[sx, sy]]; D[sy][sx] = 0;
+  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!M[ny][nx] && D[ny][nx] < 0) { D[ny][nx] = D[y][x] + 1; q.push([nx, ny]); } } }
+  return D; }
+// frames hide in dead ends far apart; the projector is the farthest point from where you land
+const D0 = bfs(1, 1), ends = [];
+for (let y = 1; y < GH - 1; y += 2) for (let x = 1; x < GW - 1; x += 2) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => M[y + dy][x + dx]).length === 3) ends.push([x, y]);
+ends.sort((a, b) => D0[b[1]][b[0]] - D0[a[1]][a[0]]);
+let far = [1, 1]; for (let y = 1; y < GH; y++) for (let x = 1; x < GW; x++) if (D0[y][x] > D0[far[1]][far[0]]) far = [x, y];
+const picks = []; for (const e of ends) { if (e[0] === far[0] && e[1] === far[1]) continue; if (picks.every((p) => Math.abs(p[0] - e[0]) + Math.abs(p[1] - e[1]) > 12)) picks.push(e); if (picks.length === 3) break; }
+// scraps of the portfolio lie on the floor down here
+const SCRAPS = ['Selected work', 'Hi, I\'m', 'Last Signal', 'CivicVoice', 'end of transmission', 'Director\'s brief', '3rd of 22', 'Creative director', 'TAKE 13', 'we never stopped recording', 'Curse of Stillness', 'See my work'];
+const scraps = []; for (let i = 0; i < 26; i++) { const x = 1 + Math.floor(R() * (GW - 2)), y = 1 + Math.floor(R() * (GH - 2)); if (!M[y][x]) scraps.push({ x: x * T + 4, y: y * T + T / 2, s: SCRAPS[i % SCRAPS.length], a: (R() - 0.5) * 0.5 }); }
+
+// ---------- sound: Curse of Stillness's heartbeat ----------
+let AC; function sfx(k) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const now = AC.currentTime, o = AC.createOscillator(), gn = AC.createGain(), [f0, f1, v, d, type] = { beat: [60, 38, 0.5, 0.35, 'sine'], pick: [500, 1300, 0.12, 0.25, 'triangle'], caught: [220, 50, 0.25, 0.8, 'sawtooth'], open: [200, 900, 0.15, 0.6, 'sine'] }[k];
+  o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + d * 0.8); gn.gain.setValueAtTime(0.0001, now); gn.gain.linearRampToValueAtTime(v, now + 0.02); gn.gain.exponentialRampToValueAtTime(0.001, now + d);
+  o.connect(gn).connect(AC.destination); o.start(now); o.stop(now + d + 0.05); }
+
+// ---------- state ----------
+const keys = {}; let S, last = performance.now();
+const best = () => +localStorage.getItem('finalcut-r1-best') || 0;
+function reset() {
+  const take = (+localStorage.getItem('finalcut-r1-takes') || 0) + 1; localStorage.setItem('finalcut-r1-takes', take);
+  const [px, py] = ctr(1, 1), [hx, hy] = ctr(far[0] > GW / 2 ? 1 : GW - 2, GH - 2);
+  S = { state: 'intro', t: 0, st: 0, take, p: { x: px, y: py, face: 1, moving: false }, h: { x: hx, y: hy, meter: 0, chase: false, think: 0, goal: null, next: null, seen: null },
+    frames: picks.map(([x, y]) => { const [cx, cy] = ctr(x, y); return { x: cx, y: cy, got: false }; }), exit: (([x, y]) => ({ x, y }))(ctr(...far)), got: 0, beat: 0, flash: 0 };
+}
+reset();
+addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') location.href = '../preview/'; if (e.key.toLowerCase() === 'r' && (S.state === 'caught' || S.state === 'clear')) reset(); if (e.key.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+// line of sight through the maze
+function los(x0, y0, x1, y1) { const L = Math.hypot(x1 - x0, y1 - y0); for (let k = 0; k < L; k += 8) if (wallAt(x0 + (x1 - x0) * k / L, y0 + (y1 - y0) * k / L)) return false; return true; }
+function stepTo(o, tx, ty, speed, dt) { // walk along the maze toward a tile, one tile at a time
+  const ox = Math.floor(o.x / T), oy = Math.floor(o.y / T);
+  if (!o.next || (Math.abs(o.x - o.next[0]) < 2 && Math.abs(o.y - o.next[1]) < 2)) {
+    const Dg = bfs(tx, ty); let best = null; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = ox + dx, ny = oy + dy; if (!M[ny][nx] && Dg[ny][nx] >= 0 && (!best || Dg[ny][nx] < Dg[best[1]][best[0]])) best = [nx, ny]; }
+    o.next = best ? ctr(...best) : ctr(ox, oy); }
+  const dx = o.next[0] - o.x, dy = o.next[1] - o.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, speed * dt); o.x += dx / d * s; o.y += dy / d * s;
+}
+
+// ---------- update ----------
+function update(dt) {
+  S.t += dt; S.st += dt; S.flash -= dt;
+  const p = S.p, h = S.h;
+  if (S.state === 'intro') { if (S.st > (twist ? 4.5 : 3)) { S.state = 'play'; S.st = 0; } return; }
+  if (S.state !== 'play') return;
+  // you: WASD or arrows
+  const ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), n = Math.hypot(ix, iy) || 1;
+  p.moving = !!(ix || iy); if (ix) p.face = ix;
+  const sp = 150 * dt, r = 11;
+  const nx = p.x + ix / n * sp; if (![[-r, -r], [r, -r], [-r, r], [r, r]].some(([a, b]) => wallAt(nx + a, p.y + b))) p.x = nx;
+  const ny = p.y + iy / n * sp; if (![[-r, -r], [r, -r], [-r, r], [r, r]].some(([a, b]) => wallAt(p.x + a, ny + b))) p.y = ny;
+  // the eye: it only sees what moves
+  const d = Math.hypot(p.x - h.x, p.y - h.y), sees = d < 320 && los(h.x, h.y, p.x, p.y);
+  if (sees && p.moving) { h.meter = Math.min(1, h.meter + dt * (d < 130 ? 2.2 : 1.1)); h.seen = [Math.floor(p.x / T), Math.floor(p.y / T)]; }
+  else h.meter = Math.max(0, h.meter - dt * (sees ? 0.45 : 0.3));
+  if (h.meter >= 1) h.chase = true; else if (h.meter < 0.25) h.chase = false;
+  h.think -= dt;
+  if (h.chase && p.moving) h.seen = [Math.floor(p.x / T), Math.floor(p.y / T)];
+  if (h.seen && (h.chase || h.meter > 0.3)) h.goal = h.seen;
+  else if (!h.goal || h.think <= 0 || (Math.floor(h.x / T) === h.goal[0] && Math.floor(h.y / T) === h.goal[1])) {   // wander
+    let tx, ty; do { tx = 1 + Math.floor(Math.random() * (GW - 2)); ty = 1 + Math.floor(Math.random() * (GH - 2)); } while (M[ty][tx]);
+    h.goal = [tx, ty]; h.think = 6; h.seen = null; }
+  stepTo(h, h.goal[0], h.goal[1], h.chase ? 132 : h.meter > 0.3 ? 95 : 62, dt);
+  if (d < 22) { S.state = 'caught'; S.st = 0; S.flash = 0.6; sfx('caught'); }
+  // heartbeat speeds up as it notices you
+  S.beat -= dt; if (S.beat <= 0 && h.meter > 0.05) { sfx('beat'); S.beat = 1.2 - h.meter * 0.85; }
+  // frames, then the projector
+  S.frames.forEach((f) => { if (!f.got && Math.hypot(p.x - f.x, p.y - f.y) < 22) { f.got = true; S.got++; sfx(S.got === 3 ? 'open' : 'pick'); } });
+  if (S.got === 3 && Math.hypot(p.x - S.exit.x, p.y - S.exit.y) < 24) {
+    S.state = 'clear'; S.st = 0; S.time = S.t; if (!best() || S.time < best()) localStorage.setItem('finalcut-r1-best', S.time.toFixed(1));
+    localStorage.setItem('finalcut-reel', Math.max(2, +localStorage.getItem('finalcut-reel') || 0)); sfx('open'); }
+}
+
+// ---------- the director: the same pixel sprite as on the portfolio ----------
+const PAL = { R: ANSI.red, r: BLOOD, K: '#0d0d0d', S: '#8a5a3c', s: '#6e4630', E: '#fff', C: '#2b2d3a', c: '#3d4152', W: BONE, M: '#7a7f8c', Y: ANSI.yel, B: '#151515' };
+const HEAD = ['....RRRR....', '..RRRRRRRr..', '..rrSSSSSK..', '...SSSSEKS..', '...SSSSSSS..', '....sSSSs...'];
+const TORSO = ['.MMCCWWCC...', '.MYCCWWCcC..', '.MMCCWWCcC..', '.MMCCCCCC...', '...CCCCCC...'];
+const LEGS = { stand: ['...cc..cc...', '...cc..cc...', '...BB..BB...'], a: ['..cc....cc..', '.cc......cc.', '.BB......BB.'], b: ['....cccc....', '....cc.cc...', '....BB.BB...'] };
+function sprite(x, y, face, moving) { const rows = HEAD.concat(TORSO, moving ? (Math.floor(S.t * 10) % 2 ? LEGS.a : LEGS.b) : LEGS.stand), P = 2.4;
+  rows.forEach((row, r) => { for (let c = 0; c < 12; c++) { const k = row[face > 0 ? c : 11 - c]; if (k === '.') continue; g.fillStyle = PAL[k]; g.fillRect(x - 14.4 + c * P, y - rows.length * P / 2 - 4 + r * P, P, P - 0.5); } }); }
+
+// ---------- drawing ----------
+function txt(s, x, y, c, size = 12, align = 'left') { g.font = `bold ${size}px Menlo,monospace`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); }
+function eye(x, y, tx, ty, meter) {   // the hunter: a small god's eye, in ANSI red
+  const a = Math.atan2(ty - y, tx - x), open = 0.55 + 0.45 * Math.min(1, meter * 1.5);
+  g.save(); g.translate(x, y); g.shadowColor = ANSI.bred; g.shadowBlur = 18 + meter * 30;
+  g.beginPath(); g.ellipse(0, 0, 22, 12 * open, 0, 0, 7); g.fillStyle = '#d9d2c8'; g.fill(); g.shadowBlur = 0; g.clip();
+  g.strokeStyle = 'rgba(179,38,45,.8)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i % 2 ? 22 : -22, (i - 3) * 2); g.lineTo((i % 2 ? 10 : -10), (i - 3) * 3 + Math.sin(S.t + i) * 2); g.stroke(); }
+  const ix = Math.cos(a) * 8, iy = Math.sin(a) * 4; g.beginPath(); g.arc(ix, iy, 8, 0, 7); g.fillStyle = meter > 0.3 ? ANSI.bred : '#6a2a2a'; g.fill();
+  g.beginPath(); g.arc(ix, iy, 3 + meter * 3, 0, 7); g.fillStyle = '#000'; g.fill(); g.restore();
+  g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 22, 12 * open, 0, 0, 7); g.stroke();
+}
+function render() {
+  const p = S.p, h = S.h, cx = Math.round(p.x - W / 2), cy = Math.round(p.y - H / 2);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(-cx, -cy);
+  const x0 = Math.max(0, Math.floor(cx / T)), x1 = Math.min(GW, Math.ceil((cx + W) / T)), y0 = Math.max(0, Math.floor(cy / T)), y1 = Math.min(GH, Math.ceil((cy + H) / T));
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) { const X = tx * T, Y = ty * T;
+    if (M[ty][tx]) { g.fillStyle = '#1d1915'; g.fillRect(X, Y, T, T); g.fillStyle = '#060504'; for (let k = 0; k < 4; k++) { g.fillRect(X + 4 + k * 9, Y + 3, 5, 6); g.fillRect(X + 4 + k * 9, Y + T - 9, 5, 6); } g.fillStyle = '#2a241d'; g.fillRect(X + 2, Y + 13, T - 4, T - 26); }
+    else { txt((tx * 7 + ty * 13) % 5 ? '.' : ':', X + T / 2, Y + T / 2, '#2a2622', 10, 'center'); } }
+  scraps.forEach((s) => { g.save(); g.translate(s.x, s.y); g.rotate(s.a); txt(s.s, 0, 0, 'rgba(216,201,176,.28)', 10); g.restore(); });
+  // the projector at the far end
+  const ex = S.exit;
+  if (S.got === 3) for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + S.t * 2.5; txt('@%#*+=-:'[(i + Math.floor(S.t * 8)) % 8], ex.x + Math.cos(a) * 14, ex.y + Math.sin(a) * 18, ANSI.bcyn, 11, 'center'); }
+  else { txt('[▣]', ex.x, ex.y, '#555', 14, 'center'); txt(`${S.got}/3`, ex.x, ex.y + 16, '#555', 9, 'center'); }
+  S.frames.forEach((f) => { if (!f.got) { txt('▣', f.x, f.y + Math.sin(S.t * 3) * 2, ANSI.byel, 16, 'center'); } });
+  sprite(p.x, p.y, p.face, p.moving && S.state === 'play');
+  g.restore();
+  // darkness: you carry a small light; it flickers
+  const lx = p.x - cx, ly = p.y - cy, rad = 195 + Math.sin(S.t * 13) * 4 + (Math.random() < 0.03 ? -30 : 0), grd = g.createRadialGradient(lx, ly, 20, lx, ly, rad);
+  grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.965)'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  // what glows through the dark: the frames (faintly) and the eye (always)
+  g.save(); g.translate(-cx, -cy);
+  S.frames.forEach((f) => { if (!f.got) { g.globalAlpha = 0.25 + 0.15 * Math.sin(S.t * 3); txt('▣', f.x, f.y, ANSI.byel, 16, 'center'); g.globalAlpha = 1; } });
+  if (S.got === 3) { g.globalAlpha = 0.5; txt('◎', ex.x, ex.y, ANSI.bcyn, 22, 'center'); g.globalAlpha = 1; }
+  if (h.meter > 0.02) { g.strokeStyle = `rgba(241,76,76,${h.meter * 0.25})`; g.beginPath(); g.arc(h.x, h.y, 320, 0, 7); g.stroke(); }
+  eye(h.x, h.y, p.x, p.y, h.meter);
+  g.restore();
+  // grain
+  g.font = '11px Menlo,monospace'; for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(200,190,180,${Math.random() * 0.12})`; g.fillText('.:'[i % 2], Math.random() * W, Math.random() * H); }
+  if (h.meter > 0.3) { g.strokeStyle = `rgba(179,38,45,${h.meter * 0.6})`; g.lineWidth = 14; g.strokeRect(0, 0, W, H); }
+  if (S.flash > 0) { g.fillStyle = `rgba(179,38,45,${S.flash})`; g.fillRect(0, 0, W, H); }
+  // HUD
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, 40);
+  txt('FINAL CUT · REEL 1: THE CUTTING ROOM', 18, 20, BLOOD, 12);
+  txt('FRAMES ' + '▣'.repeat(S.got) + '□'.repeat(3 - S.got), W / 2 - 90, 20, ANSI.byel, 12);
+  let m = ''; for (let i = 0; i < 10; i++) m += i < Math.round(h.meter * 10) ? '▓' : '░'; txt('◉ ' + m + (h.chase ? '  IT SEES YOU' : ''), W / 2 + 40, 20, ANSI.bred, 12);
+  txt(`TAKE ${S.take} · ${(S.time || S.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 18, 20, SAND, 11, 'right');
+  if (S.state === 'play' && S.st < 7) txt('WASD / arrows move · it only sees what moves: stand still when it looks · find 3 frames, then the projector · R retry · ESC leave', W / 2, 56, SAND, 11, 'center');
+  if (S.state === 'intro') {
+    g.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - S.st / 3)})`; g.fillRect(0, 40, W, H);
+    if (twist) txt('you fell through the footer.', W / 2, H * 0.4, SAND, 14, 'center');
+    txt('REEL 1 · THE CUTTING ROOM', W / 2, H * 0.47, BLOOD, 24, 'center'); txt('it only sees what moves', W / 2, H * 0.53, BONE, 13, 'center'); }
+  if (S.state === 'caught') card(`TAKE ${S.take + 1}`, 'it saw you move', BLOOD, '[R] another take   [ESC] back to the portfolio');
+  if (S.state === 'clear') card('REEL 1 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, 'REEL 2: THE PROJECTOR · in production   ·   [R] run it again   [ESC] back to the portfolio');
+}
+function card(title, sub, col, hint) { g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(0, H * 0.38, W, H * 0.24); txt(title, W / 2, H * 0.45, col, 30, 'center'); txt(sub, W / 2, H * 0.51, SAND, 13, 'center'); txt(hint, W / 2, H * 0.57, '#aaa', 12, 'center'); }
+
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { fit(); txt('FINAL CUT needs a keyboard: open this on a computer.', W / 2, H / 2, SAND, 13, 'center'); return; }
+(function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(loop); })(last);
+})();
+</script>
+</body></html>
