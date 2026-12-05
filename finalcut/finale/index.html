@@ -35,59 +35,67 @@ float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0
 void U(inout vec2 r, float d, float m) { if (d < r.x) r = vec2(d, m); }
 vec3 toLocal(vec3 p) { vec3 d = p - uP, R = vec3(-uF.z, 0., uF.x); return vec3(dot(d, uF), d.y / uSq, dot(d, R)); }   // x forward, y up, z right
 
-// ---------- the director, modelled: boots, trousers, the long coat, white shirt, red scarf, beret, jetpack, an aiming arm ----------
+// ---------- the director, modelled after the concept art: a stocky kid in a puffy red beret, red bandana scarf,
+// a white-and-olive tee with the emblem, bare arms, wristbands and fingerless gloves, baggy black cargo trousers, chunky grey sneakers,
+// and a twin-rocket jetpack on his back ----------
 vec2 director(vec3 p) {
   vec3 q = toLocal(p); vec2 r = vec2(1e9, 0.);
-  if (length(q - vec3(0, .9, 0)) > 1.4) return vec2(length(q - vec3(0, .9, 0)) - 1.2, 0.);
-  float sw = sin(uPh) * .55 * uRun;
+  vec3 c0 = q - vec3(0, .85, 0); if (length(c0) > 1.35) return vec2(length(c0) - 1.15, 0.);
+  float sw = sin(uPh) * .5 * uRun;
   for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1., s2 = sw * s;
-    vec3 hip = vec3(0, .9, s * .1), kn = vec3(s2 * .32 + .06, .5, s * .11), ft = vec3(s2 * .3, .1, s * .11);
-    if (uAir > .5) { kn = vec3(.2 + s * .06, .58, s * .12); ft = vec3(.02 - s * .08, .25, s * .12); }
-    U(r, min(sdCap(q, hip, kn, .075), sdCap(q, kn, ft, .066)), 15.);
-    U(r, sdBox(q - ft - vec3(.05, -.04, 0), vec3(.11, .05, .06)) - .02, 16.); }
-  float coat = smin(sdEll(q - vec3(0, 1.17, 0), vec3(.16, .25, .2)), sdRoundCone(q - vec3(0, .58, 0), .22, .17, .5), .06);
-  coat = max(coat, -sdBox(q - vec3(.25, .78, 0), vec3(.1, .2, .05)));   // open at the front below the waist
-  U(r, coat, 10.);
-  U(r, sdCap(q, vec3(.01, 1.36, 0), vec3(.02, 1.48, 0), .05), 12.);
-  U(r, sdEll(q - vec3(.02, 1.58, 0), vec3(.115, .13, .11)), 12.);
-  // beret: a soft disc, pulled to one side, with its little stalk
-  vec3 bq = q - vec3(-.015, 1.69, .03); bq.y -= bq.z * .18;
-  U(r, min(sdEll(bq, vec3(.17, .05, .165)), length(q - vec3(-.02, 1.75, .04)) - .022), 13.);
-  // scarf: wrapped at the collar, the long end streaming behind
-  U(r, length(vec2(length(q.xz * vec2(1., .9)) - .12, q.y - 1.43)) - .048, 14.);
-  vec3 s0 = vec3(-.13, 1.42, .05); float stream = .25 + .6 * max(uRun, uAir);
-  for (int k = 0; k < 4; k++) { float fk = float(k), fl = sin(uT * 7. - fk * 1.3) * (.03 + stream * .07);
-    vec3 dir = normalize(mix(vec3(-.2, -1., 0.), vec3(-1., .05 + fk * .05, 0.), stream) + vec3(0, fl, fl));
-    vec3 s1 = s0 + dir * .17; U(r, sdCap(q, s0, s1, .038), 14.); s0 = s1; }
-  // jetpack on the back: the tank, two nozzles, a yellow running light
-  U(r, sdBox(q - vec3(-.26, 1.16, 0), vec3(.07, .17, .14)) - .03, 17.);
-  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1.; U(r, sdCap(q, vec3(-.28, .98, s * .08), vec3(-.28, .88, s * .08), .045), 17.); }
-  U(r, length(q - vec3(-.335, 1.25, .1)) - .025, 18.);
-  // arms: the right one aims, the left one swings
+    vec3 hip = vec3(0, .78, s * .11), kn = vec3(s2 * .3 + .04, .42, s * .17), ft = vec3(s2 * .28, .1, s * .2);
+    if (uAir > .5) { kn = vec3(.18, .5, s * .15); ft = vec3(-s * .06, .22, s * .17); }
+    U(r, min(sdCap(q, hip, kn, .1), sdCap(q, kn, ft + vec3(0, .04, 0), .095)), 15.);   // baggy cargo legs
+    U(r, sdBox(q - mix(hip, kn, .55) - vec3(0, 0, s * .1), vec3(.055, .07, .02)) - .01, 15.);   // the side pockets
+    U(r, sdEll(q - ft - vec3(.06, -.03, 0), vec3(.15, .075, .085)), 16.); }   // chunky sneakers
+  U(r, smin(sdEll(q - vec3(0, 1.05, 0), vec3(.155, .25, .2)), sdEll(q - vec3(0, 1.22, 0), vec3(.14, .08, .23)), .05), 11.);   // the tee: white front, olive shoulders and sides
+  U(r, length(vec2(length(q.xz * vec2(1., .85)) - .152, q.y - .8)) - .032, 20.);   // belt
+  U(r, sdBox(q - vec3(.165, .8, 0), vec3(.015, .03, .04)), 17.);                  // buckle
+  U(r, sdCap(q, vec3(0, 1.27, 0), vec3(.01, 1.38, 0), .055), 12.);
+  vec3 q0 = q; const float HS = 1.22; q = vec3(0, 1.36, 0) + (q - vec3(0, 1.36, 0)) / HS;   // a big cartoon head: model it at 1/HS, scale up
+  float hd = smin(sdEll(q - vec3(.02, 1.5, 0), vec3(.14, .155, .13)), sdEll(q - vec3(.155, 1.48, 0), vec3(.03, .035, .028)), .02);   // head, nose
+  hd = smin(hd, min(length(q - vec3(.01, 1.49, .135)), length(q - vec3(.01, 1.49, -.135))) - .035, .015);   // ears
+  U(r, hd * HS, 12.);
+  float hair = sdEll(q - vec3(-.03, 1.56, 0), vec3(.15, .125, .14)) + .01 * sin(q.x * 70.) * sin(q.z * 70.) * sin(q.y * 60.);   // short twists
+  U(r, max(max(hair, q.x - .07), 1.44 - q.y) * HS, 21.);
+  vec3 bq = q - vec3(-.01, 1.655, .03); bq.y -= bq.z * .15 + bq.x * .06;   // the puffy beret, tilted
+  U(r, min(sdEll(bq, vec3(.2, .075, .19)), length(q - vec3(-.005, 1.745, .035)) - .026) * HS, 13.);
+  q = q0;
+  U(r, length(vec2(length(q.xz * vec2(1., .88)) - .125, (q.y - 1.32) * .8)) - .055, 14.);   // bandana scarf
+  U(r, sdEll(q - vec3(.13, 1.23, -.03), vec3(.05, .09, .08)), 14.);                         // its knot and fold
+  U(r, sdBox(q - vec3(-.22, 1.1, 0), vec3(.03, .15, .12)) - .01, 22.);                      // jetpack back plate
+  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1.; vec3 c = vec3(-.29, 1.1, s * .17);
+    U(r, min(sdCap(q, c - vec3(0, .18, 0), c + vec3(0, .15, 0), .075), sdRoundCone(q - c - vec3(0, .15, 0), .075, .02, .1)), 17.);   // silver rockets, nose cones
+    U(r, sdCap(q, c - vec3(0, .18, 0), c - vec3(0, .26, 0), .05), 22.);                                                         // nozzles
+    U(r, sdBox(q - c - vec3(0, -.08, s * .1), vec3(.05, .09, .012)), 23.);                                                       // red fins
+    U(r, min(sdCap(q, vec3(-.17, 1.27, s * .12), vec3(.1, 1.24, s * .12), .018), sdCap(q, vec3(.1, 1.24, s * .12), vec3(.16, .92, s * .1), .018)), 20.); }   // straps
   vec3 aim = normalize(vec3(dot(uAim, uF), uAim.y, dot(uAim, vec3(-uF.z, 0., uF.x))));
-  vec3 shR = vec3(0, 1.36, .24), elR = shR + aim * .28 + vec3(0, -.04, .02), hdR = shR + aim * .55;
-  vec3 shL = vec3(0, 1.36, -.24), elL = vec3(-sw * .3, 1.08, -.28), hdL = vec3(-sw * .25 + .05, .84, -.28);
-  U(r, min(min(sdCap(q, shR, elR, .058), sdCap(q, elR, hdR, .05)), min(sdCap(q, shL, elL, .058), sdCap(q, elL, hdL, .05))), 10.);
-  U(r, min(length(q - hdR) - .05, length(q - hdL) - .05), 12.);
-  // the weapon in hand: a stubby bone-white pen-gun, gold nib
-  U(r, sdCap(q, hdR - aim * .04, hdR + aim * .28, .04), 19.); U(r, length(q - hdR - aim * .32) - .028, 18.);
+  vec3 shR = vec3(0, 1.24, .22), elR = shR + aim * .25 + vec3(0, -.04, .03), hdR = shR + aim * .5;
+  vec3 shL = vec3(0, 1.24, -.22), elL = vec3(-sw * .25 + .02, 1.0, -.29), hdL = vec3(-sw * .2 + .08, .8, -.31);
+  U(r, min(sdCap(q, shR, mix(shR, elR, .7), .078), sdCap(q, shL, mix(shL, elL, .7), .078)), 11.);   // short green sleeves
+  U(r, min(min(sdCap(q, shR, elR, .055), sdCap(q, elR, hdR, .05)), min(sdCap(q, shL, elL, .055), sdCap(q, elL, hdL, .05))), 12.);   // bare arms
+  U(r, min(sdCap(q, mix(elR, hdR, .78), mix(elR, hdR, .9), .056), sdCap(q, mix(elL, hdL, .78), mix(elL, hdL, .9), .056)), 20.);   // wristbands
+  U(r, min(length(q - hdR) - .06, length(q - hdL) - .06), 24.);   // fingerless-gloved fists
+  U(r, sdCap(q, hdR - aim * .04, hdR + aim * .26, .04), 19.); U(r, length(q - hdR - aim * .3) - .028, 18.);   // the pen-gun
   return r;
 }
-// ---------- the god: one eye, wet, lidded, rooted to the stage by veined tendrils ----------
+// ---------- the god: one wet eye in a socket of flesh, the flesh rooted into the stage ----------
 vec2 god(vec3 p) {
   vec3 e = p - uE; vec2 r = vec2(1e9, 0.);
   U(r, length(e) - uER, 3.);
   float shell = abs(length(e) - uER * 1.025) - uER * .035, cut = abs(e.y + .02 * uER) - uOpen * .5 * uER;
   U(r, max(shell, -cut), 4.);
-  for (int i = 0; i < 9; i++) { float a = float(i) / 9. * 6.283 + .4, w = sin(uT * .9 + float(i) * 1.7) * .5;
-    vec3 a0 = uE + vec3(cos(a) * uER * .55, -uER * .75, sin(a) * uER * .55), a2 = vec3(cos(a) * uER * 2.2, 0., sin(a) * uER * 2.2);
-    vec3 a1 = mix(a0, a2, .5) + vec3(cos(a + 1.) * w, -.2, sin(a + 1.) * w);
-    U(r, min(sdCap(p, a0, a1, .2), sdCap(p, a1, a2, .09)), 5.); }
+  vec3 m = p - vec3(uE.x, 0., uE.z);
+  float flesh = smin(sdEll(m + vec3(0, 1., 0), vec3(uER * 1.5, uER * 1.1, uER * 1.5)), sdCap(p, vec3(uE.x, 1., uE.z), uE - vec3(0, uER * .8, 0), uER * .45), 1.4);
+  for (int i = 0; i < 6; i++) { float a = float(i) / 6. * 6.283 + .3;
+    flesh = smin(flesh, sdCap(p, vec3(cos(a) * uER * 1.1, .6, sin(a) * uER * 1.1) + vec3(uE.x, 0, uE.z), vec3(cos(a) * uER * 2.7, -.1, sin(a) * uER * 2.7) + vec3(uE.x, 0, uE.z), .32), .6); }
+  flesh += (fbm(vec2(atan(m.z, m.x) * 3., p.y * 2.)) - .5) * .25;   // lumps
+  U(r, max(flesh, -(length(e) - uER * 1.02)), 4.);   // the socket the eye sits in
   return r;
 }
 vec2 map(vec3 p) {
   vec2 r = director(p);
-  vec3 e = p - uE; if (length(e) < uER * 3.) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, length(e) - uER * 2.6, 0.);
+  vec3 e = p - uE; if (length(e) < uER * 3.8) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, length(e) - uER * 3.5, 0.);
   U(r, max(abs(p.y + .4) - .4, length(p.xz) - FLOOR_R), 1.);   // the stage
   vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec3 pl = vec3(dot(d, ux), d.y, dot(d, uPageN));
   U(r, max(sdBox(pl, vec3(7., 4., .03)), -(length(pl.xy) - uTear)), 2.);   // the torn page, hanging in space
@@ -127,25 +135,38 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     return mix(vec3(.88, .84, .78), vec3(.6, .05, .06), clamp(vein, 0., 1.)) + vec3(uHit); }
   if (m == 4.) { spec = .15; return vec3(.32, .07, .08) * (.7 + .4 * fbm(p.xz * 3. + p.y * 4.)); }   // eyelids: folded, flushed skin
   if (m == 5.) { spec = .25; return vec3(.18, .03, .04) * (.8 + .4 * vnoise(vec2(p.y * 8., atan(p.z, p.x) * 6.))); }   // tendrils
-  vec3 q = toLocal(p);
-  if (m == 10.) { if (q.x > .1 && abs(q.z) < .05 && q.y > .85 && q.y < 1.35) return vec3(.85, .8, .72); return vec3(.09, .1, .16); }   // coat, white shirt down the front
-  if (m == 12.) { if (q.x > .07 && abs(q.y - 1.585) < .022 * (1. - uBlink) + .003 && abs(abs(q.z) - .045) < .018) return vec3(.02); return vec3(.42, .26, .17); }   // skin and eyes
-  if (m == 13.) return uBeret;
-  if (m == 14.) return vec3(.7, .07, .09);
-  if (m == 15.) return vec3(.11, .11, .15);
-  if (m == 16.) return vec3(.04);
-  if (m == 17.) { spec = .5; return vec3(.38, .4, .44); }
+  vec3 q = toLocal(p); if ((m == 12. || m == 13. || m == 21.) && q.y > 1.36) q = vec3(0, 1.36, 0) + (q - vec3(0, 1.36, 0)) / 1.22;   // the head is modelled scaled
+  if (m == 10.) { spec = .45; if (q.x > .1 && abs(abs(q.z) - .075) < .007 && q.y < 1.3) { spec = .9; return vec3(.7, .72, .75); } return vec3(.035, .035, .04); }   // leather, silver zips
+  if (m == 11.) { vec3 olive = vec3(.3, .37, .2);   // the tee: olive shoulders, sleeves and side panels, white front, the emblem
+    if (abs(q.z) > .13 || q.y > 1.22 || q.x < -.05) return olive;
+    if (q.x > .1) { float d = length(vec2(q.y - 1.1, q.z + .01)); if (abs(d - .045) < .011 || (abs(q.y - 1.1 + q.z * .6) < .008 && d < .045)) return olive; }
+    return vec3(.86, .86, .82); }
+  if (m == 12.) { vec3 c = vec3(.2, .11, .065);   // dark brown skin; the face: eyes, irises, brows
+    if (q.x > .09) { vec2 ey = vec2(q.y - 1.505, abs(q.z) - .055); float lid = .024 * (1. - uBlink) + .002;
+      if (abs(ey.y) < .03 && abs(ey.x) < lid) c = length(ey) < .016 ? vec3(.06, .03, .02) : vec3(.92, .9, .86);
+      if (abs(q.y - 1.548 + abs(q.z) * .15) < .008 && abs(abs(q.z) - .06) < .035) c = vec3(.02); }
+    return c; }
+  if (m == 13.) { spec = .1; return uBeret; }
+  if (m == 14.) return vec3(.62, .04, .05);
+  if (m == 15.) return vec3(.055, .055, .055);
+  if (m == 16.) { if (q.y < .055) return vec3(.32); return vec3(.72, .72, .7); }
+  if (m == 17.) { spec = .9; if (abs(q.y - 1.19) < .02 && q.x < -.2) return vec3(.65, .06, .06); return vec3(.62, .64, .68); }
   if (m == 18.) { emit = vec3(1., .8, .2) * 2.; return vec3(1., .8, .2); }
   if (m == 19.) { spec = .4; return vec3(.85, .8, .7); }
+  if (m == 20.) return vec3(.03);
+  if (m == 21.) return vec3(.02, .015, .012);
+  if (m == 22.) { spec = .5; return vec3(.14, .15, .17); }
+  if (m == 23.) return vec3(.6, .06, .06);
+  if (m == 24.) { if (q.x > 0. && fract(q.z * 40.) < .3) return vec3(.2, .11, .065); return vec3(.03); }
   return vec3(.5);
 }
 void main() {
   vec2 ndc = gl_FragCoord.xy / uRes * 2. - 1.;
   vec3 rd = normalize(uFwd * 1.5 + uRight * ndc.x * uRes.x / uRes.y + uUp * ndc.y), ro = uCam;
   float t = .05, m = -1.; vec3 glow = vec3(0);
-  vec3 jetA = uP + vec3(0, .86 * uSq, 0) - uF * .28, jetB = jetA - vec3(0, .55, 0);
+  vec3 Rt = vec3(-uF.z, 0., uF.x), jetA = uP + vec3(0, .84 * uSq, 0) - uF * .29 + Rt * .17, jetB = jetA - vec3(0, .55, 0), jetC = jetA - Rt * .34, jetD = jetC - vec3(0, .55, 0);
   for (int i = 0; i < 140; i++) { vec3 p = ro + rd * t; vec2 h = map(p);
-    if (uJet > 0.) { float fd = sdCap(p, jetA, jetB, .02); glow += vec3(1., .55, .15) * .004 / (.002 + fd * fd) * uJet; }   // jetpack flame
+    if (uJet > 0.) { float fd = min(sdCap(p, jetA, jetB, .02), sdCap(p, jetC, jetD, .02)); glow += vec3(1., .55, .15) * .004 / (.002 + fd * fd) * uJet; }   // jetpack flame
     if (h.x < .001 * t) { m = h.y; break; } t += h.x * .9; if (t > 90.) break; }
   vec3 col;
   if (m < 0.) col = sky(rd);
@@ -193,7 +214,7 @@ const EYE = [0, 5.4, 0], ER = 3.2, PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Ma
 const keys = {}; let S;
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0 }; }
 reset();
-addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (e.key === 'Escape') location.href = '../../preview/'; });
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if (e.key === 'Escape') location.href = '../../preview/'; });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, k) => a.map((v) => v * k), len = (a) => Math.hypot(...a), nrm = (a) => mul(a, 1 / (len(a) || 1)), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -223,6 +244,7 @@ function update(dt) {
   const follow = add(add(add(pos(p), mul(f, -4.6)), mul(right, 1.3)), [0, 2.1 + p.y * 0.5, 0]), look = mix(add(pos(p), [0, 1.4, 0]), eye, 0.45);
   const A = add(PAGE, mul(PAGEN, 7)), k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
   const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
+  if (S.portrait && !intro) { want.at = add(add(add(pos(p), mul(f, 2.4)), mul(right, 0.7)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
   S.cam = !S.cam || intro ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
   S.f = f;
 }
@@ -238,7 +260,7 @@ function render(dt) {
   gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
   gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, 0);
   gl.uniform3fv(u.uCam, S.cam.at); gl.uniform3fv(u.uFwd, fwd); gl.uniform3fv(u.uRight, rt); gl.uniform3fv(u.uUp, up);
-  gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.f); gl.uniform3fv(u.uAim, nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
+  gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.f); gl.uniform3fv(u.uAim, S.portrait ? nrm(add(S.f, [0, -1.2, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
   gl.uniform3fv(u.uPage, PAGE); gl.uniform3fv(u.uPageN, PAGEN);
   const bc = FC.beret()[0].match(/\w\w/g).map((x) => parseInt(x, 16) / 255 * 0.8); gl.uniform3fv(u.uBeret, bc);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -249,7 +271,7 @@ function render(dt) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   const { g } = V; g.clearRect(0, 0, V.W, V.H);
   txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, `test scene: no fight yet · ASCII ${['off', 'subtle', 'strong'][glyph]} (G)`, V.W - 24, 26, '#888', 11, 'right');
-  if (S.t > 3.2) txt(g, 'A/D circle the god · W/S step in/out · SPACE jump, tap twice more = triple, hold = jetpack · G ASCII · R restart · ESC leave', V.W / 2, V.H - 22, SAND, 11, 'center');
+  if (S.t > 3.2) txt(g, 'A/D circle the god · W/S step in/out · SPACE jump, tap twice more = triple, hold = jetpack · G ASCII · C front view · R restart · ESC leave', V.W / 2, V.H - 22, SAND, 11, 'center');
   if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
