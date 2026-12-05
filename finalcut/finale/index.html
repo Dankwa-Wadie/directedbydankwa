@@ -123,7 +123,7 @@ void main() {
   float z = m < 0. ? 1e4 : t * dot(rd, uFwd); gl_FragDepth = m < 0. ? 1. : clamp(((NF.x + NF.y) / (NF.y - NF.x) - 2. * NF.x * NF.y / ((NF.y - NF.x) * z)) * .5 + .5, 0., 1.);   // depth, so the mesh pass can sit inside the scene
 }`;
 const MVS = `#version 300 es
-in vec3 aP, aN, aC; in float aI; in vec2 aU; out vec2 vU; uniform mat4 uM[10]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW;
+in vec3 aP, aN, aC; in float aI; in vec2 aU; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW;
 void main() { mat4 M = uM[int(aI + .5)]; vec3 w = (M * vec4(aP, 1.)).xyz, n = normalize(mat3(M) * aN); vec3 v = w - uCam; float z = dot(v, uFwd);
   w += n * uLine * (.006 + z * .0012) + normalize(v) * uLine * .03; v = w - uCam; z = dot(v, uFwd);   // the shell sits a touch behind him, so it shows only at his silhouette   // the outline pass pushes a black shell out along the normals
   vN = n; vC = aC; vW = w; vU = aU; const float N = .05, F = 120.;
@@ -134,7 +134,7 @@ void main() { if (uLine > 0.) { o = vec4(vec3(.01), 1.); return; }
   vec3 rd = normalize(vW - uCam), n = faceforward(normalize(vN), rd, normalize(vN)), K = normalize(vec3(.35, .8, .45)); float d = max(dot(n, K), 0.);
   d = d > .5 ? 1. : d > .12 ? .62 : .32;   // cel bands, like the concept art
   vec3 Lr = uE - vW; float dr = length(Lr), red = max(dot(n, Lr / dr), 0.) * 3. / (dr * dr * .1 + 2.);
-  vec3 alb = vC * pow(texture(uTex, vU).rgb, vec3(2.2));   // the Meshy model's painted colour
+  vec3 alb = vC * (vU.x < 0. ? vec3(1) : pow(texture(uTex, vU).rgb, vec3(2.2)));   // the Meshy model's painted colour; the hands are flat glove and skin
   vec3 col = alb * (vec3(.75, .78, .95) * d * 1.1 + vec3(1., .3, .25) * red + vec3(.9, .85, .8) * .45 * max(dot(n, -rd), 0.) + .06);
   col += vec3(.8, .85, 1.) * step(.92, pow(max(dot(n, normalize(K - rd)), 0.), 8.)) * .12;
   col *= smoothstep(.12, .28, dot(n, -rd));   // a dark rim where he turns edge-on: his cartoon outline
@@ -166,7 +166,8 @@ let fbo = gl.createFramebuffer(), depthRB = gl.createRenderbuffer(), sceneTex = 
 const GLYPH = [0, 0.18, 0.6]; let glyph = 1;
 
 // ---------- the director: a glTF from Blender, ten rigid parts, each hinged at its joint ----------
-const PARTS = ['chest', 'head', 'upperArmR', 'upperArmL', 'foreArmR', 'foreArmL', 'thighR', 'thighL', 'shinR', 'shinL'];
+const PARTS = ['chest', 'head', 'upperArmR', 'upperArmL', 'foreArmR', 'foreArmL', 'thighR', 'thighL', 'shinR', 'shinL', 'handR', 'handL'];
+for (const s of 'RL') for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) PARTS.push(`f${s}${i}${j}`);   // fingers 0-3 index to pinky, 4 the thumb; segment 0 at the knuckle
 let MESH = null;
 fetch('director.glb').then((r) => r.arrayBuffer()).then((buf) => {
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
@@ -176,7 +177,7 @@ fetch('director.glb').then((r) => r.arrayBuffer()).then((buf) => {
   J.nodes.forEach((nd) => { const pi = PARTS.indexOf(nd.name); if (pi < 0 || nd.mesh == null) return; piv[nd.name] = nd.translation || [0, 0, 0];
     J.meshes[nd.mesh].primitives.forEach((pr) => { const pos = acc(pr.attributes.POSITION), nor = acc(pr.attributes.NORMAL), uv = pr.attributes.TEXCOORD_0 != null ? acc(pr.attributes.TEXCOORD_0) : null, idx = acc(pr.indices), base = P.length / 3;
       const c = J.materials[pr.material].pbrMetallicRoughness.baseColorFactor || [1, 1, 1];
-      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); UV.push(uv ? uv[k * 2] : 0, uv ? uv[k * 2 + 1] : 0); } for (const k of idx) I.push(base + k); }); });
+      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); UV.push(uv ? uv[k * 2] : -1, uv ? uv[k * 2 + 1] : -1); } for (const k of idx) I.push(base + k); }); });
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   [[P, 3], [N, 3], [C, 3], [X, 1], [UV, 2]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 0, 0); });
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW);
@@ -194,7 +195,7 @@ const M4 = { T: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
   mul: (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
   fromTo: (a, b) => { const v = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / (1 + Math.max(c, -0.999));   // rotation taking unit a onto unit b
     return [v[0] * v[0] * k + c, v[0] * v[1] * k + v[2], v[0] * v[2] * k - v[1], 0, v[1] * v[0] * k - v[2], v[1] * v[1] * k + c, v[1] * v[2] * k + v[0], 0, v[2] * v[0] * k + v[1], v[2] * v[1] * k - v[0], v[2] * v[2] * k + c, 0, 0, 0, 0, 1]; } };
-function pose(p, f, aim, sq) {   // the model faces +Z, up +Y, his right is -X
+function pose(p, f, aim, sq, t) {   // the model faces +Z, up +Y, his right is -X
   const { piv } = MESH, d = (a, b) => M4.T(piv[a][0] - piv[b][0], piv[a][1] - piv[b][1], piv[a][2] - piv[b][2]), at = (n) => M4.T(...piv[n]);
   const w = pos(p), B = M4.mul(M4.T(w[0], w[1], w[2]), [f[2], 0, -f[0], 0, 0, sq, 0, 0, f[0], 0, f[2], 0, 0, 0, 0, 1]);
   const air = p.ground || !p.out ? 0 : 1, sw = Math.sin(p.ph) * p.run, bob = Math.abs(Math.cos(p.ph)) * 0.03 * p.run;
@@ -208,6 +209,15 @@ function pose(p, f, aim, sq) {   // the model faces +Z, up +Y, his right is -X
       const a = [aim[0] * f[2] - aim[2] * f[0], aim[1], aim[0] * f[0] + aim[2] * f[2]], m = Math.hypot(...a);
       out.upperArmR = M4.mul(sh, M4.fromTo([0, -1, 0], a.map((v) => v / m))); out.foreArmR = M4.mul(out.upperArmR, d('foreArmR', 'upperArmR'));
     } else { out.upperArmL = M4.mul(sh, M4.mul(M4.Rx(-sw * 0.5 * k - 0.1), M4.Rz(0.18 + air * 0.6))); out.foreArmL = M4.mul(M4.mul(out.upperArmL, d('foreArmL', 'upperArmL')), M4.Rx(-0.5)); }
+    // the hands: relaxed and breathing at rest, fists when running, spread in the air; the aiming hand points its index finger at the eye
+    const hand = (out['hand' + s] = M4.mul(out['foreArm' + s], d('hand' + s, 'foreArm' + s)));
+    for (let i = 0; i < 5; i++) {
+      let c = air || p.jet ? 0.15 : 0.45 + 0.06 * Math.sin(t * 1.7 + i) + p.run * 0.9;
+      if (s === 'R' && !S.portrait) c = i === 1 ? 0.05 : 1.45;
+      if (i === 4) c *= 0.6;
+      let m = hand, prev = 'hand' + s;
+      for (let j = 0; j < 3; j++) { const n = `f${s}${i}${j}`; m = M4.mul(M4.mul(m, d(n, prev)), M4.Rz(-k * c * (j ? 1.1 : 0.9))); out[n] = m; prev = n; }   // curl toward the palm
+    }
   });
   return PARTS.flatMap((n) => out[n]);
 }
@@ -271,7 +281,7 @@ function render(dt) {
   if (MESH) {   // the director, depth-tested against the marched scene, cel-shaded with a rim outline
     const aim = S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.24, 0])));
     const mu = ME.u; gl.useProgram(ME.p); gl.bindVertexArray(MESH.vao);
-    gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(pose(p, S.f, aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1)));
+    gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(pose(p, S.f, aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1, S.t)));
     gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, MESH.tex); gl.uniform1i(mu.uTex, 0);
     gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);   // no culling: decimation flipped a few faces, so the shader turns normals to the camera
     gl.bindVertexArray(null);
