@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINAL CUT · Off the Page</title><meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;cursor:none}
+#hud{z-index:1}</style></head><body>
+<canvas id="gl" aria-label="FINAL CUT finale: the director has stepped off the page into 3D, facing the fallen god's eye."></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+<script src="../common.js"></script>
+<script>
+// FINAL CUT · OFF THE PAGE. The god tore through the page; you followed it out. Everything is 3D now:
+// the eye, the arena, the torn page hanging in space, and you, the pixel-art director extruded into voxels.
+// One GPU pass ray-traces it all. The world is drawn as ASCII; you stay pixel art (anything you control is pixel art).
+(() => {
+const { ANSI, BONE, BLOOD, SAND, txt, sfx } = FC;
+const VS = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
+const FS = `precision highp float;
+uniform vec2 uRes, uCell; uniform float uDpr, uT, uER, uOpen, uHit, uFace, uVox, uTear;
+uniform vec3 uCam, uTgt, uEye, uG, uP, uPR, uPage, uPageN; uniform sampler2D uSpr, uGlyph;
+uniform vec3 LIGHT;   // the key light rides behind the camera, like a stage light behind the audience
+const float FLOOR_R = 22.0, PAGE_W = 7.0, PAGE_H = 4.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec3 ray(vec2 px, vec2 S) { vec3 f = normalize(uTgt - uCam), r = normalize(cross(f, vec3(0.0, 1.0, 0.0))), u = cross(r, f);
+  return normalize(f * 1.6 + r * (px.x - S.x * 0.5) / (S.y * 0.5) + u * (S.y * 0.5 - px.y) / (S.y * 0.5)); }
+float iSphere(vec3 ro, vec3 rd, vec3 c, float r) { vec3 oc = ro - c; float b = dot(oc, rd), h = b * b - dot(oc, oc) + r * r; return h < 0.0 ? -1.0 : -b - sqrt(h); }
+vec2 pageUV(vec3 q) { vec3 ux = normalize(cross(vec3(0.0, 1.0, 0.0), uPageN)); return vec2(dot(q, ux), q.y); }
+float iPage(vec3 ro, vec3 rd) { float dn = dot(rd, uPageN); if (abs(dn) < 1e-4) return -1.0; float t = dot(uPage - ro, uPageN) / dn; if (t < 0.0) return -1.0;
+  vec2 uv = pageUV(ro + rd * t - uPage); if (abs(uv.x) > PAGE_W || abs(uv.y) > PAGE_H || length(uv) < uTear) return -1.0; return t; }
+float iFloor(vec3 ro, vec3 rd) { if (rd.y >= 0.0) return -1.0; float t = -ro.y / rd.y; return length((ro + rd * t).xz) < FLOOR_R ? t : -1.0; }
+// the nearest piece of world along a ray: 1 eye, 2 floor, 3 page
+float world(vec3 ro, vec3 rd, out float id) { float t = 1e9; id = 0.0; float a = iSphere(ro, rd, uEye, uER); if (a > 0.0) { t = a; id = 1.0; }
+  a = iFloor(ro, rd); if (a > 0.0 && a < t) { t = a; id = 2.0; } a = iPage(ro, rd); if (a > 0.0 && a < t) { t = a; id = 3.0; } return id > 0.0 ? t : -1.0; }
+vec4 shade(vec3 ro, vec3 rd) {
+  float id, t = world(ro, rd, id); vec3 P = ro + rd * t, col;
+  if (id == 0.0) { float s = step(0.996, hash(floor(rd.xy * 90.0 + rd.z * 31.0))); return vec4(vec3(0.85, 0.8, 0.75), s * 0.35); }   // the void, with a few stars
+  vec3 L = normalize(LIGHT - P);
+  if (id == 1.0) {   // the eye: the same anatomy as before, now with a real world around it
+    vec3 N = (P - uEye) / uER; float lidY = uOpen * 0.62 * sqrt(max(0.0, 1.0 - N.x * N.x));
+    if (abs(N.y) > lidY) { col = vec3(0.7, 0.2, 0.2) * (0.75 + 0.25 * sin(N.y * 60.0)); if (abs(N.y) - lidY < 0.04) col = vec3(0.08, 0.03, 0.03); }
+    else { float cg = dot(N, uG); vec3 ax = normalize(cross(uG, vec3(0.0, 1.0, 0.0001))), ay = cross(uG, ax); float ang = atan(dot(N, ay), dot(N, ax));
+      if (cg > 0.975) col = vec3(0.02) + vec3(0.7) * step(0.993, dot(reflect(-L, N), -rd));
+      else if (cg > 0.9) col = vec3(1.0, 0.2, 0.2) * (0.6 + 0.6 * (0.55 + 0.45 * sin(ang * 34.0 + hash(vec2(floor(ang * 34.0), 1.0)) * 3.0)));
+      else col = mix(vec3(0.93, 0.9, 0.84), vec3(0.85, 0.1, 0.12), pow(abs(sin(ang * 11.0 + sin(cg * 18.0) * 1.2)), 60.0) * smoothstep(0.55, -0.4, cg)); }
+    col *= 0.3 + 0.95 * max(dot(N, L), 0.0); col = mix(col, vec3(1.0), uHit);
+  } else if (id == 2.0) {   // the arena: a ring of stage floor, rings and spokes, shadows of you and the god
+    float r = length(P.xz), a = atan(P.z, P.x), line = max(step(0.93, fract(r * 0.5)), step(0.96, fract(a / 6.2832 * 24.0)));
+    col = mix(vec3(0.5, 0.42, 0.34) * 0.35, vec3(0.85, 0.75, 0.6) * 0.6, line);
+    if (length(P.xz - uEye.xz) < uER * 0.85) col *= 0.35; if (length(P.xz - uP.xz) < 0.45) col *= 0.25; if (r > FLOOR_R - 0.6) col = vec3(0.7, 0.12, 0.14) * 0.6;
+  } else {   // the page you came from, hanging in space: lines of text, a burnt tear where the god broke through
+    vec2 uv = pageUV(P - uPage); float row = floor(uv.y / 0.42), txt = step(fract(uv.y / 0.42), 0.45) * step(0.3, hash(vec2(row, floor(uv.x * 1.6)))) * step(abs(uv.x), PAGE_W - 0.6);
+    col = mix(vec3(0.18, 0.16, 0.14), vec3(0.85, 0.8, 0.72) * 0.75, txt); if (uv.y > PAGE_H - 1.0 && abs(uv.x) < 4.0) col = vec3(0.85, 0.8, 0.72) * 0.9;
+    float e = length(uv) - uTear; if (e < 0.35) col = mix(vec3(0.95, 0.35, 0.1), vec3(0.6, 0.08, 0.08), e / 0.35);
+    if (dot(rd, uPageN) > 0.0) col *= 0.55;   // from inside the arena you see the back of the page
+  }
+  return vec4(col, clamp(dot(col, vec3(0.3, 0.59, 0.11)), 0.0, 1.0));
+}
+// you: the 12x14 sprite extruded three voxels deep, walked through cell by cell
+float iVox(vec3 ro, vec3 rd, out vec3 colOut, out vec3 nrm) {
+  vec3 U = vec3(0.0, 1.0, 0.0), R = uPR, N = cross(R, U), o = ro - uP;
+  vec3 lo = vec3(dot(o, R), dot(o, U), dot(o, N)) / uVox + vec3(6.0, 0.0, 1.5), ld = vec3(dot(rd, R), dot(rd, U), dot(rd, N)) / uVox;
+  vec3 inv = 1.0 / ld, t0 = -lo * inv, t1 = (vec3(12.0, 14.0, 3.0) - lo) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
+  float tn = max(max(tmin.x, tmin.y), tmin.z), tf = min(min(tmax.x, tmax.y), tmax.z); if (tn > tf || tf < 0.0) return -1.0;
+  float t = max(tn, 0.0); vec3 c = clamp(floor(lo + ld * (t + 1e-4)), vec3(0.0), vec3(11.0, 13.0, 2.0)), st = sign(ld), tD = abs(inv), tN = (c + max(st, 0.0) - lo) * inv;
+  vec3 nl = -st * vec3(tn == tmin.x ? 1.0 : 0.0, tn == tmin.y ? 1.0 : 0.0, tn == tmin.z ? 1.0 : 0.0);
+  for (int i = 0; i < 40; i++) {
+    if (c.x < 0.0 || c.y < 0.0 || c.z < 0.0 || c.x > 11.0 || c.y > 13.0 || c.z > 2.0) return -1.0;
+    vec4 s = texture2D(uSpr, vec2(((uFace > 0.0 ? c.x : 11.0 - c.x) + 0.5) / 12.0, (13.0 - c.y + 0.5) / 14.0));
+    if (s.a > 0.5) { colOut = s.rgb; nrm = R * nl.x + U * nl.y + N * nl.z; return t; }
+    if (tN.x < tN.y && tN.x < tN.z) { t = tN.x; tN.x += tD.x; c.x += st.x; nl = vec3(-st.x, 0.0, 0.0); }
+    else if (tN.y < tN.z) { t = tN.y; tN.y += tD.y; c.y += st.y; nl = vec3(0.0, -st.y, 0.0); }
+    else { t = tN.z; tN.z += tD.z; c.z += st.z; nl = vec3(0.0, 0.0, -st.z); }
+  }
+  return -1.0;
+}
+void main() {
+  vec2 S = uRes / uDpr, css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr, cell = floor(css / uCell), lc = (css - cell * uCell) / uCell;
+  vec3 rp = ray(css, S), vc, vn; float tv = iVox(uCam, rp, vc, vn), idp, tw = world(uCam, rp, idp);
+  if (tv > 0.0 && (tw < 0.0 || tv < tw)) { vec3 Pv = uCam + rp * tv; gl_FragColor = vec4(vc * (0.45 + 0.75 * max(dot(vn, normalize(LIGHT - Pv)), 0.0)), 1.0); return; }
+  vec4 s = shade(uCam, ray((cell + 0.5) * uCell, S));
+  float idx = floor(clamp(s.a, 0.0, 0.999) * 10.0), m = texture2D(uGlyph, vec2((idx + lc.x) / 10.0, lc.y)).r;
+  gl_FragColor = vec4(mix(vec3(0.02, 0.012, 0.016), s.rgb / max(max(s.r, max(s.g, s.b)), 0.15) * (0.45 + 0.8 * s.a), m), 1.0);
+}`;
+const cv = document.getElementById('gl'), hud = document.getElementById('hud'), V = FC.fit(hud);
+const gl = cv.getContext('webgl', { antialias: false });
+if (!gl) { V.g.fillStyle = '#000'; V.g.fillRect(0, 0, V.W, V.H); txt(V.g, 'this scene needs WebGL', V.W / 2, V.H / 2, BONE, 14, 'center'); return; }
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const ap = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+const U = {}; 'LIGHT uRes uCell uDpr uT uER uOpen uHit uFace uVox uTear uCam uTgt uEye uG uP uPR uPage uPageN uSpr uGlyph'.split(' ').forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+function tex(unit, src, nearest) { gl.activeTexture(gl.TEXTURE0 + unit); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  const f = nearest ? gl.NEAREST : gl.LINEAR; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
+// glyph atlas for the ASCII world
+const at = document.createElement('canvas'); at.width = 320; at.height = 56; { const x = at.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 320, 56); x.fillStyle = '#fff'; x.font = 'bold 45px Menlo,monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; ' .:-=+*#%@'.split('').forEach((c, i) => x.fillText(c, i * 32 + 16, 28)); }
+tex(1, at, false);
+// the director's sprite, redrawn each frame (pose, blink, beret) and uploaded as the voxel colours
+const sp = document.createElement('canvas'); sp.width = 48; sp.height = 56; const sg = sp.getContext('2d'); const sprTex = tex(0, sp, true);
+
+// ---------- the world ----------
+const EYE = [0, 5.2, 0], ER = 3.3, PAGE_R = 18, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
+const keys = {}; let S;
+function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, face: 1, flips: 0, held: false, holdT: 0, land: 0, out: false }, G: [0, 0, 1], cam: null, open: 0 }; }
+reset();
+addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === ' ') e.preventDefault(); if (e.key.toLowerCase() === 'r') reset(); if (e.key === 'Escape') location.href = '../../preview/'; });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, k) => a.map((v) => v * k), len = (a) => Math.hypot(...a), nrm = (a) => mul(a, 1 / (len(a) || 1)), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const pos = (p) => [Math.cos(p.th) * p.r, p.y, Math.sin(p.th) * p.r];
+
+function update(dt) {
+  S.t += dt; const p = S.p, intro = S.t < 3.2;
+  // the tear: you're flung off the page, out through the hole the god made
+  if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }
+  if (p.out && p.r > 12 && intro) p.r -= dt * 12;
+  if (!intro) {   // circle the god (A/D), step in and out (W/S)
+    const mv = (keys.d ? 1 : 0) - (keys.a ? 1 : 0); p.th -= mv * dt * 6 / p.r; if (mv) p.face = mv;
+    p.r = Math.max(5, Math.min(13, p.r + ((keys.s ? 1 : 0) - (keys.w ? 1 : 0)) * dt * 5));
+    // the same legs as on the page: tap jump, tap again to flip, a third time for the triple; hold for the jetpack
+    const J = keys[' '], press = J && !p.held; p.held = J;
+    if (press) { if (p.ground) { p.vy = 8.5; p.ground = false; } else if (p.flips < 2) { p.flips++; p.vy = p.flips === 2 ? 9.5 : 8.5; } }
+    p.holdT = J ? p.holdT + dt : 0; if (J && !p.ground && p.holdT > 0.18) p.vy += 34 * dt;
+  }
+  if (p.out) { const air = !p.ground, vy0 = p.vy; p.vy -= 22 * dt; p.y += p.vy * dt;
+    if (p.y <= 0) { p.y = 0; p.vy = 0; if (air) { p.ground = true; p.flips = 0; if (vy0 < -6) { p.land = 0.2; sfx('thump'); } } } else p.ground = false; }
+  p.land -= dt;
+  // the god's eye rolls to follow you
+  const me = add(pos(p), [0, 0.8, 0]), eye = [EYE[0], EYE[1] + Math.sin(S.t * 0.8) * 0.3, EYE[2]];
+  S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;
+  S.open += ((S.t % 4.5 < 0.15 ? 0 : 1) - S.open) * Math.min(1, dt * 12);
+  // the camera: starts outside the page looking at it, then flies through the tear and settles behind you
+  const out = [Math.cos(p.th) * (p.r + 7.5), p.y * 0.6 + 3.4, Math.sin(p.th) * (p.r + 7.5)], look = mix(add(pos(p), [0, 1, 0]), eye, 0.45);
+  const A = [PAGE[0] + PAGEN[0] * 6, 4, PAGE[2] + PAGEN[2] * 6], k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
+  const want = { at: mix(A, out, e), to: mix(PAGE, look, e) };
+  S.cam = !S.cam || intro ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 6)), to: mix(S.cam.to, want.to, Math.min(1, dt * 6)) };
+}
+function render() {
+  const p = S.p, dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h);
+  sg.clearRect(0, 0, 48, 56); FC.sprite(sg, 24, 56, 1, !p.ground && p.out ? 'air' : (keys.a || keys.d) ? 'run' : 'stand', S.t, 4);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sprTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sp);
+  // the sprite's columns run along the direction you're circling, so you're seen side-on, as on the page
+  const tang = [-Math.sin(p.th), 0, Math.cos(p.th)], sq = p.land > 0 ? 1 - 0.25 * p.land / 0.2 : 1;
+  gl.uniform2f(U.uRes, w, h); gl.uniform2f(U.uCell, 7, 12); gl.uniform1f(U.uDpr, dpr); gl.uniform1f(U.uT, S.t);
+  gl.uniform1f(U.uER, ER); gl.uniform1f(U.uOpen, S.open); gl.uniform1f(U.uHit, 0); gl.uniform1f(U.uFace, -p.face); gl.uniform1f(U.uVox, 0.09 * sq);
+  gl.uniform1f(U.uTear, Math.min(2.4, Math.max(0, (S.t - 0.4) * 4)));
+  gl.uniform3fv(U.LIGHT, add(S.cam.at, [0, 7, 0])); gl.uniform3fv(U.uCam, S.cam.at); gl.uniform3fv(U.uTgt, S.cam.to); gl.uniform3fv(U.uEye, S.eye); gl.uniform3fv(U.uG, S.G);
+  gl.uniform3fv(U.uP, pos(p)); gl.uniform3fv(U.uPR, tang); gl.uniform3fv(U.uPage, PAGE); gl.uniform3fv(U.uPageN, PAGEN);
+  gl.uniform1i(U.uSpr, 0); gl.uniform1i(U.uGlyph, 1);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const { g, W, H } = V; g.clearRect(0, 0, W, H);
+  txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, 'test scene: no fight yet', W - 24, 26, '#777', 11, 'right');
+  if (S.t > 3.2) txt(g, 'A/D circle the god · W/S step in/out · SPACE jump, tap twice more = triple, hold = jetpack · R restart · ESC leave', W / 2, H - 22, SAND, 11, 'center');
+  if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', W / 2, H * 0.82, BONE, 18, 'center');
+}
+let last = performance.now();
+(function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(loop); })(last);
+window.FINALE = { state: () => S };   // test hook
+})();
+</script>
+</body></html>
