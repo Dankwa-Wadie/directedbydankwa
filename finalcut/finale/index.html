@@ -84,7 +84,11 @@ vec2 map(vec3 p) {
   // the god's roots: six of them, and as the fight goes on they creep out across the whole stage
   float rt = 1e9, R1 = mix(uER * 2.7, FLOOR_R - .8, uReach);
   if (uForm < .5) for (int i = 0; i < 6; i++) { float a = float(i) / 6. * 6.283 + .3 + sin(uT * .3 + float(i)) * .04 * uReach; vec2 c = vec2(cos(a), sin(a));
-    rt = min(rt, sdCap(p, vec3(c.x * uER * 1.1 + uE.x, .5, c.y * uER * 1.1 + uE.z), vec3(c.x * R1 + uE.x, -.12, c.y * R1 + uE.z), mix(.34, .2, clamp((length(p.xz - uE.xz) - uER) / R1, 0., 1.)))); }
+    // a real tentacle: waves travel down it, a slower sway on top, and the far half lifts off the floor and curls
+    vec2 sd = vec2(-c.y, c.x), o = p.xz - uE.xz; float L = R1 - uER * 1.1, u = clamp(dot(o, c) - uER * 1.1, 0., L), k = u / L, fi = float(i);
+    float w = sin(u * .8 - uT * 2.4 + fi * 1.7) * (.15 + .6 * k) + .25 * sin(u * 1.9 + uT * 3.1 + fi) * k, lf = (.5 + .5 * sin(u * .7 - uT * 1.6 + fi * 2.3)) * 1.1 * k * k;
+    vec3 q = p - vec3(sd.x * w, lf, sd.y * w);
+    rt = min(rt, .7 * sdCap(q, vec3(c.x * uER * 1.1 + uE.x, .5, c.y * uER * 1.1 + uE.z), vec3(c.x * R1 + uE.x, -.12, c.y * R1 + uE.z), mix(.34, .2, clamp((length(p.xz - uE.xz) - uER) / R1, 0., 1.)))); }
   // and the spikes it drives up through the floor, anywhere
   for (int i = 0; i < 6; i++) { vec4 s = uSpk[i]; if (s.z > .02) rt = min(rt, sdRoundCone(p - vec3(s.x, -.3, s.y), s.w, .04, s.z + .3)); }
   U(r, rt, 5.);
@@ -415,7 +419,9 @@ function finishStep(dt) {
   else if (bad || F.t > st.win * tight) { S.finish = null; S.boss.hp = (S.final ? FINAL_HP : BOSS_HP) * 0.1; S.boss.lastHit = S.t; sfx('creak'); S.shake = 0.6; S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: 'MISSED THE CUT · IT PULLS ITSELF TOGETHER', t: 0 }); }
 }
 const rootR1 = () => ER * 2.7 + (19.2 - ER * 2.7) * S.boss.reach;
-const nodePos = (n) => { const a = n.i / 6 * Math.PI * 2 + 0.3, r = ER * 1.1 + (rootR1() - ER * 1.1) * 0.5; return [Math.cos(a) * r + S.eye[0], 0.55, Math.sin(a) * r + S.eye[2]]; };
+const nodePos = (n) => { const a = n.i / 6 * Math.PI * 2 + 0.3 + Math.sin(S.t * 0.3 + n.i) * 0.04 * S.boss.reach, L = rootR1() - ER * 1.1, u = L * 0.5, k = 0.5, c = [Math.cos(a), Math.sin(a)], sd = [-c[1], c[0]];   // ride the same wave the shader bends the root with
+  const w = Math.sin(u * 0.8 - S.t * 2.4 + n.i * 1.7) * (0.15 + 0.6 * k) + 0.25 * Math.sin(u * 1.9 + S.t * 3.1 + n.i) * k, lf = (0.5 + 0.5 * Math.sin(u * 0.7 - S.t * 1.6 + n.i * 2.3)) * 1.1 * k * k, r = ER * 1.1 + u;
+  return [c[0] * r + sd[0] * w + S.eye[0], 0.4 + 0.5 * k + lf, c[1] * r + sd[1] * w + S.eye[2]]; };
 function hitNode(o) { const B = S.boss; if (!B.nodes || o.k === 'orb' || o.k === 'portal') return false;
   for (const n of B.nodes) if (n.hp > 0 && len(sub(o.p, nodePos(n))) < 0.75) { const q = nodePos(n); n.hp -= o.k === 'reel' ? 30 : 6; spark(q, [4, 2.4, 0.6], 6, 4);
     if (n.hp <= 0) { sfx('crack'); S.shake = 0.3; spark(q, [4, 1.5, 0.4], 26, 8, 0.9, 0.1); S.picks.push({ p: [q[0], 0.4, q[2]], n: 2 }); S.pops.push({ p: q, v: 0, txt: `ROOT NODE ${B.nodes.filter((m) => m.hp > 0).length ? 'BROKEN' : 'BROKEN · IT CAN BLEED NOW'}`, t: 0 }); }
