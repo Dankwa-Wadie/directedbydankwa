@@ -62,8 +62,9 @@ if (!calm) {
   const ov = document.createElement('canvas'); ov.id = 'eyeascii'; ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none'; document.body.appendChild(ov);
   const og = ov.getContext('2d'), sm = document.createElement('canvas'), smg = sm.getContext('2d', { willReadFrequently: true }), CW2 = 6, CH2 = 10, RAMP2 = ' .:-=+*#%@';
   // inside the eye's opening (the almond between the lids), same shape the eye shader draws
-  const inEye = (E, x, y) => { const u = (x - E.x) / E.R, v = -(y - E.y) / E.R; if (Math.abs(u) >= 1) return false; const lid = 0.5 * Math.pow(1 - u * u, 0.85); return v < lid * E.open * (1 - 0.08 * u) && v > -lid * 0.78 * E.open; };
-  let on = false, flip = 0;
+  // only the iris looks through (it follows the gaze), so most of every clip stays real
+  const inEye = (E, x, y) => { const ix = E.x + E.gx * 0.3 * E.R, iy = E.y + E.gy * 0.16 * E.R; if (Math.hypot(x - ix, y - iy) > E.R * 0.29) return false; const u = (x - E.x) / E.R, v = -(y - E.y) / E.R; if (Math.abs(u) >= 1) return false; const lid = 0.5 * Math.pow(1 - u * u, 0.85); return v < lid * E.open * (1 - 0.08 * u) && v > -lid * 0.78 * E.open; };
+  let on = false, flip = 0, tapped = null; addEventListener('pointerdown', (e) => { tapped = e.target.closest && e.target.closest('main article'); });   // hovered or tapped: show it for real
   (function eyeFrame() {
     if ((flip ^= 1)) { requestAnimationFrame(eyeFrame); return; }   // 30 fps is plenty for the glyphs
     const E = window.EYE_NOW, r = devicePixelRatio || 1;
@@ -73,7 +74,7 @@ if (!calm) {
       og.setTransform(r, 0, 0, r, 0, 0); og.font = `bold ${CH2}px Menlo,monospace`; og.textBaseline = 'top';
       const top = E.y - E.R * 0.55 * E.open, bot = E.y + E.R * 0.45 * E.open;
       document.querySelectorAll('main article video, main article .shots img').forEach((m) => {
-        const b = m.getBoundingClientRect(); if (b.bottom < top || b.top > bot || b.right < E.x - E.R || b.left > E.x + E.R || !b.width) return;
+        const b = m.getBoundingClientRect(); if (m.closest('article').matches(':hover') || m.closest('article') === tapped || b.bottom < top || b.top > bot || b.right < E.x - E.R || b.left > E.x + E.R || !b.width) return;
         const cols = Math.ceil(b.width / CW2), rows = Math.ceil(b.height / CH2); sm.width = cols; sm.height = rows;
         let d; try { smg.drawImage(m, 0, 0, cols, rows); d = smg.getImageData(0, 0, cols, rows).data; } catch (e) { return; }
         og.save(); og.beginPath(); og.rect(b.left, b.top, b.width, b.height); og.clip(); const bins = {}; og.beginPath();   // one fill per colour, not per glyph
