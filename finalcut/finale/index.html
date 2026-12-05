@@ -398,7 +398,9 @@ function fight(dt) {
   { const dx = P[0] - S.eyeP[0], dz = P[2] - S.eyeP[1], dd = Math.hypot(dx, dz) || 1, min = ER * 1.45;   // you can't stand inside it; a charge that reaches you hits hard
     if (dd < min && p.y < 6) { const np = [S.eyeP[0] + dx / dd * min, S.eyeP[1] + dz / dd * min]; p.th = Math.atan2(np[1], np[0]); p.r = Math.hypot(np[0], np[1]); if (S.lunge && S.lungeWarn <= 0) { hurtMe(22); p.vy = Math.max(p.vy, 7); S.lunge = 0; } } }
   // ---- the spike wall ----
-  if (p.r > S.arenaR - 0.7) { p.r = S.arenaR - 0.7; if (S.arenaR < 18.8) { hurtMe(12); p.vy = Math.max(p.vy, 5); } }
+  if (p.r > S.arenaR - 0.7) { p.r = S.arenaR - 0.7;   // the wall holds you in; it only cuts you if you touch a spike, below its tip
+    const i = Math.round(((p.th % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 56) % 56, tip = 2.4 + 0.8 * Math.sin(i * 2.3) - 0.1;
+    if (S.arenaR < 18.8 && p.y < tip) { hurtMe(12); if (p.ground) p.vy = Math.max(p.vy, 5); } }
   // ---- reel pickups ----
   if ((S.pickT -= dt) <= 0) { S.pickT = 10; if (S.picks.length < 2) { const a = Math.random() * 6.283, r = 8 + Math.random() * Math.min(7, S.arenaR - 9); S.picks.push({ p: [Math.cos(a) * r, 0.4, Math.sin(a) * r], n: 3 }); spark(S.picks[S.picks.length - 1].p, [3.6, 1.6, 0.4], 12, 4); sfx('pick'); } }
   for (const k of S.picks) { k.t = (k.t || 0) + dt; if (k.gone !== undefined) k.gone += dt; }
