@@ -105,16 +105,18 @@ window.Dust = function (src, rect, rev) {   // rev: the same blow-away played ba
   const s = document.createElement('canvas'); s.width = cols; s.height = rows; const sg = s.getContext('2d'); sg.drawImage(src, 0, 0, cols, rows);
   const d = sg.getImageData(0, 0, cols, rows).data, now = performance.now();
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4, L = (d[i] + d[i + 1] + d[i + 2]) / 765;
-    dust.push({ x: rect.left + x * cw, y: rect.top + y * ch, c: `${d[i]},${d[i + 1]},${d[i + 2]}`, ch: '@%#*+=-:. '[Math.min(9, Math.floor(L * 10))] || '.',
+    dust.push({ x: rect.left + x * cw, y: rect.top + y * ch, c: `${d[i]},${d[i + 1]},${d[i + 2]}`, ch: rev ? ' .:-=+*#%@'[Math.min(9, Math.floor(L * 10))] || '.' : '@%#*+=-:. '[Math.min(9, Math.floor(L * 10))] || '.',   // coming in, bright paper is dense glyphs so you see it build
       t0: now + ((x / cols) * 0.55 + Math.random() * 0.25) * 1000, vx: 40 + Math.random() * 140, vy: -20 - Math.random() * 90, life: 0.7 + Math.random() * 0.6, rev }); }
+  if (rev) { window.DustLanded = 0; window.DustTotal = dust.filter((q) => q.rev).length; window.DustSettle = 1; }
   if (rev) for (const q of dust) if (q.rev) { const d0 = (q.t0 - now) / 1000; q.t0 = now + (2.1 - d0 - q.life) * 1000 * 0.7; q.life *= 0.7; q.vx /= 0.7; q.vy /= 0.7; }   // reverse time (a little quicker): the last grain to leave is the first back
   cancelAnimationFrame(dRaf); dRaf = requestAnimationFrame(tick); return rev ? 2.1 * 700 : 0;
 };
 function tick(now) {
   dg.clearRect(0, 0, innerWidth, innerHeight); dg.font = 'bold 9px Menlo,monospace'; dg.textBaseline = 'top';
   dust = dust.filter((p) => { const k = (now - p.t0) / 1000;
-    if (k > p.life) return false;
-    if (p.rev) { if (k < 0) return true; const e = p.life - k, a = 1 - e / p.life, s = 0.7;   // flying home along the path it would have blown away on
+    if (!p.rev && k > p.life) return false;
+    if (p.rev) { if (k < 0) return true; if (k > p.life) { if (!p.landed) { p.landed = 1; window.DustLanded++; } const sa = window.DustSettle; if (sa <= 0) return false; dg.fillStyle = `rgba(${p.c},${sa})`; dg.fillText(p.ch, p.x, p.y); return true; }   // landed: it stays put till the picture shows through
+      const e = p.life - k, a = 1 - e / p.life, s = 0.7;   // flying home along the path it would have blown away on
       dg.fillStyle = `rgba(${p.c},${a})`; dg.fillText(e < 0.05 ? p.ch : '.:*'[Math.floor(e * 7) % 3], p.x + p.vx * e * s + 30 * e * e, p.y + p.vy * e * s - 40 * e * e); return true; }
     const e = Math.max(0, k), a = k < 0 ? 1 : 1 - e / p.life;
     dg.fillStyle = `rgba(${p.c},${a})`; dg.fillText(k < 0 ? p.ch : '.:*'[Math.floor(e * 7) % 3], p.x + p.vx * e + 30 * e * e, p.y + p.vy * e - 40 * e * e);

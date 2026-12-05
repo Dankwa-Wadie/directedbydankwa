@@ -5,7 +5,9 @@
 #links{position:fixed;left:0;right:0;bottom:22px;text-align:center;font:13px Menlo,monospace;opacity:0;transition:opacity 1.5s;z-index:2}
 #links a{color:#d8c9b0;margin:0 14px}</style></head><body>
 <canvas id="c" aria-label="FINAL CUT: the director's replay of your final fight, then the credits."></canvas>
-<p id="links"><span style="color:#888">play any reel again:</span><a href="../">REEL 1</a><a href="../reel2/">REEL 2</a><a href="../reel3/">REEL 3</a><a href="../finale/">THE FINALE</a><br><br><a href="../../preview/">back to the portfolio</a></p>
+<p id="links"><span style="color:#888">play any reel again:</span><a href="../">REEL 1</a><a href="../reel2/">REEL 2</a><a href="../reel3/">REEL 3</a><a href="../finale/">THE FINALE</a><br><br><a href="../../preview/">back to the portfolio</a><br><br><a href="#" id="jbtn">▶ ONE MORE THING: a word from the director</a></p>
+<div id="joke" style="display:none;position:fixed;inset:0;z-index:4;background:#000"><canvas id="jc" style="width:100%;height:100%"></canvas><p style="position:fixed;bottom:16px;left:0;right:0;text-align:center;font:12px Menlo,monospace;color:#666;margin:0">a word from the director · ESC / click to close</p></div>
+<video id="jv" src="joke.mp4" playsinline preload="auto" style="display:none"></video>
 <p id="skip" style="position:fixed;right:22px;top:20px;font:12px Menlo,monospace;color:#777;z-index:2;margin:0">SPACE / CLICK: skip ›</p>
 <script src="../common.js"></script>
 <script>
@@ -61,9 +63,27 @@ function credits(g, W, H, t) {
   }
 }
 requestAnimationFrame(frame);
+// the stinger: the director's video, played as a moving ASCII painting
+const jv = document.getElementById('jv'), jw = document.getElementById('joke'), jc = document.getElementById('jc'); let jOn = false, jTried = false;
+function joke() { if (jOn) return; jOn = true; jw.style.display = 'block'; jv.currentTime = 0; jv.play().catch(() => { jOn = false; jw.style.display = 'none'; }); requestAnimationFrame(jframe); }
+function jclose() { jOn = false; jv.pause(); jw.style.display = 'none'; }
+jv.addEventListener('ended', jclose);
+const smp = document.createElement('canvas'), sg = smp.getContext('2d', { willReadFrequently: true }), RAMP = " .,:;-=+*#%@";
+function jframe() { if (!jOn) return; const r = devicePixelRatio || 1, W = innerWidth, H = innerHeight; if (jc.width !== W * r) { jc.width = W * r; jc.height = H * r; }
+  const g = jc.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const vw = jv.videoWidth || 16, vh = jv.videoHeight || 9, s = Math.min(W / vw, (H - 50) / vh), dw = vw * s, dh = vh * s, x0 = (W - dw) / 2, y0 = (H - 50 - dh) / 2;
+  const cw = 7, ch = 11, cols = Math.floor(dw / cw), rows = Math.floor(dh / ch); smp.width = cols; smp.height = rows; sg.drawImage(jv, 0, 0, cols, rows);
+  const d = sg.getImageData(0, 0, cols, rows).data; g.font = `bold ${ch}px Menlo,monospace`; g.textBaseline = 'top';
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4, L = Math.sqrt((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255); if (L < 0.22) continue;   // sqrt: lift the shadows, the room is dark
+    const k = 0.9 + 1.4 * L; g.fillStyle = `rgb(${Math.min(255, d[i] * k)},${Math.min(255, d[i + 1] * k)},${Math.min(255, d[i + 2] * k)})`; g.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(L * RAMP.length))], x0 + x * cw, y0 + y * ch); }
+  requestAnimationFrame(jframe); }
+document.getElementById('jbtn').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); joke(); });
+jw.addEventListener('click', (e) => { e.stopPropagation(); jclose(); });
+// when the last shot lands, roll it once on its own (the browser allows sound only after you've clicked or pressed a key here; otherwise the button waits)
+new MutationObserver(() => { if (!jTried && document.getElementById('links').style.opacity == 1) { jTried = true; setTimeout(joke, 1200); } }).observe(document.getElementById('links'), { attributes: true });
 const skip = () => { t0 -= 1e7; document.getElementById('skip').style.display = 'none'; };   // straight to the last shot and the reel select
-addEventListener('keydown', (e) => { if (e.key === 'Escape') location.href = '../../preview/'; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); skip(); } });
-addEventListener('click', (e) => { if (e.target.tagName !== 'A') skip(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (jOn) { jclose(); return; } location.href = '../../preview/'; } if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); skip(); } });
+addEventListener('click', (e) => { if (e.target.tagName !== 'A' && !jOn) skip(); });
 })();
 </script>
 </body></html>
