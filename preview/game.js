@@ -70,7 +70,14 @@ addEventListener('keydown', (e) => { if (F || e.key.length !== 1) return; typed 
 // ---------- the whole page as a level (page coordinates) ----------
 function collectPlatforms() {   // like the original: every line of text is ground, plus buttons, badges and media
   const out = [], add = (r, el, hp, line) => { if (r.width >= 8 && r.height >= 6) out.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, el, hp, line }); };
-  document.querySelectorAll('.cta .btn, .proof li, .ansi-title, main article video, main article .shots img, #camera, #fight-btn').forEach((el) => add(el.getBoundingClientRect(), el, 3, false));
+  document.querySelectorAll('.cta .btn, .proof li, main article video, main article .shots img, #fight-btn').forEach((el) => add(el.getBoundingClientRect(), el, 3, false));
+  // ASCII art (the footer camera, the block-letter titles): only the drawn characters are solid, so you fall through the gaps
+  const meter = document.createElement('canvas').getContext('2d');
+  document.querySelectorAll('#camera, .ansi-title').forEach((el) => {
+    const r = el.getBoundingClientRect(), rows = el.textContent.split('\n'); if (!r.width || !rows.length) return;
+    meter.font = getComputedStyle(el).font; const cw = meter.measureText('M').width, lh = r.height / rows.length;
+    rows.forEach((row, i) => { for (const m of row.matchAll(/\S+/g)) add({ left: r.left + m.index * cw, top: r.top + i * lh, width: m[0].length * cw, height: lh }, el, 2, true); });
+  });
   const skip = 'script, style, canvas, #imagine, .ansi-title, #camera, .btn, .proof, [aria-hidden="true"]';
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && n.parentElement && n.parentElement.offsetParent !== null && !n.parentElement.closest(skip) ? 1 : 2) });
   const range = document.createRange();
