@@ -123,19 +123,21 @@ void main() {
   float z = m < 0. ? 1e4 : t * dot(rd, uFwd); gl_FragDepth = m < 0. ? 1. : clamp(((NF.x + NF.y) / (NF.y - NF.x) - 2. * NF.x * NF.y / ((NF.y - NF.x) * z)) * .5 + .5, 0., 1.);   // depth, so the mesh pass can sit inside the scene
 }`;
 const MVS = `#version 300 es
-in vec3 aP, aN, aC; in float aI; uniform mat4 uM[10]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW;
+in vec3 aP, aN, aC; in float aI; in vec2 aU; out vec2 vU; uniform mat4 uM[10]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW;
 void main() { mat4 M = uM[int(aI + .5)]; vec3 w = (M * vec4(aP, 1.)).xyz, n = normalize(mat3(M) * aN); vec3 v = w - uCam; float z = dot(v, uFwd);
-  w += n * uLine * (.006 + z * .0012); v = w - uCam; z = dot(v, uFwd);   // the outline pass pushes a black shell out along the normals
-  vN = n; vC = aC; vW = w; const float N = .05, F = 120.;
+  w += n * uLine * (.006 + z * .0012) + normalize(v) * uLine * .03; v = w - uCam; z = dot(v, uFwd);   // the shell sits a touch behind him, so it shows only at his silhouette   // the outline pass pushes a black shell out along the normals
+  vN = n; vC = aC; vW = w; vU = aU; const float N = .05, F = 120.;
   gl_Position = vec4(dot(v, uRight) * 1.5 / uAsp, dot(v, uUp) * 1.5, (F + N) / (F - N) * z - 2. * F * N / (F - N), z); }`;
 const MFS = `#version 300 es
-precision highp float; in vec3 vN, vC, vW; uniform vec3 uCam, uE; uniform float uLine; out vec4 o;
+precision highp float; in vec3 vN, vC, vW; in vec2 vU; uniform sampler2D uTex; uniform vec3 uCam, uE; uniform float uLine; out vec4 o;
 void main() { if (uLine > 0.) { o = vec4(vec3(.01), 1.); return; }
-  vec3 n = normalize(vN), rd = normalize(vW - uCam), K = normalize(vec3(.35, .8, .45)); float d = max(dot(n, K), 0.);
+  vec3 rd = normalize(vW - uCam), n = faceforward(normalize(vN), rd, normalize(vN)), K = normalize(vec3(.35, .8, .45)); float d = max(dot(n, K), 0.);
   d = d > .5 ? 1. : d > .12 ? .62 : .32;   // cel bands, like the concept art
   vec3 Lr = uE - vW; float dr = length(Lr), red = max(dot(n, Lr / dr), 0.) * 3. / (dr * dr * .1 + 2.);
-  vec3 col = vC * (vec3(.75, .78, .95) * d * 1.1 + vec3(1., .3, .25) * red + vec3(.9, .85, .8) * .45 * max(dot(n, -rd), 0.) + .06);
+  vec3 alb = vC * pow(texture(uTex, vU).rgb, vec3(2.2));   // the Meshy model's painted colour
+  vec3 col = alb * (vec3(.75, .78, .95) * d * 1.1 + vec3(1., .3, .25) * red + vec3(.9, .85, .8) * .45 * max(dot(n, -rd), 0.) + .06);
   col += vec3(.8, .85, 1.) * step(.92, pow(max(dot(n, normalize(K - rd)), 0.), 8.)) * .12;
+  col *= smoothstep(.12, .28, dot(n, -rd));   // a dark rim where he turns edge-on: his cartoon outline
   col = col / (1. + col) * 1.15; o = vec4(pow(col, vec3(1. / 2.2)), 1.); }`;
 const POST = `#version 300 es
 precision highp float;
@@ -151,7 +153,7 @@ const cv = document.getElementById('gl'), hud = document.getElementById('hud'), 
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false });
 if (!gl) { txt(V.g, 'this scene needs WebGL2', V.W / 2, V.H / 2, BONE, 14, 'center'); return; }
 function prog(fs, vs = VS) { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['a', 'aP', 'aN', 'aC', 'aI'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['a', 'aP', 'aN', 'aC', 'aI', 'aU'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; }
 const SC = prog(SCENE), PO = prog(POST), ME = prog(MFS, MVS);
@@ -168,17 +170,22 @@ const PARTS = ['chest', 'head', 'upperArmR', 'upperArmL', 'foreArmR', 'foreArmL'
 let MESH = null;
 fetch('director.glb').then((r) => r.arrayBuffer()).then((buf) => {
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
-  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * { SCALAR: 1, VEC3: 3 }[a.type];
+  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
     return a.componentType === 5126 ? new Float32Array(buf, o, n) : a.componentType === 5125 ? new Uint32Array(buf, o, n) : new Uint16Array(buf, o, n); };
-  const P = [], N = [], C = [], I = [], X = []; const piv = {};
+  const P = [], N = [], C = [], I = [], X = [], UV = []; const piv = {};
   J.nodes.forEach((nd) => { const pi = PARTS.indexOf(nd.name); if (pi < 0 || nd.mesh == null) return; piv[nd.name] = nd.translation || [0, 0, 0];
-    J.meshes[nd.mesh].primitives.forEach((pr) => { const pos = acc(pr.attributes.POSITION), nor = acc(pr.attributes.NORMAL), idx = acc(pr.indices), base = P.length / 3;
+    J.meshes[nd.mesh].primitives.forEach((pr) => { const pos = acc(pr.attributes.POSITION), nor = acc(pr.attributes.NORMAL), uv = pr.attributes.TEXCOORD_0 != null ? acc(pr.attributes.TEXCOORD_0) : null, idx = acc(pr.indices), base = P.length / 3;
       const c = J.materials[pr.material].pbrMetallicRoughness.baseColorFactor || [1, 1, 1];
-      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); } for (const k of idx) I.push(base + k); }); });
+      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); UV.push(uv ? uv[k * 2] : 0, uv ? uv[k * 2 + 1] : 0); } for (const k of idx) I.push(base + k); }); });
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  [[P, 3], [N, 3], [C, 3], [X, 1]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 0, 0); });
+  [[P, 3], [N, 3], [C, 3], [X, 1], [UV, 2]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 0, 0); });
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW);
-  gl.bindVertexArray(null); MESH = { vao, n: I.length, piv };
+  gl.bindVertexArray(null);
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+  const im = J.images && J.images[0];
+  if (im) { const v = J.bufferViews[im.bufferView]; createImageBitmap(new Blob([new Uint8Array(buf, bin + (v.byteOffset || 0), v.byteLength)], { type: im.mimeType })).then((bmp) => {
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }); }
+  MESH = { vao, n: I.length, piv, tex };
 });
 // column-major 4x4s: just enough to hinge the parts
 const M4 = { T: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
@@ -261,14 +268,13 @@ function render(dt) {
   gl.uniform3fv(u.uPage, PAGE); gl.uniform3fv(u.uPageN, PAGEN);
   const bc = FC.beret()[0].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); gl.uniform3fv(u.uBeret, bc);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
-  if (MESH) {   // the director, depth-tested against the marched scene: an inverted black shell for his outline, then him, cel-shaded
+  if (MESH) {   // the director, depth-tested against the marched scene, cel-shaded with a rim outline
     const aim = S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.24, 0])));
-    const mu = ME.u; gl.useProgram(ME.p); gl.bindVertexArray(MESH.vao); gl.enable(gl.CULL_FACE);
+    const mu = ME.u; gl.useProgram(ME.p); gl.bindVertexArray(MESH.vao);
     gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(pose(p, S.f, aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1)));
-    gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h);
-    gl.cullFace(gl.FRONT); gl.uniform1f(mu.uLine, 1); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);
-    gl.cullFace(gl.BACK); gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);
-    gl.bindVertexArray(null); gl.disable(gl.CULL_FACE);
+    gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, MESH.tex); gl.uniform1i(mu.uTex, 0);
+    gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);   // no culling: decimation flipped a few faces, so the shader turns normals to the camera
+    gl.bindVertexArray(null);
   }
   gl.disable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(PO.p);
