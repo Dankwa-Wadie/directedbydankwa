@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Directed by Dankwa: creative director who ships with AI agents</title>
+<title>Nana Dankwa Oduro-Wadie · Creative director & computer engineering student</title>
 <meta name="description" content="Dankwa is a creative director who builds games, simulators, apps and video by directing AI agents.">
 <meta property="og:title" content="Directed by Dankwa">
 <meta property="og:description" content="Creative director who ships software by directing AI agents.">
@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-a
 a{color:var(--sea)}
 .mono{font-family:Menlo,Consolas,monospace}
 header{max-width:1100px;margin:0 auto;padding:28px 20px 8px}
-#title{width:100%;height:clamp(190px,30vw,330px);display:block}
+#title{width:100%;height:clamp(140px,20vw,230px);display:block}
 #haunt,#eye,#trail{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 #trail{z-index:5}
 header,main,footer{position:relative;z-index:1;text-shadow:0 0 6px #000,0 0 12px #000}
@@ -43,6 +43,14 @@ details{border-top:1px dashed var(--line);padding-top:8px;font-size:15px;color:v
 summary{cursor:pointer;color:var(--text)}
 details h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--sand);margin:12px 0 2px}
 details p{margin:0}
+.hi{margin:22px 0 0;color:var(--dim);font-size:18px}
+h1{margin-top:2px!important}
+.role{font-size:20px;margin:0 0 12px}.role span{color:var(--sand)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px}
+.btn{border:1px solid var(--line);border-radius:8px;padding:9px 16px;text-decoration:none;color:var(--text);background:var(--card);font-size:15px}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text);text-shadow:none}
+.btn:hover{border-color:var(--sand)}
+#work{scroll-margin-top:20px}
 .info{max-width:1100px;margin:0 auto;padding:10px 20px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 40px;position:relative;z-index:1}
 .info h2{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--sand);margin:24px 0 6px}
 .info h3{font-size:18px;margin:10px 0 0}.info p{margin:4px 0;color:var(--dim)}.info .when{font-size:14px}
@@ -57,22 +65,25 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <canvas id="trail" aria-hidden="true"></canvas>
 <header>
   <canvas id="title" role="img" aria-label="DIRECTED BY DANKWA in flickering ASCII film grain, under a clapperboard"></canvas>
-  <h1>Creative director who ships software <span>by directing AI agents.</span></h1>
-  <p class="lede">I set the vision, the story and the look, then brief AI agents the way a director briefs a studio, and push until it's right. Games, simulators, apps, 3D and video.</p>
+  <p class="hi">Hi, I'm</p>
+  <h1>Nana Dankwa Oduro-Wadie</h1>
+  <p class="role">Computer engineering student at GCTU · Creative director who ships software <span>by directing AI agents</span> · Accra, Ghana</p>
+  <p class="lede">I set the vision, the story and the look, then brief AI agents the way a director briefs a studio, and push until it's right. I've shipped games, a drone simulator, a Mac app, civic and campus apps, 3D characters and video, all open source.</p>
+  <div class="cta"><a class="btn primary" href="#work">See my work</a><a class="btn" href="../cv.pdf">Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie">GitHub</a></div>
   <ul class="proof">
-    <li>🥉 3rd place, NASA Space Apps Accra 2026</li>
+    <li>🌍 Global Nominee, NASA Space Apps 2026</li>
+    <li>🥉 3rd of 22 teams, Accra · team lead</li>
     <li>Rust · Swift · Kotlin · Flutter · Luau · WebGL</li>
-    <li>Agents driving Blender, Roblox Studio and Figma through MCP</li>
   </ul>
 </header>
 
-<main>
+<main id="work">
 <article>
   <video src="../media/last-signal.mp4" poster="../media/last-signal.jpg" autoplay muted loop playsinline aria-label="Last Signal gameplay"></video>
   <div class="body">
     <h2>Last Signal</h2>
     <p class="what">An interactive field guide to the spacecraft humanity left behind on the Moon, Mars and 433 Eros.</p>
-    <p class="result">3rd place in Accra at NASA Space Apps 2026 · I led team Astrolog (2 people) · 13 destinations · 20 real mission artifacts</p>
+    <p class="result">Global Nominee, NASA Space Apps 2026 · 3rd of 22 in Accra · I led team Astrolog (2 people) · 13 destinations · 20 real mission artifacts</p>
     <details><summary>Director's brief</summary>
       <h3>The brief</h3><p>Make space history something you explore, not read: real artifacts, real places, playable in a browser with no signup.</p>
       <h3>What came back</h3><p>A Roblox game in Luau plus a web version and trailer, built by our two-person team in a hackathon weekend.</p>
@@ -153,8 +164,6 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 </main>
 
 <section class="info">
-  <div><h2>About</h2>
-    <p>I'm Nana Dankwa Oduro-Wadie, a computer engineering student in Accra, Ghana. I work like a creative director: I set the vision, the story and the look, then brief AI agents the way a director briefs a studio, and push until it's right.</p></div>
   <div><h2>Experience</h2>
     <h3>Independent creative technologist</h3><p class="when">2025 – present · Accra</p>
     <p>Directing AI agents to ship games, simulators, apps, 3D characters and video, all open source on GitHub: drone simulation rebuilt in Rust, a macOS screen-mirroring app, a civic reporting app for Accra, and an offline campus app for GCTU with a community scanning programme.</p>
@@ -163,7 +172,8 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   <div><h2>Education</h2>
     <h3>BSc Computer Engineering</h3><p class="when">Ghana Communication Technology University (GCTU) · 3rd year · expected 2028</p></div>
   <div><h2>Awards</h2>
-    <h3>3rd place of 22 teams, NASA Space Apps Challenge Accra 2026</h3><p class="when">Nominated for NASA's global awards</p></div>
+    <h3>Global Nominee, NASA Space Apps Challenge 2026</h3><p class="when">Last Signal, team Astrolog · global finalists announced 17 December 2026</p>
+    <h3>3rd place of 22 teams, NASA Space Apps Challenge Accra</h3><p class="when">Team lead, Astrolog · 2026</p></div>
 </section>
 
 <footer>
