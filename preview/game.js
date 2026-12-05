@@ -1,12 +1,14 @@
 // FINAL CUT: an opt-in boss fight against the eye of a fallen god, played on the portfolio itself.
-// Your page is the level: text, buttons and project cards are platforms and cover. Esc leaves, and the page rebuilds itself.
+// The whole page is the level (the camera follows you down to the footer): text, buttons and cards are platforms and cover.
+// Portals link places on the page and also carry lasers, so the god's own gaze can be turned back on it. Esc leaves.
 (() => {
 const btn = document.getElementById('fight-btn');
 const coarse = matchMedia('(pointer: coarse)').matches;
 const ANSI = { red: '#cd3131', bred: '#f14c4c', grn: '#0dbc79', yel: '#e5e510', byel: '#f5f543', blu: '#2472c8', mag: '#bc3fbc', cyn: '#11a8cd', bcyn: '#29b8db', wht: '#e5e5e5' };
-const BONE = '#ece6dc', BLOOD = '#b3262d', SAND = '#d8c9b0', BAR = 46;
+const BONE = '#ece6dc', BLOOD = '#b3262d', SAND = '#d8c9b0', BAR = 46, PR = 24;
 const best = () => +localStorage.getItem('finalcut-best') || 0;
 
+// sound, after Curse of Stillness's procedural Web Audio (heartbeat thump, noise crack, creak)
 let AC, noise;
 function sfx(k) {
   try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); noise = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } } catch (e) { return; }
@@ -15,12 +17,14 @@ function sfx(k) {
     f.type = k === 'boom' ? 'lowpass' : 'highpass'; f.frequency.value = k === 'boom' ? 400 : k === 'ink' ? 2500 : 900;
     const v = k === 'boom' ? 0.7 : k === 'ink' ? 0.06 : 0.3, d = k === 'boom' ? 0.6 : k === 'ink' ? 0.05 : 0.25;
     gn.gain.setValueAtTime(v, now); gn.gain.exponentialRampToValueAtTime(0.001, now + d); n.connect(f).connect(gn); n.start(now); n.stop(now + d); return; }
-  const o = AC.createOscillator(), [type, f0, f1, v, d] = { thump: ['sine', 60, 38, 0.5, 0.35], hurt: ['sawtooth', 220, 70, 0.15, 0.3], creak: ['sawtooth', 90, 140, 0.08, 0.55], flash: ['square', 1400, 300, 0.08, 0.2], jet: ['triangle', 70, 60, 0.03, 0.08] }[k];
+  const o = AC.createOscillator(), [type, f0, f1, v, d] = { thump: ['sine', 60, 38, 0.5, 0.35], hurt: ['sawtooth', 220, 70, 0.15, 0.3], creak: ['sawtooth', 90, 140, 0.08, 0.55], flash: ['square', 1400, 300, 0.08, 0.2], warp: ['sine', 300, 1200, 0.12, 0.3] }[k];
   o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + d * 0.8);
   gn.gain.setValueAtTime(0.0001, now); gn.gain.linearRampToValueAtTime(v, now + 0.02); gn.gain.exponentialRampToValueAtTime(0.001, now + d); o.connect(gn); o.start(now); o.stop(now + d + 0.05);
 }
+
 let cv, g, W, H, F = null, keys = {}, mouse = { x: 0, y: 0, down: false }, raf = 0, last = 0;
 const FIGHT = (window.FIGHT = { active: false });
+const mx = () => mouse.x, my = () => mouse.y + (F ? F.cam : 0);   // the mouse in page (world) coordinates
 
 // ---------- entering and leaving ----------
 function start() {
@@ -32,18 +36,22 @@ function start() {
     W = innerWidth; H = innerHeight; const r = devicePixelRatio || 1; cv.width = W * r; cv.height = H * r; g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
     document.documentElement.classList.add('fighting');
     const take = (+localStorage.getItem('finalcut-takes') || 12) + 1; localStorage.setItem('finalcut-takes', take);
+    const docH = document.documentElement.scrollHeight, eot = document.getElementById('eot').getBoundingClientRect();
     F = {
-      t: 0, take, state: 'intro', stateT: 0,
-      p: { x: 120, y: H - BAR - 40, vx: 0, vy: 0, w: 18, h: 34, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0 },
-      weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1],
-      plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [],
+      t: 0, take, state: 'intro', stateT: 0, cam: 0, docH,
+      p: { x: 120, y: H - BAR - 40, vx: 0, vy: 0, h: 42, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0, warp: 0, scarf: Array.from({ length: 7 }, () => [120, H - 100]) },
+      weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity],
+      // a fixed pair joins the top of the page to its end; slots 2 and 3 are the pair you place with the portal gun
+      portals: [{ x: W - 70, y: H * 0.62, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: Math.min(W - 60, eot.right + 90), y: eot.top + eot.height / 2, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
+      mine: 0,
+      plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [], spot: null,
       eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 3.5, nextTear: 2 },
-      flash: 0, shake: 0, panel: null,
+      flash: 0, shake: 0, panel: null, blink: 0,
     };
-    Object.assign(FIGHT, { active: true });
+    FIGHT.active = true;
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKeyUp, true);
     cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp);
-    cv.addEventListener('contextmenu', (e) => e.preventDefault()); cv.addEventListener('wheel', (e) => { F.weapon = (F.weapon + (e.deltaY > 0 ? 1 : 4)) % 5; }, { passive: true });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault()); cv.addEventListener('wheel', (e) => { F.weapon = (F.weapon + (e.deltaY > 0 ? 1 : 5)) % 6; }, { passive: true });
     last = performance.now(); raf = requestAnimationFrame(loop);
   }, 120);
 }
@@ -57,13 +65,13 @@ btn && btn.addEventListener('click', start);
 let typed = '';
 addEventListener('keydown', (e) => { if (F || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'fight') start(); });
 
-// ---------- the page as a level ----------
+// ---------- the whole page as a level (page coordinates) ----------
 function collectPlatforms() {
   const out = [];
-  document.querySelectorAll('h1, .role, .lede, .cta .btn, .proof li, .ansi-title, main article, .info > div, #camera, footer .contact a').forEach((el) => {
+  document.querySelectorAll('h1, .role, .lede, .cta .btn, .proof li, .ansi-title, main article, .info h3, #camera, #fight-btn, #eot, footer .contact a').forEach((el) => {
     const r = el.getBoundingClientRect();
-    if (r.bottom < BAR || r.top > H - BAR || r.width < 20) return;
-    out.push({ x: r.left, y: r.top, w: r.width, h: r.height, el, hp: el.matches('main article') ? 6 : 3 });
+    if (r.width < 20 || r.height < 6) return;
+    out.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, el, hp: el.matches('main article') ? 6 : 3 });
   });
   return out;
 }
@@ -74,17 +82,18 @@ function onKey(e) {
   if (!F) return;
   if (e.key === 'Escape') { e.preventDefault(); stop(); return; }
   if ((F.state === 'won' || F.state === 'lost') && e.key.toLowerCase() === 'r') { stop(); start(); return; }
-  if (/^[1-5]$/.test(e.key)) F.weapon = +e.key - 1;
+  if (/^[1-6]$/.test(e.key)) F.weapon = +e.key - 1;
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
   keys[e.key.toLowerCase()] = true; e.stopPropagation();
 }
 function onKeyUp(e) { if (!F) return; keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') finishStroke(); }
-function onMove(e) { mouse.x = e.clientX; mouse.y = e.clientY; if (F && F.stroke) F.stroke.push([mouse.x, mouse.y]); }
+function onMove(e) { mouse.x = e.clientX; mouse.y = e.clientY; if (F && F.stroke) F.stroke.push([mx(), my()]); }
 function onDown(e) {
   mouse.down = true;
   if (!F || F.state !== 'fight') return;
   if (e.button === 2) fire(1, true);   // right click: quick reel bomb
-  else if (keys.shift) F.stroke = [[mouse.x, mouse.y]];
+  else if (keys.shift) F.stroke = [[mx(), my()]];
+  else if (F.weapon === 5) fire(5);    // portals are placed one per click
 }
 function onUp() { mouse.down = false; if (F && F.stroke) finishStroke(); }
 
@@ -94,11 +103,11 @@ function finishStroke() {
   if (s.length < 4) return;
   let len = 0; for (let i = 1; i < s.length; i++) len += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
   const cx = s.reduce((a, p) => a + p[0], 0) / s.length, cy = s.reduce((a, p) => a + p[1], 0) / s.length;
-  let sweep = 0; for (let i = 1; i < s.length; i++) { let d = Math.atan2(s[i][1] - cy, s[i][0] - cx) - Math.atan2(s[i - 1][1] - cy, s[i - 1][0] - cx); sweep += Math.atan2(Math.sin(d), Math.cos(d)); }
+  let sweep = 0; for (let i = 1; i < s.length; i++) { const d = Math.atan2(s[i][1] - cy, s[i][0] - cx) - Math.atan2(s[i - 1][1] - cy, s[i - 1][0] - cx); sweep += Math.atan2(Math.sin(d), Math.cos(d)); }
   const closed = Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < len * 0.25;
   if (Math.abs(sweep) > 5 && closed) {
     if (F.p.ink < 0.35) return say('OUT OF INK');
-    F.p.ink -= 0.35; F.p.shield = 5; burst(F.p.x, F.p.y - 17, 30, [ANSI.cyn, ANSI.bcyn, BONE], 'o○◯'); return;
+    F.p.ink -= 0.35; F.p.shield = 5; burst(F.p.x, F.p.y - 21, 30, [ANSI.cyn, ANSI.bcyn, BONE], 'o○◯'); return;
   }
   const cost = Math.min(0.6, len / 1400); if (F.p.ink < cost) return say('OUT OF INK');
   F.p.ink -= cost;
@@ -108,31 +117,31 @@ function finishStroke() {
 }
 
 // ---------- weapons ----------
-const WEAPONS = [
-  { name: 'INK', cool: 0.09 }, { name: 'REEL', cool: 0.6 }, { name: 'SPOT', cool: 0 }, { name: 'FLASH', cool: 0.8 }, { name: 'APPLE', cool: 1 }];
+const WEAPONS = [{ name: 'INK', cool: 0.09 }, { name: 'REEL', cool: 0.6 }, { name: 'SPOT', cool: 0 }, { name: 'FLASH', cool: 0.8 }, { name: 'APPLE', cool: 1 }, { name: 'PORTAL', cool: 0.2 }];
+const GUNCOL = [BONE, SAND, ANSI.byel, ANSI.wht, ANSI.bred, ANSI.mag];
 function fire(w = F.weapon, quick = false) {
-  const p = F.p, ox = p.x, oy = p.y - 22, a = Math.atan2(mouse.y - oy, mouse.x - ox);
+  const p = F.p, ox = p.x, oy = p.y - 25, a = Math.atan2(my() - oy, mx() - ox);
   if (F.cool > 0 && !quick) return; if (F.ammo[w] <= 0) return say(WEAPONS[w].name + ' EMPTY');
   if (w === 2) return;   // the spotlight is a held beam, handled every frame
   F.ammo[w]--; F.cool = WEAPONS[w].cool; p.face = Math.cos(a) >= 0 ? 1 : -1;
+  if (w === 5) { const i = 2 + F.mine; F.portals[i] = { x: mx(), y: my(), col: i === 2 ? ANSI.mag : ANSI.grn, link: i === 2 ? 3 : 2 }; F.mine ^= 1; sfx('warp'); return; }
   sfx(w === 3 ? 'flash' : w === 0 ? 'ink' : 'creak');
   if (w === 0) F.shots.push({ k: 'ink', x: ox, y: oy, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, g: 0, life: 1.2 });
   if (w === 1) F.shots.push({ k: 'reel', x: ox, y: oy, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, g: 1100, life: 1.4 });
-  if (w === 4) F.shots.push({ k: 'apple', x: ox, y: oy, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760, g: 500, life: 2, spin: 0 });
+  if (w === 4) F.shots.push({ k: 'apple', x: ox, y: oy, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760, g: 500, life: 2 });
   if (w === 3) {   // flash bulb: if the eye can see you, it's blinded
     F.flash = 0.25; const e = F.eye;
     if (e.open > 0.4 && !blocked(e.x, e.y, ox, oy)) { e.stun = 2; e.wide = 0; say('BLINDED'); } else say('IT LOOKED AWAY');
   }
 }
-// where the pupil actually is on screen (matches the eye shader's gaze offset)
+// where the pupil is (matches the eye shader's gaze offset)
 const iris = () => { const e = F.eye; return [e.x + e.gx * 0.3 * e.R, e.y + e.gy * 0.16 * e.R]; };
 function hitEye(x, y, dmg, label) {
   const e = F.eye, [ix, iy] = iris();
   if (Math.abs(x - e.x) > e.R * 0.95 || Math.abs(y - e.y) > e.R * 0.45 * Math.max(0.15, e.open)) return false;
   const onIris = Math.hypot(x - ix, y - iy) < e.R * 0.29 && e.open > 0.5;
-  const mult = !onIris ? 0.15 : e.wide > 0 ? 3 : 1;
-  const d = dmg * mult; e.hp = Math.max(0, e.hp - d);
-  if (onIris && e.wide > 0) burst(x, y, 10, [ANSI.bred, ANSI.red, BLOOD], '*+x#');
+  e.hp = Math.max(0, e.hp - dmg * (!onIris ? 0.15 : e.wide > 0 ? 3 : 1));
+  if (onIris && e.wide > 0 && dmg) burst(x, y, 10, [ANSI.bred, ANSI.red, BLOOD], '*+x#');
   if (label && onIris) panel(label);
   return true;
 }
@@ -140,7 +149,7 @@ function explode(x, y, r, dmg) {
   sfx('boom'); burst(x, y, 70, [ANSI.yel, ANSI.byel, ANSI.red, ANSI.bred, ANSI.wht], '*+x#@%░▒▓'); F.shake = 0.3;
   hitEye(x, y, dmg);
   F.plats.forEach((p) => { if (p.hp > 0 && x > p.x - r && x < p.x + p.w + r && y > p.y - r && y < p.y + p.h + r) damagePlat(p, 3); });
-  const p = F.p; if (Math.hypot(p.x - x, p.y - 17 - y) < r) hurt(12);
+  const p = F.p; if (Math.hypot(p.x - x, p.y - 21 - y) < r) hurt(12);
 }
 function damagePlat(p, d) {
   if (p.drawn || p.hp <= 0) return; p.hp -= d;
@@ -155,7 +164,7 @@ function burst(x, y, n, cols, chars) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 80 + Math.random() * 380;
     F.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 300, life: 0.3 + Math.random() * 0.6, t: 0, ch: chars[Math.floor(Math.random() * chars.length)], c: cols[Math.floor(Math.random() * cols.length)] }); }
 }
-function hurt(d) { const p = F.p; if (p.hurt > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 17, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
+function hurt(d) { const p = F.p; if (p.hurt > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 21, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
   sfx('hurt'); p.hp -= d; p.hurt = 0.6; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; } }
 let sayT = 0, sayText = ''; function say(t) { sayText = t; sayT = 1.2; }
 function panel(text) { F.panel = { text, t: 0 }; }
@@ -171,6 +180,19 @@ function firstHit(x0, y0, x1, y1) {
   return [best, bt];
 }
 const blocked = (x0, y0, x1, y1) => !!firstHit(x0, y0, x1, y1)[0];
+// a beam that goes through portals: in one, out of its twin, same direction. Returns its segments.
+function trace(x, y, a, depth = 0, out = []) {
+  const c = Math.cos(a), s = Math.sin(a), [hit, t] = firstHit(x, y, x + c * 4000, y + s * 4000);
+  let L = 4000 * t, via = null;
+  for (const po of F.portals) { const q = po && F.portals[po.link]; if (!q) continue;
+    const dx = po.x - x, dy = po.y - y, proj = dx * c + dy * s;
+    if (proj > 10 && proj < L && Math.abs(dx * s - dy * c) < PR) { L = proj; via = q; } }
+  out.push({ x0: x, y0: y, x1: x + c * L, y1: y + s * L, hit: via ? null : hit, depth });
+  if (via && depth < 3) trace(via.x + c * (PR + 4), via.y + s * (PR + 4), a, depth + 1, out);
+  return out;
+}
+function segDist(px, py, s) { const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((px - s.x0) * dx + (py - s.y0) * dy) / L2));
+  return Math.hypot(px - s.x0 - dx * k, py - s.y0 - dy * k); }
 
 // ---------- the loop ----------
 function loop(now) {
@@ -178,8 +200,9 @@ function loop(now) {
   update(dt); render(); raf = requestAnimationFrame(loop);
 }
 function update(dt) {
-  F.t += dt; F.stateT += dt; sayT -= dt; F.flash -= dt; F.shake -= dt; F.cool -= dt;
+  F.t += dt; F.stateT += dt; sayT -= dt; F.flash -= dt; F.shake -= dt; F.cool -= dt; F.blink -= dt;
   const e = F.eye, p = F.p;
+  e.y = F.cam + H * 0.36;   // the god hangs over wherever you are on the page
   if (F.state === 'intro') { e.open = Math.min(1, F.stateT / 1.6); if (F.stateT > 2.2) { F.state = 'fight'; F.stateT = 0; } }
   else if (F.state === 'won') { e.open = Math.max(0, e.open - dt * 2); }
   // eye behaviour: tracks you, blinks, then its pupil is wide for a moment (that's when it's vulnerable)
@@ -193,25 +216,24 @@ function update(dt) {
     if (e.nextBlink <= 0 && e.stun <= 0) { e.blinkT = 0; e.nextBlink = 4 + Math.random() * 2.5; }
     e.rage += ((e.wide > 0 ? 1 : 0) - e.rage) * dt * 6;
     const phase = e.hp > 660 ? 1 : 2;
-    // gaze beam: a warning flicker, then it sweeps across you; anything solid in the way takes the hit
-    if (!F.beam && e.nextBeam <= 0 && e.open > 0.8) { const [ix, iy] = iris(), a = Math.atan2(p.y - 17 - iy, p.x - ix), dir = Math.random() < 0.5 ? -1 : 1;
+    // gaze beam: a warning flicker, then it sweeps across you. Portals carry it, so it can be sent back into the eye.
+    if (!F.beam && e.nextBeam <= 0 && e.open > 0.8) { const [ix, iy] = iris(), a = Math.atan2(p.y - 21 - iy, p.x - ix), dir = Math.random() < 0.5 ? -1 : 1;
       F.beam = { t: 0, a0: a - 0.45 * dir, a1: a + 0.45 * dir }; e.nextBeam = phase === 1 ? 5 : 3.5; }
-    if (F.beam) { const b = F.beam; b.t += dt;
-      if (b.t > 0.8 && e.open > 0.5) { const k = Math.min(1, (b.t - 0.8) / 1.5), a = b.a0 + (b.a1 - b.a0) * k, [ix, iy] = iris();
-        const x1 = ix + Math.cos(a) * 3000, y1 = iy + Math.sin(a) * 3000, [hit, t] = firstHit(ix, iy, x1, y1);
-        b.end = [ix + (x1 - ix) * t, iy + (y1 - iy) * t]; b.a = a;
-        if (hit) damagePlat(hit, dt * 2.2);
-        const ex = b.end[0] - ix, ey = b.end[1] - iy, L = Math.hypot(ex, ey), px = p.x - ix, py = p.y - 17 - iy, proj = (px * ex + py * ey) / L;
-        if (proj > 0 && proj < L && Math.abs(px * ey - py * ex) / L < 16) hurt(18); }
+    if (F.beam) { const b = F.beam; b.t += dt; b.segs = null;
+      if (b.t > 0.8 && e.open > 0.5) { const [ix, iy] = iris(), segs = (b.segs = trace(ix, iy, b.a0 + (b.a1 - b.a0) * Math.min(1, (b.t - 0.8) / 1.5)));
+        const end = segs[segs.length - 1]; if (end.hit) damagePlat(end.hit, dt * 2.2);
+        let back = false;
+        for (const s of segs) { if (segDist(p.x, p.y - 21, s) < 16) hurt(18); if (s.depth > 0 && segDist(ix, iy, s) < e.R * 0.3) back = true; }
+        if (back) { e.hp = Math.max(0, e.hp - dt * (e.wide > 0 ? 260 : 150)); e.rage = 1; burst(ix, iy, 3, [ANSI.bred, ANSI.byel], '*#'); if (!b.told) { b.told = true; panel('IT SEES ITSELF'); } } }
       if (b.t > 2.3 || e.stun > 0) F.beam = null; }
     // tears: phase two rains red spikes
     if (phase === 2 && e.nextTear <= 0 && e.open > 0.6) { for (let i = 0; i < 5; i++) F.tears.push({ x: e.x + (Math.random() - 0.5) * e.R * 1.6, y: e.y + e.R * 0.3, vy: 120 + Math.random() * 120 }); e.nextTear = 1.1; }
     if (e.hp <= 0) { F.state = 'won'; F.stateT = 0; const time = F.t; if (!best() || time < best()) localStorage.setItem('finalcut-best', time.toFixed(1));
       burst(e.x, e.y, 400, [ANSI.red, ANSI.bred, BONE, ANSI.wht, ANSI.yel], '@#%*+=-:.░▒▓'); panel('CUT. THAT\'S A WRAP.'); }
   }
-  F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 17)) < 20) { hurt(10); return false; }
-    const [hit] = firstHit(t.x, t.y - 8, t.x, t.y + 8); if (hit) { damagePlat(hit, 0.4); return false; } return t.y < H; });
-  Object.assign(FIGHT, { x: e.x, y: e.y, R: e.R, open: e.open, gx: e.gx, gy: e.gy, rage: Math.min(1, e.rage + (F.state === 'won' ? 1 : 0)) });
+  F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 21)) < 22) { hurt(10); return false; }
+    const [hit] = firstHit(t.x, t.y - 8, t.x, t.y + 8); if (hit) { damagePlat(hit, 0.4); return false; } return t.y < F.cam + H; });
+  Object.assign(FIGHT, { x: e.x, y: e.y - F.cam, R: e.R, open: e.open, gx: e.gx, gy: e.gy, rage: Math.min(1, e.rage + (F.state === 'won' ? 1 : 0)) });
   if (F.state !== 'fight') { stepParts(dt); return; }
 
   // player: run, jump, jetpack (hold jump in the air)
@@ -220,37 +242,49 @@ function update(dt) {
   if (jump && p.ground) { p.vy = -560; p.ground = false; p.jetReady = false; }
   if (!jump) p.jetReady = true;
   p.jet = jump && !p.ground && p.jetReady && p.fuel > 0;
-  if (p.jet) { p.vy -= 2700 * dt; p.fuel -= dt * 0.45; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 6, y: p.y - 8, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
+  if (p.jet) { p.vy -= 2700 * dt; p.fuel -= dt * 0.45; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
-  const prevBottom = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
-  if (p.vy >= 0 && !keys.s && !keys.arrowdown) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && prevBottom <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
-  if (p.y >= H - BAR) { p.y = H - BAR; p.vy = 0; p.ground = true; }
+  const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
+  if (p.vy >= 0 && !keys.s && !keys.arrowdown) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && prev <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
+  const floor = F.docH - BAR - 2; if (p.y >= floor) { p.y = floor; p.vy = 0; p.ground = true; }
   if (p.y - p.h < BAR) { p.y = BAR + p.h; p.vy = Math.max(0, p.vy); }
   p.x = Math.max(10, Math.min(W - 10, p.x));
   if (p.ground) p.fuel = Math.min(1, p.fuel + dt * 0.8);
-  p.ink = Math.min(1, p.ink + dt * 0.1); p.hurt -= dt; p.shield -= dt; if (Math.abs(p.vx) > 20) p.face = Math.sign(p.vx);
-  if (keys.shift && F.stroke === null && mouse.down) F.stroke = [[mouse.x, mouse.y]];
+  p.ink = Math.min(1, p.ink + dt * 0.1); p.hurt -= dt; p.shield -= dt; p.warp -= dt; if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx);
+  if (mouse.down && !keys.shift) p.face = mx() >= p.x ? 1 : -1;
+  // portals: step into one, come out of its twin with your speed kept
+  if (p.warp <= 0) for (const po of F.portals) { const q = po && F.portals[po.link];
+    if (q && Math.hypot(p.x - po.x, p.y - 21 - po.y) < PR) { burst(po.x, po.y, 25, [po.col, BONE], '@%*.'); p.x = q.x; p.y = q.y + 21; p.warp = 0.6; burst(q.x, q.y, 25, [q.col, BONE], '@%*.'); sfx('warp'); break; } }
+  // camera follows you down the page; the real page scrolls under the game
+  const target = Math.max(0, Math.min(F.docH - H, p.y - H * 0.55));
+  F.cam += (target - F.cam) * Math.min(1, dt * 6); scrollTo(0, Math.round(F.cam));
+  // scarf: a little chain that trails behind you
+  const sc = p.scarf; sc[0] = [p.x - p.face * 5, p.y - 25];
+  for (let i = 1; i < sc.length; i++) { const q = sc[i], pr = sc[i - 1]; q[0] += -p.vx * dt * 0.5 - p.face * 0.5 + Math.sin(F.t * 9 + i) * 0.4; q[1] += 0.6 + (p.jet ? 1.2 : 0);
+    const dx = q[0] - pr[0], dy = q[1] - pr[1], d = Math.hypot(dx, dy) || 1; q[0] = pr[0] + dx / d * 5; q[1] = pr[1] + dy / d * 5; }
+  if (F.blink <= -3) F.blink = 0.12;
+  if (keys.shift && F.stroke === null && mouse.down) F.stroke = [[mx(), my()]];
   // weapons
-  if (mouse.down && !keys.shift && !F.stroke && F.weapon !== 2) fire();
+  if (mouse.down && !keys.shift && !F.stroke && F.weapon !== 2 && F.weapon !== 5) fire();
   F.spot = null;
-  if (mouse.down && !keys.shift && F.weapon === 2 && F.heat < 1) {
-    const ox = p.x, oy = p.y - 22, a = Math.atan2(mouse.y - oy, mouse.x - ox), x1 = ox + Math.cos(a) * 3000, y1 = oy + Math.sin(a) * 3000;
-    const [hit, t] = firstHit(ox, oy, x1, y1), ex = ox + (x1 - ox) * t, ey = oy + (y1 - oy) * t;
-    // walk the beam; it stops at the eye if it reaches it before any cover
-    let end = [ex, ey]; for (let s = 0; s < Math.hypot(ex - ox, ey - oy); s += 8) { const x = ox + Math.cos(a) * s, y = oy + Math.sin(a) * s; if (hitEye(x, y, 70 * dt)) { end = [x, y]; break; } }
-    if (end[0] === ex && hit) damagePlat(hit, dt * 1.5);
-    F.spot = [ox, oy, end[0], end[1]]; F.heat += dt * 0.45; if (F.heat >= 1) say('OVERHEATED');
+  if (mouse.down && !keys.shift && F.weapon === 2 && F.heat < 1) {   // the spotlight goes through portals too
+    const ox = p.x, oy = p.y - 25, segs = trace(ox, oy, Math.atan2(my() - oy, mx() - ox));
+    let onEye = false;
+    for (let i = 0; i < segs.length && !onEye; i++) { const s = segs[i], L = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+      for (let k = 0; k < L; k += 8) { const x = s.x0 + (s.x1 - s.x0) * k / L, y = s.y0 + (s.y1 - s.y0) * k / L; if (hitEye(x, y, 70 * dt)) { s.x1 = x; s.y1 = y; segs.length = i + 1; onEye = true; break; } } }
+    const end = segs[segs.length - 1]; if (!onEye && end.hit) damagePlat(end.hit, dt * 1.5);
+    F.spot = segs; F.heat += dt * 0.45; if (F.heat >= 1) say('OVERHEATED');
   } else F.heat = Math.max(0, F.heat - dt * 0.35);
   // projectiles
   F.shots = F.shots.filter((s) => {
-    s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.spin = (s.spin || 0) + dt * 12;
+    s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
     if (s.k === 'ink' && hitEye(s.x, s.y, 9)) { burst(s.x, s.y, 4, [BONE, ANSI.wht], '.*'); return false; }
     if (s.k === 'apple' && hitEye(s.x, s.y, 0)) { const [ix, iy] = iris(), onPupil = Math.hypot(s.x - ix, s.y - iy) < F.eye.R * 0.29 && F.eye.open > 0.5;
       F.eye.hp = Math.max(0, F.eye.hp - (onPupil ? (F.eye.wide > 0 ? 520 : 300) : 60)); explode(s.x, s.y, 60, 0); panel(onPupil ? 'CUT!' : 'MISSED THE PUPIL'); return false; }
     const [hit] = firstHit(s.x - s.vx * dt, s.y - s.vy * dt, s.x, s.y);
     if (hit) { if (s.k === 'ink') { damagePlat(hit, 0.15); burst(s.x, s.y, 3, [SAND], '.'); return false; } if (s.k === 'apple') { explode(s.x, s.y, 60, 40); return false; } s.vy *= -0.4; s.vx *= 0.6; }
     if (s.k === 'reel' && (s.life <= 0 || hitEye(s.x, s.y, 0))) { explode(s.x, s.y, 95, 70); return false; }
-    return s.life > 0 && s.x > -50 && s.x < W + 50 && s.y < H + 50;
+    return s.life > 0 && s.x > -50 && s.x < W + 50 && s.y < F.docH + 50 && s.y > F.cam - 400;
   });
   F.drawn = F.drawn.filter((d) => (d.life -= dt) > 0);
   stepParts(dt);
@@ -260,70 +294,91 @@ function stepParts(dt) {
   if (F.panel) F.panel.t += dt;
 }
 
+// ---------- the director: an ANSI half-block sprite (beret, coat, jetpack, scarf, aiming arm) ----------
+const PAL = { R: ANSI.red, r: BLOOD, K: '#0d0d0d', S: '#8a5a3c', s: '#6e4630', E: '#fff', C: '#2b2d3a', c: '#3d4152', W: BONE, M: '#7a7f8c', Y: ANSI.yel, B: '#151515' };
+const HEAD = ['....RRRR....', '..RRRRRRRr..', '..rrSSSSSK..', '...SSSSEKS..', '...SSSSSSS..', '....sSSSs...'];
+const TORSO = ['.MMCCWWCC...', '.MYCCWWCcC..', '.MMCCWWCcC..', '.MMCCCCCC...', '...CCCCCC...'];
+const LEGS = { stand: ['...cc..cc...', '...cc..cc...', '...BB..BB...'], a: ['..cc....cc..', '.cc......cc.', '.BB......BB.'], b: ['....cccc....', '....cc.cc...', '....BB.BB...'], air: ['...cc..cc...', '..cc....cc..', '..BB....BB..'] };
+const PX = 3;
+function sprite(p) {
+  const run = p.ground && Math.abs(p.vx) > 30, legs = !p.ground ? LEGS.air : run ? (Math.floor(F.t * 10) % 2 ? LEGS.a : LEGS.b) : LEGS.stand;
+  const rows = HEAD.concat(TORSO, legs), x0 = p.x - 18, y0 = p.y - rows.length * PX, white = p.hurt > 0 && Math.floor(p.hurt * 20) % 2;
+  rows.forEach((row, r) => { for (let c = 0; c < 12; c++) { let k = row[p.face > 0 ? c : 11 - c]; if (k === '.') continue;
+    if (F.blink > 0 && (k === 'E' || k === 'K') && r === 3) k = 'S';
+    g.fillStyle = white ? '#fff' : PAL[k]; g.fillRect(x0 + c * PX, y0 + r * PX, PX, PX - 0.6); } });   // the gap reads as ANSI scanlines
+}
+
 // ---------- drawing ----------
 function txt(s, x, y, c, size = 12, align = 'left') { g.font = `bold ${size}px Menlo,monospace`; g.textAlign = align; g.fillStyle = c; g.fillText(s, x, y); }
-function bar(x, y, n, k, on, off) { let s = ''; for (let i = 0; i < n; i++) s += i < Math.round(k * n) ? '▓' : '░'; txt(s, x, y, on); }
+function bar(x, y, n, k, on) { let s = ''; for (let i = 0; i < n; i++) s += i < Math.round(k * n) ? '▓' : '░'; txt(s, x, y, on); }
+function beamSegs(segs, cols, ch, step) { for (const s of segs) { const L = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+  for (let k = 0; k < L; k += step) txt(ch[Math.floor(Math.random() * ch.length)], s.x0 + (s.x1 - s.x0) * k / L, s.y0 + (s.y1 - s.y0) * k / L, cols[Math.floor(Math.random() * cols.length)], 14, 'center'); } }
 function render() {
   const e = F.eye, p = F.p;
   g.save(); g.clearRect(0, 0, W, H);
   if (F.shake > 0) g.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
-  g.textBaseline = 'middle';
+  g.translate(0, -F.cam); g.textBaseline = 'middle';
   // crumbled elements leave scorched outlines
   F.plats.forEach((q) => { if (q.hp <= 0) { g.strokeStyle = 'rgba(179,38,45,.25)'; g.setLineDash([3, 5]); g.strokeRect(q.x, q.y, q.w, q.h); g.setLineDash([]); } });
+  // portals: rings of ANSI characters turning; a lone portal stays dim until its twin exists
+  F.portals.forEach((po) => { if (!po) return; const live = !!F.portals[po.link]; g.globalAlpha = live ? 1 : 0.35;
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + F.t * 2.5; txt('@%#*+=-:'[(i + Math.floor(F.t * 8)) % 8], po.x + Math.cos(a) * 15, po.y + Math.sin(a) * PR, po.col, 12, 'center'); }
+    for (let i = 0; i < 6; i++) { const a = -F.t * 4 + i; txt('·', po.x + Math.cos(a) * 6, po.y + Math.sin(a) * 10, BONE, 12, 'center'); }
+    if (po.label) txt(po.label, po.x, po.y - PR - 12, po.col, 10, 'center'); g.globalAlpha = 1; });
   // drawn ink: platforms and walls made of ANSI blocks
-  F.drawn.forEach((d) => { const blink = d.life < 1 && Math.floor(d.life * 10) % 2; if (blink) return;
-    g.font = 'bold 12px Menlo,monospace'; g.fillStyle = ANSI.bcyn;
+  F.drawn.forEach((d) => { if (d.life < 1 && Math.floor(d.life * 10) % 2) return;
+    g.font = 'bold 12px Menlo,monospace'; g.fillStyle = ANSI.bcyn; g.textAlign = 'left';
     if (d.w >= d.h) for (let x = d.x; x < d.x + d.w; x += 7) g.fillText('▓', x, d.y + 5); else for (let y = d.y; y < d.y + d.h; y += 11) g.fillText('▓', d.x + 2, y + 5); });
-  if (F.stroke) { g.fillStyle = ANSI.cyn; g.font = 'bold 12px Menlo,monospace'; F.stroke.forEach(([x, y], i) => i % 2 || g.fillText('▒', x - 3, y)); }
+  if (F.stroke) F.stroke.forEach(([x, y], i) => i % 2 || txt('▒', x, y, ANSI.cyn, 12, 'center'));
   // the god's gaze
   if (F.beam && F.beam.t <= 0.8) { const [ix, iy] = iris(); g.strokeStyle = `rgba(241,76,76,${Math.random() * 0.6})`; g.lineWidth = 1; g.beginPath(); g.moveTo(ix, iy); g.lineTo(ix + Math.cos(F.beam.a0) * 3000, iy + Math.sin(F.beam.a0) * 3000); g.stroke(); }
-  if (F.beam && F.beam.end) { const [ix, iy] = iris(), [ex, ey] = F.beam.end; g.font = 'bold 14px Menlo,monospace';
-    for (let s = 0, L = Math.hypot(ex - ix, ey - iy); s < L; s += 9) { g.fillStyle = Math.random() < 0.5 ? ANSI.bred : BLOOD; g.fillText('█▓▒'[Math.floor(Math.random() * 3)], ix + (ex - ix) * s / L - 4, iy + (ey - iy) * s / L); } }
+  if (F.beam && F.beam.segs) beamSegs(F.beam.segs, [ANSI.bred, BLOOD], '█▓▒', 9);
   F.tears.forEach((t) => txt('|', t.x, t.y, ANSI.bred, 16, 'center'));
-  // spotlight
-  if (F.spot) { const [x0, y0, x1, y1] = F.spot, L = Math.hypot(x1 - x0, y1 - y0); for (let s = 0; s < L; s += 8) txt('=', x0 + (x1 - x0) * s / L, y0 + (y1 - y0) * s / L, Math.random() < 0.5 ? ANSI.byel : ANSI.yel, 13, 'center'); }
+  if (F.spot) beamSegs(F.spot, [ANSI.byel, ANSI.yel], '=', 8);
   // projectiles
   F.shots.forEach((s) => { if (s.k === 'ink') txt('•', s.x, s.y, BONE, 14, 'center');
     if (s.k === 'reel') txt('◎', s.x, s.y, SAND, 18, 'center');
     if (s.k === 'apple') { txt('@', s.x, s.y, ANSI.bred, 20, 'center'); txt('`', s.x + 3, s.y - 12, ANSI.grn, 16, 'center'); } });
-  // you: a small ASCII director with a beret and a jetpack
-  if (F.state !== 'lost' && !(p.hurt > 0 && Math.floor(p.hurt * 20) % 2)) {
-    const run = p.ground && Math.abs(p.vx) > 30, legs = !p.ground ? '/ \\' : run ? (Math.floor(F.t * 10) % 2 ? '/ |' : '| \\') : '/ \\';
-    const col = BONE, x = p.x, y = p.y;
-    txt('▄', x, y - 40, ANSI.red, 12, 'center'); txt('o', x, y - 31, col, 14, 'center'); txt('/█\\', x, y - 19, col, 13, 'center'); txt(legs, x, y - 6, col, 13, 'center');
-    txt('▐', x - p.face * 11, y - 19, '#888', 13, 'center');
-    if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 12); g.beginPath(); g.arc(x, y - 20, 28, 0, 7); g.stroke(); g.globalAlpha = 1; }
-    const a = Math.atan2(mouse.y - (y - 22), mouse.x - x); txt('+', mouse.x, mouse.y, ANSI.bred, 16, 'center'); txt('-', x + Math.cos(a) * 16, y - 22 + Math.sin(a) * 16, SAND, 14, 'center');
+  // you
+  if (F.state !== 'lost') {
+    for (let i = p.scarf.length - 1; i > 0; i--) { g.fillStyle = i % 2 ? ANSI.red : BLOOD; const [x, y] = p.scarf[i], s = 5 - i * 0.4; g.fillRect(x - s / 2, y - s / 2, s, s); }
+    sprite(p);
+    const a = Math.atan2(my() - (p.y - 25), mx() - p.x);   // arm and the gun in it, pointing at the cursor
+    g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = PAL.c; g.fillRect(0, -2, 11, 4); g.fillStyle = PAL.S; g.fillRect(10, -2, 3, 4); g.fillStyle = GUNCOL[F.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
+    if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 12); g.beginPath(); g.arc(p.x, p.y - 21, 30, 0, 7); g.stroke(); g.globalAlpha = 1; }
   }
   F.parts.forEach((q) => { g.globalAlpha = Math.max(0, 1 - q.t / q.life); txt(q.ch, q.x, q.y, q.c, 12, 'center'); }); g.globalAlpha = 1;
+  if (sayT > 0) txt(sayText, p.x, p.y - 60, ANSI.byel, 12, 'center');
   g.restore();
+  txt('+', mouse.x, mouse.y, ANSI.bred, 16, 'center');
   if (F.flash > 0) { g.fillStyle = `rgba(255,255,255,${F.flash * 3})`; g.fillRect(0, 0, W, H); }
   // letterbox HUD
   g.fillStyle = '#000'; g.fillRect(0, 0, W, BAR); g.fillRect(0, H - BAR, W, BAR); g.textBaseline = 'middle';
   txt('THE FALLEN GOD', 20, BAR / 2, BLOOD, 13); bar(150, BAR / 2, 40, e.hp / 1000, ANSI.red); txt(e.hp > 660 ? 'PHASE I: THE GAZE' : 'PHASE II: TEARS', 510, BAR / 2, SAND, 11);
   if (e.wide > 0 && F.state === 'fight') txt('◉ PUPIL OPEN, HIT IT', W - 20, BAR / 2, ANSI.byel, 12, 'right');
   const y = H - BAR / 2;
-  WEAPONS.forEach((wp, i) => { const sel = i === F.weapon, am = F.ammo[i] === Infinity ? (i === 2 ? '' : '∞') : F.ammo[i];
-    txt(`${i + 1} ${wp.name}${am === '' ? '' : ' ' + am}`, 20 + i * 92, y, sel ? ANSI.byel : '#888', 12); });
-  if (F.weapon === 2) bar(20 + 2 * 92, y + 14, 8, F.heat, ANSI.red);
-  txt('♥', 500, y, ANSI.bred, 13); bar(514, y, 10, p.hp / 100, ANSI.bred);
-  txt('JET', 610, y, '#888', 11); bar(640, y, 8, p.fuel, ANSI.yel);
-  txt('INK', 720, y, '#888', 11); bar(750, y, 8, p.ink, ANSI.cyn);
+  WEAPONS.forEach((wp, i) => { const am = F.ammo[i] === Infinity ? (i === 2 || i === 5 ? '' : ' ∞') : ' ' + F.ammo[i];
+    txt(`${i + 1} ${wp.name}${am}`, 20 + i * 86, y, i === F.weapon ? ANSI.byel : '#888', 12); });
+  if (F.weapon === 2) bar(20 + 2 * 86, y + 14, 8, F.heat, ANSI.red);
+  txt('♥', 545, y, ANSI.bred, 13); bar(559, y, 10, p.hp / 100, ANSI.bred);
+  txt('JET', 655, y, '#888', 11); bar(685, y, 8, p.fuel, ANSI.yel);
+  txt('INK', 765, y, '#888', 11); bar(795, y, 8, p.ink, ANSI.cyn);
   txt(`TAKE ${F.take} · ${F.t.toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
-  if (F.state === 'fight' && F.stateT < 6) txt('A/D run · W hold = jetpack · click shoot · right-click reel bomb · 1-5 weapons · hold SHIFT + drag to draw: line = platform, circle = shield · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
-  if (sayT > 0) txt(sayText, p.x, p.y - 58, ANSI.byel, 12, 'center');
+  if (F.state === 'fight' && F.stateT < 8) {
+    txt('A/D run · W hold = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT + drag to draw (line = platform, circle = shield) · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
+    txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);
   if (F.state === 'won' && F.stateT > 1.5) endCard(`CUT. THAT'S A WRAP.`, `${F.t.toFixed(1)}s · best take ${best()}s`, ANSI.byel);
   if (F.state === 'lost') endCard(`TAKE ${F.take + 1}`, 'the god kept watching', BLOOD);
 }
 function mangaPanel(text, t) {   // a freeze-frame impact panel, like the imagination panel
-  const k = Math.min(1, t * 6), w = 360 * k, h = 120 * k, x = W / 2 - w / 2, y = H * 0.62 - h / 2;
-  g.save(); g.translate(W / 2, H * 0.62); g.rotate(-0.04); g.translate(-W / 2, -H * 0.62);
+  const k = Math.min(1, t * 6), w = 360 * k, h = 120 * k, cx = W / 2, cy = H * 0.62, x = cx - w / 2, y = cy - h / 2;
+  g.save(); g.translate(cx, cy); g.rotate(-0.04); g.translate(-cx, -cy);
   g.fillStyle = '#f3efe6'; g.fillRect(x, y, w, h); g.strokeStyle = '#111';
-  for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * w * 0.25, H * 0.62 + Math.sin(a) * h * 0.25); g.lineTo(W / 2 + Math.cos(a) * w, H * 0.62 + Math.sin(a) * h); g.stroke(); }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(cx + Math.cos(a) * w * 0.25, cy + Math.sin(a) * h * 0.25); g.lineTo(cx + Math.cos(a) * w, cy + Math.sin(a) * h); g.stroke(); }
   g.lineWidth = 4; g.strokeRect(x, y, w, h); g.restore();
-  if (k >= 1) { g.textBaseline = 'middle'; g.font = '900 34px "Arial Black",Impact,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#fff'; g.strokeText(text, W / 2, H * 0.62); g.fillStyle = '#111'; g.fillText(text, W / 2, H * 0.62); }
+  if (k >= 1) { g.textBaseline = 'middle'; g.font = '900 34px "Arial Black",Impact,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#fff'; g.strokeText(text, cx, cy); g.fillStyle = '#111'; g.fillText(text, cx, cy); }
 }
 function endCard(title, sub, col) {
   g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(0, H * 0.4, W, H * 0.22);
