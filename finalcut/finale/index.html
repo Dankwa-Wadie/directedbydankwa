@@ -281,7 +281,7 @@ const FLAME = (() => { const P = [], N = [], C = [], I = [], X = [], U = [], seg
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: I.length }; })();
 
 // ---------- the world ----------
-const BOSS_HP = 800, JET_CEIL = 5.5;   // a couple of minutes of fighting: the pupil (x3) and the dazzle (x2) are what bring it down
+const BOSS_HP = 1200, JET_CEIL = 5.5;   // a couple of minutes of fighting: the pupil (x3) and the dazzle (x2) are what bring it down
 const EYE = [0, 5.4, 0], ER = 3.2, PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
 const keys = {}; let S;
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: false, cy: Math.PI, cp: 0.12, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1], target: [0, 5, 0],
@@ -332,7 +332,7 @@ function hurtBoss(dmg, at) {
   if (B.guard > 0 && dot(nrm(hd), B.gdir) > 0.8) { spark(at, [2.4, 2.2, 2], 5, 4); if (Math.random() < 0.15) S.pops.push({ p: [...at], v: 0, txt: 'BLOCKED: FLANK IT', t: 0 }); return; }   // the lid guards its front
   const crit = dot(nrm(sub(at, S.eye)), S.G) > 0.9 ? 2 : 1, v = dmg * crit * (B.daze > 0 ? 2 : 1);   // the pupil takes triple; dazzled, everything doubles
   const floor = B.nodes && B.nodes.some((n) => n.hp > 0) ? BOSS_HP * 0.33 : 0; if (floor && B.hp <= floor + 0.01) { if (Math.random() < 0.1) S.pops.push({ p: [...at], v: 0, txt: 'BREAK THE ROOT NODES', t: 0 }); return; }
-  B.hp = Math.max(floor, B.hp - v);   // the root nodes feed it: it won't drop past a third while any of them glow S.hit = Math.min(1, S.hit + 0.5); if (v >= 1) S.pops.push({ p: [...at], v, crit: crit > 1, t: 0 });
+  B.hp = Math.max(floor, B.hp - v); B.lastHit = S.t;   // the root nodes feed it: it won't drop past a third while any of them glow S.hit = Math.min(1, S.hit + 0.5); if (v >= 1) S.pops.push({ p: [...at], v, crit: crit > 1, t: 0 });
   if (B.hp <= 0) { S.win = S.t; S.haz = []; B.laser = null; sfx('boom'); S.shake = 1.2; spark(at, [4, 1, 0.8], 40, 12, 1.4, 0.12); }
 }
 const rootR1 = () => ER * 2.7 + (19.2 - ER * 2.7) * S.boss.reach;
@@ -348,7 +348,7 @@ function placePortal(at, v) {   // the slate claps a portal open on the ground, 
   S.portals[S.portalNext] = q; S.portalNext = 1 - S.portalNext; sfx('crack'); spark(q.p, [3, 1, 3.6], 16, 5);
 }
 function impact(s, at, onEye) {
-  if (s.k === 'ink') { if (onEye) hurtBoss(2, at); else { S.splats.push({ p: [at[0], 0.012, at[2]], r: 0.3 + Math.random() * 0.25 }); if (S.splats.length > 40) S.splats.shift(); } spark(at, [1, 3, 3.6], 6, 4, 0.4, 0.05); }
+  if (s.k === 'ink') { if (onEye) hurtBoss(0.9 * Math.max(0.4, 1 - Math.max(0, s.t * 42 - 8) / 20), at); else { S.splats.push({ p: [at[0], 0.012, at[2]], r: 0.3 + Math.random() * 0.25 }); if (S.splats.length > 40) S.splats.shift(); } spark(at, [1, 3, 3.6], 6, 4, 0.4, 0.05); }   // the pen chips: weak, weaker from far off
   if (s.k === 'reel') {   // the reel bursts: a blast, sparks, scraps of film
     const dE = len(sub(at, S.eye)) - ER; if (dE < 3) hurtBoss(onEye ? 13 : 9 * (1 - Math.max(0, dE) / 3), onEye ? at : add(S.eye, mul(nrm(sub(at, S.eye)), ER)));
     S.booms.push({ p: [...at], t: 0 }); spark(at, [3.6, 1.6, 0.4], 18, 9, 0.7, 0.1); spark(at, [0.22, 0.18, 0.15], 12, 7, 1.3, 0.06); sfx('boom'); S.shake = Math.max(S.shake, 0.35); }
@@ -411,6 +411,7 @@ function fight(dt) {
   // ---- the god ----
   if (B.hp > 0 && S.php > 0) {   // beaten, it stops: it only watches you lie there
     B.phase = B.hp > BOSS_HP * 0.66 ? 1 : B.hp > BOSS_HP * 0.33 ? 2 : 3; B.daze -= dt; B.dazeCD -= dt; B.glare = B.dazeCD > 0 ? 0 : Math.max(0, B.glare - dt * 0.25);
+    if (S.t - (B.lastHit || 0) > 3) { const cap = BOSS_HP * [0, 1, 0.66, 0.33][B.phase]; B.hp = Math.min(cap, B.hp + dt * 6); }   // leave it alone and it heals, up to the top of its phase
     B.reach += ([0, 0, 0.6, 1][B.phase] - B.reach) * Math.min(1, dt * 0.4);   // its roots creep out over the stage
     if (B.phase >= 2 && !B.nodes) { B.nodes = [0, 1, 2, 3, 4, 5].map((i) => ({ i, hp: 40 })); S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: 'ROOT NODES: THEY FEED IT', t: 0 }); sfx('open'); }
     B.guard -= dt; if (B.daze <= 0 && (B.guardT -= dt) <= 0) { B.guardT = [0, 7, 5.5, 4.5][B.phase]; B.guard = 3; B.gdir = nrm([S.G[0], 0, S.G[2]]); sfx('creak'); }   // the lid half drops and it braces its front
