@@ -68,13 +68,13 @@ let typed = '';
 addEventListener('keydown', (e) => { if (F || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'fight') start(); });
 
 // ---------- the whole page as a level (page coordinates) ----------
-function collectPlatforms() {
-  const out = [];
-  document.querySelectorAll('h1, .role, .lede, .cta .btn, .proof li, .ansi-title, main article, .info h3, #camera, #fight-btn, #eot, footer .contact a').forEach((el) => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 20 || r.height < 6) return;
-    out.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, el, hp: el.matches('main article') ? 6 : 3 });
-  });
+function collectPlatforms() {   // like the original: every line of text is ground, plus buttons, badges and media
+  const out = [], add = (r, el, hp, line) => { if (r.width >= 8 && r.height >= 6) out.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, el, hp, line }); };
+  document.querySelectorAll('.cta .btn, .proof li, .ansi-title, main article video, main article .shots img, #camera, #fight-btn').forEach((el) => add(el.getBoundingClientRect(), el, 3, false));
+  const skip = 'script, style, canvas, #imagine, .ansi-title, #camera, .btn, .proof, [aria-hidden="true"]';
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && n.parentElement && n.parentElement.offsetParent !== null && !n.parentElement.closest(skip) ? 1 : 2) });
+  const range = document.createRange();
+  for (let n; (n = walk.nextNode());) { range.selectNodeContents(n); for (const r of range.getClientRects()) add(r, n.parentElement, 1, true); }
   return out;
 }
 const solids = () => F.plats.filter((p) => p.hp > 0).concat(F.drawn.filter((d) => !d.net));
@@ -143,7 +143,7 @@ function explode(x, y, r, dmg) {
 }
 function damagePlat(p, d) {
   if (p.drawn || p.hp <= 0) return; p.hp -= d;
-  if (p.hp <= 0) { p.el.style.visibility = 'hidden'; crumble(p); sfx('crack'); }
+  if (p.hp <= 0) { if (!p.line) p.el.style.visibility = 'hidden'; crumble(p); sfx('crack'); }   // a destroyed text line is blacked out in render()
 }
 function crumble(p) {   // the element turns to ANSI dust
   const n = Math.min(160, (p.w * p.h) / 180);
@@ -352,7 +352,7 @@ function render() {
   if (F.shake > 0) g.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
   g.translate(0, -F.cam); g.textBaseline = 'middle';
   // crumbled elements leave scorched outlines
-  F.plats.forEach((q) => { if (q.hp <= 0) { g.strokeStyle = 'rgba(179,38,45,.25)'; g.setLineDash([3, 5]); g.strokeRect(q.x, q.y, q.w, q.h); g.setLineDash([]); } });
+  F.plats.forEach((q) => { if (q.hp <= 0 && q.line) { g.fillStyle = '#060606'; g.fillRect(q.x - 1, q.y, q.w + 2, q.h); } if (q.hp <= 0) { g.strokeStyle = 'rgba(179,38,45,.25)'; g.setLineDash([3, 5]); g.strokeRect(q.x, q.y, q.w, q.h); g.setLineDash([]); } });
   // portals: rings of ANSI characters turning; a lone portal stays dim until its twin exists
   F.portals.forEach((po) => { if (!po) return; const live = !!F.portals[po.link]; g.globalAlpha = live ? 1 : 0.35;
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + F.t * 2.5; txt('@%#*+=-:'[(i + Math.floor(F.t * 8)) % 8], po.x + Math.cos(a) * 15, po.y + Math.sin(a) * PR, po.col, 12, 'center'); }
