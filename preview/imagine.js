@@ -82,8 +82,12 @@ function draw(now) {
   if (shown && !calm) raf = requestAnimationFrame(draw);
 }
 
-function show() { if (shown) return; shown = true; panel.classList.add('on'); fit(); t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
-function hide() { if (shown && window.Dust) { panel.style.transition = 'none'; Dust(cv, cv.getBoundingClientRect()); setTimeout(() => (panel.style.transition = ''), 50); }
+let revT;
+function show() { if (shown) return; shown = true; panel.style.transition = 'none'; panel.classList.add('on'); fit(); t0 = performance.now(); cancelAnimationFrame(raf);
+  const ms = window.Dust && !calm ? (draw(t0), cancelAnimationFrame(raf), Dust(cv, cv.getBoundingClientRect(), true)) : 0;   // it assembles out of dust, the way it leaves in reverse
+  cv.style.visibility = ms ? 'hidden' : ''; clearTimeout(revT);
+  revT = setTimeout(() => { if (!shown) return; cv.style.visibility = ''; panel.style.transition = ''; t0 = performance.now(); raf = requestAnimationFrame(draw); }, ms); }
+function hide() { clearTimeout(revT); cv.style.visibility = ''; if (shown && window.Dust) { panel.style.transition = 'none'; Dust(cv, cv.getBoundingClientRect()); setTimeout(() => (panel.style.transition = ''), 50); }
   shown = false; panel.classList.remove('on'); cancelAnimationFrame(raf); }
 let timer;
 [trigger, lede].forEach((el) => {
