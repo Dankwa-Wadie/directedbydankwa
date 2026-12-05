@@ -9,7 +9,7 @@
 <script>
 // FINAL CUT · OFF THE PAGE. The god tore through the page and you followed it into 3D.
 // Built the way Curse of Stillness is: one WebGL2 ray marcher at full resolution over signed-distance shapes
-// (the director is modelled from capsules and ellipsoids, not sprites), soft shadows, ambient occlusion, fog,
+// (the director is a cel-shaded mesh modelled in Blender, outlined like the concept art), soft shadows, ambient occlusion, fog,
 // procedural stone, then an optional ASCII overlay pass (G cycles off / subtle / strong).
 (() => {
 const { BONE, BLOOD, SAND, txt, sfx } = FC;
@@ -21,7 +21,7 @@ uniform vec2 uRes; uniform float uT, uER, uOpen, uTear, uPh, uRun, uAir, uJet, u
 uniform vec3 uCam, uFwd, uRight, uUp, uE, uG, uP, uF, uAim, uPage, uPageN, uBeret;
 out vec4 o;
 const vec3 KEY = normalize(vec3(.35, .8, .45));
-const float FLOOR_R = 20.;
+const float FLOOR_R = 20.; const vec2 NF = vec2(.05, 120.);
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -35,53 +35,10 @@ float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0
 void U(inout vec2 r, float d, float m) { if (d < r.x) r = vec2(d, m); }
 vec3 toLocal(vec3 p) { vec3 d = p - uP, R = vec3(-uF.z, 0., uF.x); return vec3(dot(d, uF), d.y / uSq, dot(d, R)); }   // x forward, y up, z right
 
-// ---------- the director, modelled after the concept art: a stocky kid in a puffy red beret, red bandana scarf,
-// an open black leather biker jacket over a white-and-olive tee with the emblem, fingerless gloves, baggy black cargo trousers, chunky grey sneakers,
-// and a twin-rocket jetpack on his back ----------
-vec2 director(vec3 p) {
-  vec3 q = toLocal(p); vec2 r = vec2(1e9, 0.);
-  vec3 c0 = q - vec3(0, .85, 0); if (length(c0) > 1.35) return vec2(length(c0) - 1.15, 0.);
-  float sw = sin(uPh) * .5 * uRun;
-  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1., s2 = sw * s;
-    vec3 hip = vec3(0, .78, s * .12), kn = vec3(s2 * .3 + .07, .44, s * (.2 - uRun * .04)), ft = vec3(s2 * .28, .1, s * (.27 - uRun * .08));   // a wide, ready stance, knees bent out
-    if (uAir > .5) { kn = vec3(.18, .5, s * .15); ft = vec3(-s * .06, .22, s * .17); }
-    U(r, min(sdCap(q, hip, kn, .1), sdCap(q, kn, ft + vec3(0, .04, 0), .095)), 15.);   // baggy cargo legs
-    U(r, sdBox(q - mix(hip, kn, .55) - vec3(0, 0, s * .1), vec3(.055, .07, .02)) - .01, 15.);   // the side pockets
-    U(r, sdEll(q - ft - vec3(.07, -.025, 0), vec3(.175, .085, .1)), 16.); }   // chunky sneakers
-  U(r, smin(sdEll(q - vec3(0, 1.05, 0), vec3(.155, .25, .2)), sdEll(q - vec3(0, 1.22, 0), vec3(.14, .08, .23)), .05), 11.);   // the tee underneath
-  float jk = smin(sdEll(q - vec3(-.01, 1.06, 0), vec3(.17, .27, .215)), sdEll(q - vec3(-.01, 1.22, 0), vec3(.15, .1, .275)), .05);   // the leather biker jacket, broad in the shoulder
-  jk = max(jk, -sdBox(q - vec3(.21, 1.0, 0), vec3(.08, .32, .092 + max(0., q.y - 1.) * .25)));   // worn open, the lapels widening to the collar
-  jk = max(jk, .8 - q.y);
-  jk = min(jk, sdEll(q - vec3(-.02, 1.31, 0), vec3(.12, .045, .17)));   // the collar
-  U(r, jk, 10.);
-  U(r, length(vec2(length(q.xz * vec2(1., .85)) - .152, q.y - .8)) - .032, 20.);   // belt
-  U(r, sdBox(q - vec3(.165, .8, 0), vec3(.015, .03, .04)), 17.);                  // buckle
-  U(r, sdCap(q, vec3(0, 1.27, 0), vec3(.01, 1.38, 0), .055), 12.);
-  vec3 q0 = q; const float HS = 1.32; q = vec3(0, 1.36, 0) + (q - vec3(0, 1.36, 0)) / HS;   // a big cartoon head: model it at 1/HS, scale up
-  float hd = smin(sdEll(q - vec3(.02, 1.5, 0), vec3(.14, .155, .13)), sdEll(q - vec3(.155, 1.48, 0), vec3(.03, .035, .028)), .02);   // head, nose
-  hd = smin(hd, min(length(q - vec3(.01, 1.49, .135)), length(q - vec3(.01, 1.49, -.135))) - .035, .015);   // ears
-  U(r, hd * HS, 12.);
-  float hair = sdEll(q - vec3(-.03, 1.56, 0), vec3(.15, .125, .14)) + .01 * sin(q.x * 70.) * sin(q.z * 70.) * sin(q.y * 60.);   // short twists
-  U(r, max(max(hair, q.x - (q.y > 1.585 ? .14 : .07)), 1.44 - q.y) * HS, 21.);   // twists at the back and sides, a fringe under the beret
-  vec3 bq = q - vec3(.0, 1.66, .035); bq.y -= bq.z * .15 + bq.x * .06;   // the puffy beret, tilted
-  U(r, min(sdEll(bq, vec3(.22, .085, .21)), length(q - vec3(-.005, 1.765, .035)) - .028) * HS, 13.);
-  q = q0;
-  U(r, length(vec2(length(q.xz * vec2(1., .88)) - .125, (q.y - 1.32) * .8)) - .055, 14.);   // bandana scarf
-  U(r, sdEll(q - vec3(.13, 1.23, -.03), vec3(.05, .09, .08)), 14.);                         // its knot and fold
-  U(r, sdBox(q - vec3(-.22, 1.1, 0), vec3(.03, .15, .12)) - .01, 22.);                      // jetpack back plate
-  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1.; vec3 c = vec3(-.29, 1.1, s * .17);
-    U(r, min(sdCap(q, c - vec3(0, .18, 0), c + vec3(0, .15, 0), .075), sdRoundCone(q - c - vec3(0, .15, 0), .075, .02, .1)), 17.);   // silver rockets, nose cones
-    U(r, sdCap(q, c - vec3(0, .18, 0), c - vec3(0, .26, 0), .05), 22.);                                                         // nozzles
-    U(r, sdBox(q - c - vec3(0, -.08, s * .1), vec3(.05, .09, .012)), 23.);                                                       // red fins
-    U(r, min(sdCap(q, vec3(-.17, 1.27, s * .12), vec3(.1, 1.24, s * .12), .018), sdCap(q, vec3(.1, 1.24, s * .12), vec3(.16, .92, s * .1), .018)), 20.); }   // straps
-  vec3 aim = normalize(vec3(dot(uAim, uF), uAim.y, dot(uAim, vec3(-uF.z, 0., uF.x))));
-  vec3 shR = vec3(0, 1.24, .23), elR = shR + aim * .25 + vec3(0, -.04, .03), hdR = shR + aim * .5;
-  vec3 shL = vec3(0, 1.24, -.23), elL = vec3(-sw * .25 + .02, 1.03, -.34), hdL = vec3(-sw * .2 + .1, .86, -.37);   // held out from the body, elbow bent, fist ready
-  U(r, min(min(sdCap(q, shR, elR, .072), sdCap(q, elR, mix(elR, hdR, .82), .064)), min(sdCap(q, shL, elL, .072), sdCap(q, elL, mix(elL, hdL, .82), .064))), 10.);   // leather sleeves to the wrist
-  U(r, min(length(q - hdR) - .068, length(q - hdL) - .068), 24.);   // fingerless-gloved fists
-  U(r, sdCap(q, hdR - aim * .04, hdR + aim * .26, .04), 19.); U(r, length(q - hdR - aim * .3) - .028, 18.);   // the pen-gun
-  return r;
-}
+// the director is a mesh modelled in Blender (tools/director/build.py), drawn after this pass against its depth.
+// Here he is only a capsule, and only for shadow rays, so he still darkens the stones he stands on.
+bool gSh = false;
+vec2 director(vec3 p) { return gSh ? vec2(sdCap(p, uP + vec3(0, .3, 0), uP + vec3(0, 1.45 * uSq, 0), .24), 10.) : vec2(1e9, 0.); }
 // ---------- the god: one wet eye in a socket of flesh, the flesh rooted into the stage ----------
 vec2 god(vec3 p) {
   vec3 e = p - uE; vec2 r = vec2(1e9, 0.);
@@ -107,7 +64,7 @@ vec2 map(vec3 p) {
 }
 vec3 normal(vec3 p) { vec2 k = vec2(1, -1) * .0015;
   return normalize(k.xyy * map(p + k.xyy).x + k.yyx * map(p + k.yyx).x + k.yxy * map(p + k.yxy).x + k.xxx * map(p + k.xxx).x); }
-float softShadow(vec3 p, vec3 l) { float s = 1., t = .04; for (int i = 0; i < 40; i++) { float h = map(p + l * t).x; s = min(s, 10. * h / t); t += clamp(h, .03, .6); if (s < .01 || t > 30.) break; } return clamp(s, 0., 1.); }
+float softShadow(vec3 p, vec3 l) { gSh = true; float s = 1., t = .04; for (int i = 0; i < 40; i++) { float h = map(p + l * t).x; s = min(s, 10. * h / t); t += clamp(h, .03, .6); if (s < .01 || t > 30.) break; } gSh = false; return clamp(s, 0., 1.); }
 float ao(vec3 p, vec3 n) { float o = 0., w = 1.; for (int i = 1; i <= 5; i++) { float h = .05 + .12 * float(i); o += (h - map(p + n * h).x) * w; w *= .6; } return clamp(1. - 1.6 * o, 0., 1.); }
 vec3 sky(vec3 rd) {   // a noir night: deep blue-black, a pale moon behind the key light, a red bloom where the god is
   vec3 c = mix(vec3(.006, .006, .01), vec3(.02, .022, .04), pow(max(rd.y, 0.), .6));
@@ -139,41 +96,13 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     return mix(vec3(.88, .84, .78), vec3(.6, .05, .06), clamp(vein, 0., 1.)) + vec3(uHit); }
   if (m == 4.) { spec = .15; return vec3(.32, .07, .08) * (.7 + .4 * fbm(p.xz * 3. + p.y * 4.)); }   // eyelids: folded, flushed skin
   if (m == 5.) { spec = .25; return vec3(.18, .03, .04) * (.8 + .4 * vnoise(vec2(p.y * 8., atan(p.z, p.x) * 6.))); }   // tendrils
-  vec3 q = toLocal(p); if ((m == 12. || m == 13. || m == 21.) && q.y > 1.36) q = vec3(0, 1.36, 0) + (q - vec3(0, 1.36, 0)) / 1.32;   // the head is modelled scaled
-  if (m == 10.) { spec = .5; float ez = .092 + max(0., q.y - 1.) * .25;   // black leather; silver zips down the open edges and across the chest pocket
-    if (q.x > .1 && q.y < 1.28 && (abs(abs(q.z) - ez - .012) < .006 || abs(q.y - 1.1 + (q.z - .15) * .5) < .005 && q.z > .1 && q.z < .19)) { spec = .9; return vec3(.75, .77, .8); }
-    return vec3(.045, .045, .05); }
-  if (m == 11.) { vec3 olive = vec3(.3, .37, .2);   // the tee: olive shoulders, sleeves and side panels, white front, the emblem
-    if (abs(q.z) > .13 || q.y > 1.22 || q.x < -.05) return olive;
-    if (q.x > .1) { float d = length(vec2(q.y - 1.1, q.z + .01)); if (abs(d - .045) < .011 || (abs(q.y - 1.1 + q.z * .6) < .008 && d < .045)) return olive; }
-    return vec3(.86, .86, .82); }
-  if (m == 12.) { vec3 c = vec3(.2, .11, .065);   // dark brown skin; the face: eyes, irises, brows
-    if (q.x > .09) { vec2 ey = vec2((q.y - 1.505) / max(.002, 1. - uBlink), abs(q.z) - .056);
-      float e = length(ey / vec2(.026, .034));
-      if (e < 1.) { c = vec3(.93, .91, .87); float ir = length(ey - vec2(-.002, -sign(q.z) * .006)); if (ir < .019) c = vec3(.24, .13, .06); if (ir < .009) c = vec3(.02); if (length(ey - vec2(.008, .004)) < .005) c = vec3(1.); }
-      if (e > .85 && e < 1.25 && ey.x > -.004) c = vec3(.02);   // the dark lash line over each eye
-      if (abs(q.y - 1.552 - (abs(q.z) - .056) * .35) < .009 && abs(abs(q.z) - .058) < .036) c = vec3(.02);   // brows, pulled down at the middle: determined
-      if (abs(q.y - 1.44 + q.z * q.z * 2.) < .004 && abs(q.z) < .028) c = vec3(.08, .03, .02); }   // a small set mouth
-    return c; }
-  if (m == 13.) { spec = .1; return pow(uBeret, vec3(1.8)) * 1.3; }   // saturated, like felt
-  if (m == 14.) return vec3(.62, .04, .05);
-  if (m == 15.) return vec3(.055, .055, .055);
-  if (m == 16.) { if (q.y < .055) return vec3(.32); return vec3(.72, .72, .7); }
-  if (m == 17.) { spec = .9; if (abs(q.y - 1.19) < .02 && q.x < -.2) return vec3(.65, .06, .06); return vec3(.62, .64, .68); }
-  if (m == 18.) { emit = vec3(1., .8, .2) * 2.; return vec3(1., .8, .2); }
-  if (m == 19.) { spec = .4; return vec3(.85, .8, .7); }
-  if (m == 20.) return vec3(.03);
-  if (m == 21.) return vec3(.02, .015, .012);
-  if (m == 22.) { spec = .5; return vec3(.14, .15, .17); }
-  if (m == 23.) return vec3(.6, .06, .06);
-  if (m == 24.) { if (q.x > 0. && fract(q.z * 40.) < .3) return vec3(.2, .11, .065); return vec3(.03); }
   return vec3(.5);
 }
 void main() {
   vec2 ndc = gl_FragCoord.xy / uRes * 2. - 1.;
   vec3 rd = normalize(uFwd * 1.5 + uRight * ndc.x * uRes.x / uRes.y + uUp * ndc.y), ro = uCam;
   float t = .05, m = -1.; vec3 glow = vec3(0); float dmin = 1e9, tmin = 0.;
-  vec3 Rt = vec3(-uF.z, 0., uF.x), jetA = uP + vec3(0, .84 * uSq, 0) - uF * .29 + Rt * .17, jetB = jetA - vec3(0, .55, 0), jetC = jetA - Rt * .34, jetD = jetC - vec3(0, .55, 0);
+  vec3 Rt = vec3(-uF.z, 0., uF.x), jetA = uP + vec3(0, .76 * uSq, 0) - uF * .24 + Rt * .2, jetB = jetA - vec3(0, .55, 0), jetC = jetA - Rt * .4, jetD = jetC - vec3(0, .55, 0);
   for (int i = 0; i < 140; i++) { vec3 p = ro + rd * t; vec2 h = map(p); if (gDir < dmin) { dmin = gDir; tmin = t; }
     if (uJet > 0.) { float fd = min(sdCap(p, jetA, jetB, .02), sdCap(p, jetC, jetD, .02)); glow += vec3(1., .55, .15) * .004 / (.002 + fd * fd) * uJet; }   // jetpack flame
     if (h.x < .001 * t) { m = h.y; break; } t += h.x * .9; if (t > 90.) break; }
@@ -187,15 +116,27 @@ void main() {
     float dif = max(dot(n, KEY), 0.) * sh, difR = max(dot(n, Lr), 0.) * 9. / (dr * dr + 2.) * (m >= 3. && m <= 5. ? .2 : 1.);
     vec3 hv = normalize(KEY - rd); float sp = pow(max(dot(n, hv), 0.), 60.) * sh;
     float fr = pow(1. - max(dot(n, -rd), 0.), 4.);
-    if (m >= 10.) {   // the director is cel-shaded like the concept art: flat bands of light, a soft front fill so his face reads
-      dif = dif > .5 ? 1. : dif > .12 ? .62 : .32; difR *= .35; float fill = .45 * max(dot(n, -rd), 0.);
-      col = alb * (vec3(.75, .78, .95) * dif * 1.1 + vec3(1., .3, .25) * difR + vec3(.9, .85, .8) * fill + .06) + vec3(.8, .85, 1.) * step(.5, sp) * spec * .6 + emit; }
-    else col = alb * (vec3(.6, .66, .9) * dif * .95 + vec3(1., .18, .12) * difR * 1.4 + vec3(.03, .03, .05) * occ) + vec3(.8, .85, 1.) * sp * spec + fr * vec3(.15, .1, .2) * occ + emit;
+    col = alb * (vec3(.6, .66, .9) * dif * .95 + vec3(1., .18, .12) * difR * 1.4 + vec3(.03, .03, .05) * occ) + vec3(.8, .85, 1.) * sp * spec + fr * vec3(.15, .1, .2) * occ + emit;
     col = mix(col, sky(rd) * .4, 1. - exp(-t * .03));   // fog
   }
-  if (dmin < .006 + tmin * .0022 && (m < 10. || t > tmin + .25)) col = vec3(.01);   // his black outline, where the ray grazed him
   col += glow; col = col / (1. + col) * 1.15; o = vec4(pow(col, vec3(1. / 2.2)), 1.);
+  float z = m < 0. ? 1e4 : t * dot(rd, uFwd); gl_FragDepth = m < 0. ? 1. : clamp(((NF.x + NF.y) / (NF.y - NF.x) - 2. * NF.x * NF.y / ((NF.y - NF.x) * z)) * .5 + .5, 0., 1.);   // depth, so the mesh pass can sit inside the scene
 }`;
+const MVS = `#version 300 es
+in vec3 aP, aN, aC; in float aI; uniform mat4 uM[10]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW;
+void main() { mat4 M = uM[int(aI + .5)]; vec3 w = (M * vec4(aP, 1.)).xyz, n = normalize(mat3(M) * aN); vec3 v = w - uCam; float z = dot(v, uFwd);
+  w += n * uLine * (.006 + z * .0012); v = w - uCam; z = dot(v, uFwd);   // the outline pass pushes a black shell out along the normals
+  vN = n; vC = aC; vW = w; const float N = .05, F = 120.;
+  gl_Position = vec4(dot(v, uRight) * 1.5 / uAsp, dot(v, uUp) * 1.5, (F + N) / (F - N) * z - 2. * F * N / (F - N), z); }`;
+const MFS = `#version 300 es
+precision highp float; in vec3 vN, vC, vW; uniform vec3 uCam, uE; uniform float uLine; out vec4 o;
+void main() { if (uLine > 0.) { o = vec4(vec3(.01), 1.); return; }
+  vec3 n = normalize(vN), rd = normalize(vW - uCam), K = normalize(vec3(.35, .8, .45)); float d = max(dot(n, K), 0.);
+  d = d > .5 ? 1. : d > .12 ? .62 : .32;   // cel bands, like the concept art
+  vec3 Lr = uE - vW; float dr = length(Lr), red = max(dot(n, Lr / dr), 0.) * 3. / (dr * dr * .1 + 2.);
+  vec3 col = vC * (vec3(.75, .78, .95) * d * 1.1 + vec3(1., .3, .25) * red + vec3(.9, .85, .8) * .45 * max(dot(n, -rd), 0.) + .06);
+  col += vec3(.8, .85, 1.) * step(.92, pow(max(dot(n, normalize(K - rd)), 0.), 8.)) * .12;
+  col = col / (1. + col) * 1.15; o = vec4(pow(col, vec3(1. / 2.2)), 1.); }`;
 const POST = `#version 300 es
 precision highp float;
 uniform sampler2D tScene, tFont; uniform vec2 uRes, uCell; uniform float uGlyph; out vec4 o;
@@ -209,18 +150,60 @@ void main() {   // Curse of Stillness's ASCII overlay: one glyph per cell, picke
 const cv = document.getElementById('gl'), hud = document.getElementById('hud'), V = FC.fit(hud);
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false });
 if (!gl) { txt(V.g, 'this scene needs WebGL2', V.W / 2, V.H / 2, BONE, 14, 'center'); return; }
-function prog(fs) { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+function prog(fs, vs = VS) { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['a', 'aP', 'aN', 'aC', 'aI'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; }
-const SC = prog(SCENE), PO = prog(POST);
+const SC = prog(SCENE), PO = prog(POST), ME = prog(MFS, MVS);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 const mkTex = (w, h, src) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)); return t; };
 const at = document.createElement('canvas'); at.width = 320; at.height = 56; { const x = at.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 320, 56); x.fillStyle = '#fff'; x.font = 'bold 45px Menlo,monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; ' .:-=+*#%@'.split('').forEach((c, i) => x.fillText(c, i * 32 + 16, 28)); }
 const fontTex = mkTex(0, 0, at);
-let fbo = gl.createFramebuffer(), sceneTex = null, fw = 0, fh = 0, RS = 0.75, msAvg = 16;   // render scale adapts to hold the frame rate, like Curse's
+let fbo = gl.createFramebuffer(), depthRB = gl.createRenderbuffer(), sceneTex = null, fw = 0, fh = 0, RS = 0.75, msAvg = 16;   // render scale adapts to hold the frame rate, like Curse's
 const GLYPH = [0, 0.18, 0.6]; let glyph = 1;
+
+// ---------- the director: a glTF from Blender, ten rigid parts, each hinged at its joint ----------
+const PARTS = ['chest', 'head', 'upperArmR', 'upperArmL', 'foreArmR', 'foreArmL', 'thighR', 'thighL', 'shinR', 'shinL'];
+let MESH = null;
+fetch('director.glb').then((r) => r.arrayBuffer()).then((buf) => {
+  const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
+  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * { SCALAR: 1, VEC3: 3 }[a.type];
+    return a.componentType === 5126 ? new Float32Array(buf, o, n) : a.componentType === 5125 ? new Uint32Array(buf, o, n) : new Uint16Array(buf, o, n); };
+  const P = [], N = [], C = [], I = [], X = []; const piv = {};
+  J.nodes.forEach((nd) => { const pi = PARTS.indexOf(nd.name); if (pi < 0 || nd.mesh == null) return; piv[nd.name] = nd.translation || [0, 0, 0];
+    J.meshes[nd.mesh].primitives.forEach((pr) => { const pos = acc(pr.attributes.POSITION), nor = acc(pr.attributes.NORMAL), idx = acc(pr.indices), base = P.length / 3;
+      const c = J.materials[pr.material].pbrMetallicRoughness.baseColorFactor || [1, 1, 1];
+      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); } for (const k of idx) I.push(base + k); }); });
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  [[P, 3], [N, 3], [C, 3], [X, 1]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 0, 0); });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW);
+  gl.bindVertexArray(null); MESH = { vao, n: I.length, piv };
+});
+// column-major 4x4s: just enough to hinge the parts
+const M4 = { T: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
+  Rx: (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
+  Rz: (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
+  mul: (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+  fromTo: (a, b) => { const v = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / (1 + Math.max(c, -0.999));   // rotation taking unit a onto unit b
+    return [v[0] * v[0] * k + c, v[0] * v[1] * k + v[2], v[0] * v[2] * k - v[1], 0, v[1] * v[0] * k - v[2], v[1] * v[1] * k + c, v[1] * v[2] * k + v[0], 0, v[2] * v[0] * k + v[1], v[2] * v[1] * k - v[0], v[2] * v[2] * k + c, 0, 0, 0, 0, 1]; } };
+function pose(p, f, aim, sq) {   // the model faces +Z, up +Y, his right is -X
+  const { piv } = MESH, d = (a, b) => M4.T(piv[a][0] - piv[b][0], piv[a][1] - piv[b][1], piv[a][2] - piv[b][2]), at = (n) => M4.T(...piv[n]);
+  const w = pos(p), B = M4.mul(M4.T(w[0], w[1], w[2]), [f[2], 0, -f[0], 0, 0, sq, 0, 0, f[0], 0, f[2], 0, 0, 0, 0, 1]);
+  const air = p.ground || !p.out ? 0 : 1, sw = Math.sin(p.ph) * p.run, bob = Math.abs(Math.cos(p.ph)) * 0.03 * p.run;
+  const hips = M4.mul(B, M4.T(0, bob - 0.02 * (1 - air), 0)), chest = M4.mul(M4.mul(hips, at('chest')), M4.Rx(0.1 * p.run + 0.04));
+  const out = { chest, head: M4.mul(M4.mul(chest, d('head', 'chest')), M4.Rx(-0.08)) };
+  [['R', -1], ['L', 1]].forEach(([s, k]) => {
+    const th = M4.mul(M4.mul(hips, at('thigh' + s)), M4.mul(M4.Rx(air ? -0.7 : sw * 0.6 * k - 0.08), M4.Rz(k * 0.06)));
+    out['thigh' + s] = th; out['shin' + s] = M4.mul(M4.mul(th, d('shin' + s, 'thigh' + s)), M4.Rx(air ? 1.1 : 0.12 + Math.max(0, -sw * k) * 0.7));
+    const sh = M4.mul(chest, d('upperArm' + s, 'chest'));
+    if (s === 'R') {   // his gun arm points where he aims
+      const a = [aim[0] * f[2] - aim[2] * f[0], aim[1], aim[0] * f[0] + aim[2] * f[2]], m = Math.hypot(...a);
+      out.upperArmR = M4.mul(sh, M4.fromTo([0, -1, 0], a.map((v) => v / m))); out.foreArmR = M4.mul(out.upperArmR, d('foreArmR', 'upperArmR'));
+    } else { out.upperArmL = M4.mul(sh, M4.mul(M4.Rx(-sw * 0.5 * k - 0.1), M4.Rz(0.18 + air * 0.6))); out.foreArmL = M4.mul(M4.mul(out.upperArmL, d('foreArmL', 'upperArmL')), M4.Rx(-0.5)); }
+  });
+  return PARTS.flatMap((n) => out[n]);
+}
 
 // ---------- the world ----------
 const EYE = [0, 5.4, 0], ER = 3.2, PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
@@ -266,7 +249,8 @@ function render(dt) {
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   msAvg += (dt * 1000 - msAvg) * 0.05; if (msAvg > 22 && RS > 0.4) RS -= 0.01; else if (msAvg < 15 && RS < 1) RS += 0.005;
   const w = Math.max(64, Math.round(W * RS)), h = Math.max(64, Math.round(H * RS));
-  if (w !== fw || h !== fh) { fw = w; fh = h; if (sceneTex) gl.deleteTexture(sceneTex); sceneTex = mkTex(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0); }
+  if (w !== fw || h !== fh) { fw = w; fh = h; if (sceneTex) gl.deleteTexture(sceneTex); sceneTex = mkTex(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depthRB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRB); }
   const fwd = nrm(sub(S.cam.to, S.cam.at)), rt = nrm(cross(fwd, [0, 1, 0])), up = cross(rt, fwd), u = SC.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(SC.p);
   gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, Math.min(2.6, Math.max(0, (S.t - 0.4) * 4)));
@@ -276,7 +260,17 @@ function render(dt) {
   gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.f); gl.uniform3fv(u.uAim, S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
   gl.uniform3fv(u.uPage, PAGE); gl.uniform3fv(u.uPageN, PAGEN);
   const bc = FC.beret()[0].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); gl.uniform3fv(u.uBeret, bc);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+  if (MESH) {   // the director, depth-tested against the marched scene: an inverted black shell for his outline, then him, cel-shaded
+    const aim = S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.24, 0])));
+    const mu = ME.u; gl.useProgram(ME.p); gl.bindVertexArray(MESH.vao); gl.enable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(pose(p, S.f, aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1)));
+    gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h);
+    gl.cullFace(gl.FRONT); gl.uniform1f(mu.uLine, 1); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);
+    gl.cullFace(gl.BACK); gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(null); gl.disable(gl.CULL_FACE);
+  }
+  gl.disable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(PO.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.uniform1i(PO.u.tScene, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fontTex); gl.uniform1i(PO.u.tFont, 1);
@@ -289,7 +283,7 @@ function render(dt) {
 }
 let last = performance.now();
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(Math.min(dt, 0.033)); render(dt); requestAnimationFrame(loop); })(last);
-window.FINALE = { state: () => S };   // test hook
+window.FINALE = { state: () => S, mesh: () => MESH, pose };   // test hook
 })();
 </script>
 </body></html>
