@@ -278,7 +278,7 @@ const BOSS_HP = 800, JET_CEIL = 5.5;   // a couple of minutes of fighting: the p
 const EYE = [0, 5.4, 0], ER = 3.2, PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
 const keys = {}; let S;
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: false, cy: Math.PI, cp: 0.12, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1], target: [0, 5, 0],
-  boss: { hp: BOSS_HP, phase: 1, orbT: 3, lasT: 6, waveT: 8, spkT: 5, laser: null, glare: 0, daze: 0, dazeCD: 0, reach: 0 }, spikes: [], php: 100, ihit: 0, shots: [], haz: [], fx: [], booms: [], splats: [], pops: [], portals: [null, null], portalNext: 0, ptCool: 0,
+  boss: { hp: BOSS_HP, phase: 1, orbT: 3, lasT: 6, waveT: 8, spkT: 5, laser: null, glare: 0, daze: 0, dazeCD: 0, reach: 0, guard: 0, guardT: 6, gdir: [0, 0, 1], nodes: null }, spikes: [], reels: 6, picks: [], pickT: 8, arenaR: 18.9, php: 100, ihit: 0, shots: [], haz: [], fx: [], booms: [], splats: [], pops: [], portals: [null, null], portalNext: 0, ptCool: 0,
   cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, win: 0, dead: 0 }; S.p.roll = 0; S.p.fuel = 1; S.p.carry = 0; }
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
@@ -306,6 +306,7 @@ const grid = (a, b, f) => { const P = [], N = [], I = []; for (let j = 0; j <= b
 const SPH = grid(12, 8, (u, v) => { const t = v * Math.PI, f = u * Math.PI * 2, n = [Math.sin(t) * Math.cos(f), Math.cos(t), Math.sin(t) * Math.sin(f)]; return [n, n]; });
 const RING = grid(36, 8, (u, v) => { const a = u * Math.PI * 2, b = v * Math.PI * 2, n = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; return [[Math.cos(a) + n[0] * 0.07, Math.sin(a) + n[1] * 0.07, n[2] * 0.07], n]; });   // in XY, facing +Z
 const TUBE = grid(14, 1, (u, v) => { const a = u * Math.PI * 2, n = [Math.cos(a), Math.sin(a), 0]; return [[n[0], n[1], v], n]; });   // radius 1, z 0..1
+const CONE = grid(12, 1, (u, v) => { const a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return [[c * (1 - v), s * (1 - v), v], nrm([c, s, 0.5])]; });   // tip at z 1
 const DISC = grid(24, 1, (u, v) => { const a = u * Math.PI * 2; return [[Math.cos(a) * v, Math.sin(a) * v, 0], [0, 0, 1]]; });
 const orient = (p, dir, s) => { const z = nrm(dir), x = nrm(Math.abs(z[1]) > 0.95 ? cross([1, 0, 0], z) : cross([0, 1, 0], z)), y = cross(z, x);   // +Z along dir, scaled, at p
   return [x[0] * s[0], x[1] * s[0], x[2] * s[0], 0, y[0] * s[1], y[1] * s[1], y[2] * s[1], 0, z[0] * s[2], z[1] * s[2], z[2] * s[2], 0, p[0], p[1], p[2], 1]; };
@@ -315,10 +316,19 @@ const spark = (p, tint, n, sp = 5, life = 0.5, s = 0.07) => { for (let i = 0; i 
 function hurtBoss(dmg, at) {
   const B = S.boss; if (B.hp <= 0) return;
   if (S.open < 0.3) { spark(at, [2, 2, 2], 4, 3); return; }   // the lid is shut: it shrugs it off
+  const hd = sub(at, S.eye); hd[1] = 0;
+  if (B.guard > 0 && dot(nrm(hd), B.gdir) > 0.8) { spark(at, [2.4, 2.2, 2], 5, 4); if (Math.random() < 0.15) S.pops.push({ p: [...at], v: 0, txt: 'BLOCKED: FLANK IT', t: 0 }); return; }   // the lid guards its front
   const crit = dot(nrm(sub(at, S.eye)), S.G) > 0.9 ? 2 : 1, v = dmg * crit * (B.daze > 0 ? 2 : 1);   // the pupil takes triple; dazzled, everything doubles
-  B.hp = Math.max(0, B.hp - v); S.hit = Math.min(1, S.hit + 0.5); if (v >= 1) S.pops.push({ p: [...at], v, crit: crit > 1, t: 0 });
+  const floor = B.nodes && B.nodes.some((n) => n.hp > 0) ? BOSS_HP * 0.33 : 0; if (floor && B.hp <= floor + 0.01) { if (Math.random() < 0.1) S.pops.push({ p: [...at], v: 0, txt: 'BREAK THE ROOT NODES', t: 0 }); return; }
+  B.hp = Math.max(floor, B.hp - v);   // the root nodes feed it: it won't drop past a third while any of them glow S.hit = Math.min(1, S.hit + 0.5); if (v >= 1) S.pops.push({ p: [...at], v, crit: crit > 1, t: 0 });
   if (B.hp <= 0) { S.win = S.t; S.haz = []; B.laser = null; sfx('boom'); S.shake = 1.2; spark(at, [4, 1, 0.8], 40, 12, 1.4, 0.12); }
 }
+const rootR1 = () => ER * 2.7 + (19.2 - ER * 2.7) * S.boss.reach;
+const nodePos = (n) => { const a = n.i / 6 * Math.PI * 2 + 0.3, r = ER * 1.1 + (rootR1() - ER * 1.1) * 0.5; return [Math.cos(a) * r + S.eye[0], 0.55, Math.sin(a) * r + S.eye[2]]; };
+function hitNode(o) { const B = S.boss; if (!B.nodes || o.k === 'orb' || o.k === 'portal') return false;
+  for (const n of B.nodes) if (n.hp > 0 && len(sub(o.p, nodePos(n))) < 0.75) { const q = nodePos(n); n.hp -= o.k === 'reel' ? 30 : 6; spark(q, [4, 2.4, 0.6], 6, 4);
+    if (n.hp <= 0) { sfx('crack'); S.shake = 0.3; spark(q, [4, 1.5, 0.4], 26, 8, 0.9, 0.1); S.picks.push({ p: [q[0], 0.4, q[2]], n: 2 }); S.pops.push({ p: q, v: 0, txt: `ROOT NODE ${B.nodes.filter((m) => m.hp > 0).length ? 'BROKEN' : 'BROKEN · IT CAN BLEED NOW'}`, t: 0 }); }
+    if (o.k === 'reel') impact(o, o.p, false); return true; } return false; }
 function hurtMe(d) { if (S.p.roll > 0 || S.php <= 0 || S.ihit > 0 || S.win || S.t < 4) return; S.php = Math.max(0, S.php - d); S.ihit = 0.6; S.shake = 0.45; sfx('hurt'); if (S.php <= 0) { S.dead = S.t; sfx('caught'); } }
 const portalYaw = (a, b) => Math.atan2(b.n[0], b.n[2]) - Math.atan2(-a.n[0], -a.n[2]);   // into a (along -n), out of b (along +n)
 function placePortal(at, v) {   // the slate claps a portal open on the ground, facing the one who shot it
@@ -348,14 +358,15 @@ function fight(dt) {
     } else if (S.cool <= 0) {
       S.cool = RATE[w]; S.flash = 0.06;
       if (w === 'ink') { S.shots.push({ k: 'ink', p: mz, v: mul(dir, 42), t: 0 }); sfx('ink'); }
-      if (w === 'reel') { S.shots.push({ k: 'reel', p: mz, v: add(mul(dir, 24), [0, 1.5, 0]), g: 6, t: 0 }); S.reelKick = 1; sfx('thump'); }
+      if (w === 'reel' && S.reels <= 0) { S.cool = 0.4; sfx('creak'); }
+      if (w === 'reel' && S.reels > 0) { S.reels--; S.shots.push({ k: 'reel', p: mz, v: add(mul(dir, 24), [0, 1.5, 0]), g: 6, t: 0 }); S.reelKick = 1; sfx('thump'); }
       if (w === 'portal') { S.shots.push({ k: 'portal', p: mz, v: mul(dir, 34), t: 0 }); sfx('flash'); }
     }
   } else S.cool -= dt;
   // ---- projectiles: yours (shots) and the god's (orbs); portals pass both through ----
   const [PA, PB] = S.portals, through = (o) => {   // anything entering one portal leaves the other, flung at the god
     for (const [a, b] of [[PA, PB], [PB, PA]]) if (a && b && !o.ported && Math.hypot(o.p[0] - a.p[0], o.p[2] - a.p[2]) < 1.3 && Math.abs(o.p[1] - a.p[1]) < 1.9) { o.p = add(b.p, mul(nrm(sub(S.eye, b.p)), 1.2)); o.v = mul(nrm(sub(add(S.eye, mul(S.G, ER * 0.9)), o.p)), len(o.v) * 1.5); o.ported = true; o.back = true; o.g = 0; spark(b.p, [3, 1, 3.6], 8, 4); sfx('warp'); return; } };
-  const step = (o) => { o.t += dt; if (o.g) o.v[1] -= o.g * dt; through(o); const d = mul(o.v, dt), L = len(d), te = hitEye(o.p, mul(d, 1 / L));
+  const step = (o) => { o.t += dt; if (o.g) o.v[1] -= o.g * dt; through(o); if (hitNode(o)) return true; const d = mul(o.v, dt), L = len(d), te = hitEye(o.p, mul(d, 1 / L));
     if ((o.k !== 'orb' || o.back) && te <= L) { const at = add(o.p, mul(d, te / L)); if (o.k === 'orb') hurtBoss(12, at); impact(o, at, true); return true; }
     o.p = add(o.p, d); if (o.p[1] <= 0) { impact(o, [o.p[0], 0.02, o.p[2]], false); return true; } return o.t > 5; };
   S.shots = S.shots.filter((s) => !step(s));
@@ -364,6 +375,11 @@ function fight(dt) {
       if (!h.back && len(sub(h.p, P)) < 0.85) { hurtMe(15); impact(h, h.p, false); return false; } return !step(h); }
     if (h.k === 'wave') { h.r += dt * 8.5; if (!h.hit && Math.abs(p.r - h.r) < 0.6 && p.y < 0.8) { h.hit = 1; hurtMe(25); } return h.r < 20; }
     return false; });
+  // ---- the spike wall ----
+  if (p.r > S.arenaR - 0.7) { p.r = S.arenaR - 0.7; if (S.arenaR < 18.8) { hurtMe(12); p.vy = Math.max(p.vy, 5); } }
+  // ---- reel pickups ----
+  if ((S.pickT -= dt) <= 0) { S.pickT = 10; if (S.picks.length < 2) { const a = Math.random() * 6.283, r = 8 + Math.random() * Math.min(7, S.arenaR - 9); S.picks.push({ p: [Math.cos(a) * r, 0.4, Math.sin(a) * r], n: 3 }); } }
+  S.picks = S.picks.filter((k) => { if (Math.hypot(P[0] - k.p[0], P[2] - k.p[2]) < 1.2 && p.y < 1.5) { S.reels = Math.min(8, S.reels + k.n); sfx('pick'); S.pops.push({ p: [...k.p], v: 0, txt: `+${k.n} REELS`, t: 0 }); return false; } return true; });
   // ---- walking through a portal ----
   for (const [a, b] of [[PA, PB], [PB, PA]]) if (a && b && S.ptCool <= 0 && Math.hypot(P[0] - a.p[0], P[2] - a.p[2]) < 1.1 && p.y < 3) {
     const yaw = portalYaw(a, b), out = [S.face[0] * Math.cos(yaw) + S.face[2] * Math.sin(yaw), 0, -S.face[0] * Math.sin(yaw) + S.face[2] * Math.cos(yaw)], np = add([b.p[0], 0, b.p[2]], mul(out, 1.5)); S.face = out; S.faceT = out; p.th = Math.atan2(np[2], np[0]); p.r = Math.max(6.5, Math.min(18.5, Math.hypot(np[0], np[2]))); S.ptCool = 0.9; sfx('warp'); spark(b.p, [3, 1, 3.6], 14, 5); break; }
@@ -371,6 +387,9 @@ function fight(dt) {
   if (B.hp > 0) {
     B.phase = B.hp > BOSS_HP * 0.66 ? 1 : B.hp > BOSS_HP * 0.33 ? 2 : 3; B.daze -= dt; B.dazeCD -= dt; B.glare = B.dazeCD > 0 ? 0 : Math.max(0, B.glare - dt * 0.25);
     B.reach += ([0, 0, 0.6, 1][B.phase] - B.reach) * Math.min(1, dt * 0.4);   // its roots creep out over the stage
+    if (B.phase >= 2 && !B.nodes) { B.nodes = [0, 1, 2, 3, 4, 5].map((i) => ({ i, hp: 40 })); S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: 'ROOT NODES: THEY FEED IT', t: 0 }); sfx('open'); }
+    B.guard -= dt; if (B.daze <= 0 && (B.guardT -= dt) <= 0) { B.guardT = [0, 7, 5.5, 4.5][B.phase]; B.guard = 3; B.gdir = nrm([S.G[0], 0, S.G[2]]); sfx('creak'); }   // the lid half drops and it braces its front
+    if (B.phase === 3) S.arenaR = Math.max(11, S.arenaR - dt * 0.5);   // phase 3: a wall of spikes closes the stage in
     if (B.glare > 1.1) { B.glare = 0; B.daze = 3; B.dazeCD = 12; B.laser = null; sfx('caught'); S.pops.push({ p: add(S.eye, [0, ER + 0.6, 0]), v: 0, txt: 'DAZZLED · x2', t: 0 }); }
     if (B.daze <= 0 && S.php > 0) {
       const pupil = add(S.eye, mul(S.G, ER));
@@ -415,6 +434,11 @@ function drawFight(mu, one) {
   for (const b of S.booms) { const r = 1.7 * Math.sin(Math.PI * b.t / 0.4); draw(SPH, orient(b.p, [0, 0, 1], [r, r, r]), [4, 2, 0.5]); }
   for (const f of S.fx) { const r = f.s * (1 - f.t / f.life); draw(SPH, orient(f.p, [0, 0, 1], [r, r, r]), f.tint); }
   for (const s of S.splats) draw(DISC, orient(s.p, [0, 1, 0], [s.r, s.r, 1]), [0.1, 0.45, 0.55]);
+  const B = S.boss;
+  if (B.nodes) for (const n of B.nodes) if (n.hp > 0) { const q = nodePos(n), k = 1 + 0.12 * Math.sin(S.t * 6 + n.i); draw(SPH, orient(q, [0, 0, 1], [0.5 * k, 0.5 * k, 0.5 * k]), [4, 2.2, 0.5]); }
+  if (B.guard > 0) { const q = add(S.eye, mul(B.gdir, ER * 1.12)); draw(RING, orient(q, B.gdir, [ER * 0.75, ER * 0.75, 1]), [2.6, 2.6, 2.8]); }   // a ward ring over its front while it guards
+  if (S.arenaR < 18.85) for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, h = 2.4 + 0.8 * Math.sin(i * 2.3); draw(CONE, orient([Math.cos(a) * S.arenaR, -0.1, Math.sin(a) * S.arenaR], [0, 1, 0], [0.55, 0.55, h]), [0.35, 0.05, 0.07]); }
+  if (GUNS) for (const k of S.picks) { tint([1, 1, 1]); one(M4.mul(M4.mul(M4.T(k.p[0], k.p[1] + 0.15 * Math.sin(S.t * 3), k.p[2]), M4.Ry(S.t * 2)), [1.6, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 1]), GUNS.vao, ...GUNS.range.reelWheel); draw(DISC, orient([k.p[0], 0.02, k.p[2]], [0, 1, 0], [0.8, 0.8, 1]), [3.6, 1.6, 0.4]); }
   for (const s of S.spikes) if (s.t < 0.9) { const k = 0.6 + 0.4 * Math.sin(s.t * 30); draw(DISC, orient([s.x, 0.02, s.z], [0, 1, 0], [1.0 * k, 1.0 * k, 1]), [3, 0.3, 0.25]); }
   S.portals.forEach((q, i) => { if (!q) return; const open = Math.min(1, q.t * 4), both = S.portals[0] && S.portals[1], c = i ? [1.6, 1.4, 4] : [3.6, 1, 3.6];   // A magenta, B violet
     draw(RING, orient(q.p, q.n, [1.25 * open, 1.85 * open, 1.4]), both ? c : mul(c, 0.5));
@@ -453,8 +477,8 @@ function update(dt) {
   p.land -= dt; p.run += ((moving && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.carry += ((moving && S.fireT <= 0 && !S.portrait ? 1 : 0) - p.carry) * Math.min(1, dt * 8); p.ph += dt * 11 * p.run;
   // the god's eye rolls to follow you; it blinks
   const me = add(pos(p), [0, 1.5, 0]), eye = [EYE[0], EYE[1] + Math.sin(S.t * 0.8) * 0.25, EYE[2]];
-  S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;
-  S.open += ((S.win ? 0 : S.boss.daze > 0 ? 0.4 : S.t % 5 < 0.18 ? 0 : 1) - S.open) * Math.min(1, dt * (S.win ? 1.5 : 14));   // blinks; squints when dazzled; shuts when beaten
+  if (!(S.boss.guard > 0)) S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;   // guarding, it holds its stare: get round the side
+  S.open += ((S.win ? 0 : S.boss.daze > 0 ? 0.4 : S.boss.guard > 0 ? 0.42 : S.t % 5 < 0.18 ? 0 : 1) - S.open) * Math.min(1, dt * (S.win ? 1.5 : 14));   // blinks; squints when dazzled; shuts when beaten
   // the action camera: close behind your shoulder, locked onto the god (intro: outside the page, then through the tear)
   const f = S.lock || intro ? nrm([eye[0] - me[0], 0, eye[2] - me[2]]) : [Math.sin(S.cy), 0, Math.cos(S.cy)], right = [-f[2], 0, f[0]];
   let follow = add(add(add(pos(p), mul(f, -4.6)), mul(right, 1.3)), [0, 2.1 + p.y * 0.5, 0]), look = mix(add(pos(p), [0, 1.4, 0]), eye, 0.45);
@@ -537,6 +561,9 @@ function render(dt) {
     const B = S.boss, bw = Math.min(520, V.W * 0.5); bar(V.W / 2 - bw / 2, 60, bw, B.hp / BOSS_HP, B.daze > 0 ? '#ffd86a' : '#c0282b', `THE FALLEN GOD · PHASE ${B.phase}`);
     bar(24, V.H - 64, 220, S.php / 100, S.ihit > 0 ? '#fff' : '#e8e2d0', 'DIRECTOR'); bar(24, V.H - 40, 110, p.fuel, p.fuel < 0.25 ? '#ff5a3c' : '#ffb347', 'JET FUEL');
     const wn = WPN[S.wpn]; txt(g, `${S.wpn + 1}  ${WNAME[S.wpn]}`, 24, V.H - 92, BONE, 13);
+    if (wn === 'reel') txt(g, `REELS ${S.reels}/8${S.reels ? '' : ' · EMPTY: find a reel on the floor'}`, 260, V.H - 58, S.reels ? '#ffb347' : '#ff5a3c', 12);
+    if (B.nodes) { const k = B.nodes.filter((n) => n.hp > 0).length; if (k) txt(g, `ROOT NODES LEFT ${k}`, V.W / 2, 92, '#ffb347', 12, 'center'); }
+    if (B.guard > 0) txt(g, 'GUARDING: hit it from the side', V.W / 2, 108, '#ccc', 12, 'center');
     if (wn === 'spot') bar(260, V.H - 64, 120, S.heat, S.over > 0 ? '#ff5a3c' : '#ffd86a', S.over > 0 ? 'OVERHEATED' : 'HEAT');
     if (wn === 'portal') txt(g, `PORTALS ${S.portals[0] ? 'A' : '-'} ${S.portals[1] ? 'B' : '-'} · next: ${'AB'[S.portalNext]} · orbs that enter one fly out of the other at the god`, 260, V.H - 58, '#e9a6ff', 11);
     txt(g, `TARGET ${S.lock ? 'LOCKED' : 'FREE'} (right click / L)`, V.W - 24, 46, S.lock ? '#ff8a7a' : '#888', 11, 'right');
