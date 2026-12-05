@@ -84,7 +84,7 @@ function update(dt) {
   if (p.y < TOP + 40) { S.state = 'clear'; S.st = 0; S.time = S.t; if (!best() || S.time < best()) localStorage.setItem('finalcut-r2-best', S.time.toFixed(1)); S.newBeret = FC.unlock('gold'); FC.progress(3); sfx('open'); }
   // ink pen
   if (mouse.down && !keys.shift && !S.stroke && S.weapon === 0 && S.cool <= 0) { const a = Math.atan2(my() - (p.y - 25), mx() - p.x); S.shots.push({ x: p.x, y: p.y - 25, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, life: 1 }); S.cool = 0.1; sfx('ink'); }
-  S.shots = S.shots.filter((s) => { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
+  S.shots = S.shots.filter((s) => { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && !(s.warp > 0) && Math.hypot(s.x - po.x, s.y - po.y) < FC.PR) { const v = Math.hypot(s.vx, s.vy) || 1; s.x = q.x + s.vx / v * (FC.PR + 6); s.y = q.y + s.vy / v * (FC.PR + 6); s.warp = 0.15; break; } } s.warp = (s.warp || 0) - dt;   // shots go through portals
     for (const sl of S.slides) if (Math.abs(s.x - sl.x) < sl.w / 2 && Math.abs(s.y - sl.y) < sl.h / 2) { sl.hp--; FC.burst(S.parts, s.x, s.y, 3, [BONE], '.*'); return false; }
     if (FC.firstHit(sol, s.x - s.vx * dt, s.y - s.vy * dt, s.x, s.y)[0]) return false; return s.life > 0; });
   // the god drops burning slides from above

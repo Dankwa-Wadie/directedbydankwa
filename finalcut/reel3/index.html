@@ -136,7 +136,7 @@ function update(dt) {
     return b.t < 2.2; });
   S.tears = S.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 20)) < 22) { hurt(10); return false; } return !FC.firstHit(sol, t.x, t.y - 8, t.x, t.y + 8)[0]; });
   S.bolts = S.bolts.filter((b) => { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
-    for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && !b.warped && Math.hypot(b.x - po.x, b.y - po.y) < FC.PR) { b.x = q.x + Math.sign(b.vx) * 30; b.y = q.y + Math.sign(b.vy) * 30; b.warped = true; } }
+    for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && !b.warped && Math.hypot(b.x - po.x, b.y - po.y) < FC.PR) { const v = Math.hypot(b.vx, b.vy) || 1; b.x = q.x + b.vx / v * (FC.PR + 6); b.y = q.y + b.vy / v * (FC.PR + 6); b.warped = true; } }
     if (Math.hypot(b.x - p.x, b.y - p.y + 20) < 14) { hurt(12); return false; }
     for (const e of S.eyes) if ((b.warped || e !== b.src) && inEye(e, b.x, b.y)) { dmg(e, 45, b.warped ? 'reflect' : ''); FC.burst(S.parts, b.x, b.y, 10, [ANSI.mag, ANSI.bred], '*+'); return false; }
     if (FC.firstHit(sol, b.x - b.vx * dt, b.y - b.vy * dt, b.x, b.y)[0]) return false; return b.life > 0; });
@@ -147,7 +147,7 @@ function update(dt) {
     let hit = false; for (let i = 0; i < segs.length && !hit; i++) { const s = segs[i], L2 = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
       for (let k = 0; k < L2; k += 8) { const x = s.x0 + (s.x1 - s.x0) * k / L2, y = s.y0 + (s.y1 - s.y0) * k / L2, e = S.eyes.find((o) => inEye(o, x, y)); if (e) { dmg(e, 45 * dt); s.x1 = x; s.y1 = y; segs.length = i + 1; hit = true; break; } } }
     S.spot = segs; S.heat += dt * 0.45; if (S.heat >= 1) say('OVERHEATED'); } else S.heat = Math.max(0, S.heat - dt * 0.35);
-  S.shots = S.shots.filter((s) => { s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+  S.shots = S.shots.filter((s) => { s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && !(s.warp > 0) && Math.hypot(s.x - po.x, s.y - po.y) < FC.PR) { const v = Math.hypot(s.vx, s.vy) || 1; s.x = q.x + s.vx / v * (FC.PR + 6); s.y = q.y + s.vy / v * (FC.PR + 6); s.warp = 0.15; break; } } s.warp = (s.warp || 0) - dt;   // shots go through portals
     const e = S.eyes.find((o) => inEye(o, s.x, s.y));
     if (e) { if (s.k === 'ink') { dmg(e, 3); FC.burst(S.parts, s.x, s.y, 3, [BONE], '.*'); } else if (s.k === 'apple') { dmg(e, 260); explode(s.x, s.y, 50, 0); panel(e.k === 'heart' && e.wide > 0 ? 'CUT!' : 'APPLE!'); } else explode(s.x, s.y, 80, 45); return false; }
     if (FC.firstHit(sol, s.x - s.vx * dt, s.y - s.vy * dt, s.x, s.y)[0]) { if (s.k === 'ink') return false; if (s.k === 'apple') { explode(s.x, s.y, 50, 30); return false; } s.vy *= -0.4; s.vx *= 0.6; }

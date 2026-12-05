@@ -280,6 +280,7 @@ function update(dt) {
   // projectiles
   F.shots = F.shots.filter((s) => {
     s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    for (const po of F.portals) { const q = po && F.portals[po.link]; if (q && !(s.warp > 0) && Math.hypot(s.x - po.x, s.y - po.y) < PR) { const v = Math.hypot(s.vx, s.vy) || 1; s.x = q.x + s.vx / v * (PR + 6); s.y = q.y + s.vy / v * (PR + 6); s.warp = 0.15; break; } } s.warp = (s.warp || 0) - dt;   // shots go through portals
     if (s.k === 'ink' && hitEye(s.x, s.y, 9)) { burst(s.x, s.y, 4, [BONE, ANSI.wht], '.*'); return false; }
     if (s.k === 'apple' && hitEye(s.x, s.y, 0)) { const [ix, iy] = iris(), onPupil = Math.hypot(s.x - ix, s.y - iy) < F.eye.R * 0.29 && F.eye.open > 0.5;
       F.eye.hp = Math.max(0, F.eye.hp - (onPupil ? (F.eye.wide > 0 ? 520 : 300) : 60)); explode(s.x, s.y, 60, 0); panel(onPupil ? 'CUT!' : 'MISSED THE PUPIL'); return false; }
