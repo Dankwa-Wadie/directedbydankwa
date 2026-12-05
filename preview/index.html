@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Directed by Dankwa: creative director who ships with AI agents</title>
+<meta name="description" content="Dankwa is a creative director who builds games, simulators, apps and video by directing AI agents.">
+<meta property="og:title" content="Directed by Dankwa">
+<meta property="og:description" content="Creative director who ships software by directing AI agents.">
+<meta property="og:image" content="../media/og.jpg">
+<style>
+:root{--bg:#060606;--card:#101010;--line:#222;--text:#ece6dc;--dim:#9b958c;--sand:#d8c9b0;--sea:#c9b7a0;--blood:#b3262d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--sea)}
+.mono{font-family:Menlo,Consolas,monospace}
+header{max-width:1100px;margin:0 auto;padding:28px 20px 8px}
+#title{width:100%;height:clamp(190px,30vw,330px);display:block}
+#haunt{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+header,main,footer{position:relative;z-index:1;text-shadow:0 0 6px #000,0 0 12px #000}
+article{position:relative}
+.take{position:absolute;z-index:2;left:0;right:0;top:0;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font:bold 15px Menlo,monospace;color:var(--blood);letter-spacing:.12em;text-align:center;padding:0 12px;background:rgba(0,0,0,.55);opacity:0;pointer-events:none}
+article.glitch video,article.glitch .shots{filter:grayscale(1) contrast(1.8) brightness(.7);transform:translateX(3px)}
+article.glitch .take{opacity:1;animation:jit .09s steps(2) infinite}
+@keyframes jit{50%{transform:translate(-4px,1px);clip-path:inset(10% 0 30% 0)}}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.15;margin:26px 0 8px}
+h1 span{color:var(--sand)}
+.lede{color:var(--dim);font-size:19px;max-width:720px;margin:0}
+.proof{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px;padding:0;list-style:none}
+.proof li{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:15px}
+main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+article video,article .shots{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.shots{display:flex;gap:4px;overflow:hidden}.shots img{width:50%;height:100%;object-fit:cover;object-position:top}
+.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+h2{margin:0;font-size:21px}
+.what{margin:0}
+.result{margin:0;color:var(--sand);font-size:15px}
+.links{display:flex;gap:14px;font-size:15px;margin-top:auto;padding-top:6px}
+details{border-top:1px dashed var(--line);padding-top:8px;font-size:15px;color:var(--dim)}
+summary{cursor:pointer;color:var(--text)}
+details h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--sand);margin:12px 0 2px}
+details p{margin:0}
+footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
+footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-bottom:22px}
+@media (prefers-reduced-motion:reduce){video{display:none}}
+</style>
+</head>
+<body>
+<canvas id="haunt" aria-hidden="true"></canvas>
+<header>
+  <canvas id="title" role="img" aria-label="DIRECTED BY DANKWA in flickering ASCII film grain, under a clapperboard"></canvas>
+  <h1>Creative director who ships software <span>by directing AI agents.</span></h1>
+  <p class="lede">I set the vision, the story and the look, then brief AI agents the way a director briefs a studio, and push until it's right. Games, simulators, apps, 3D and video.</p>
+  <ul class="proof">
+    <li>🥉 3rd place, NASA Space Apps Accra 2026</li>
+    <li>Rust · Swift · Kotlin · Flutter · Luau · WebGL</li>
+    <li>Agents driving Blender, Roblox Studio and Figma through MCP</li>
+  </ul>
+</header>
+
+<main>
+<article>
+  <video src="../media/last-signal.mp4" poster="../media/last-signal.jpg" autoplay muted loop playsinline aria-label="Last Signal gameplay"></video>
+  <div class="body">
+    <h2>Last Signal</h2>
+    <p class="what">An interactive field guide to the spacecraft humanity left behind on the Moon, Mars and 433 Eros.</p>
+    <p class="result">3rd place in Accra at NASA Space Apps 2026 · I led team Astrolog (2 people) · 13 destinations · 20 real mission artifacts</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>Make space history something you explore, not read: real artifacts, real places, playable in a browser with no signup.</p>
+      <h3>What came back</h3><p>A Roblox game in Luau plus a web version and trailer, built by our two-person team in a hackathon weekend.</p>
+    </details>
+    <div class="links"><a href="https://dankwa-wadie.github.io/last-signal-space-apps-2026/">Play it</a><a href="https://github.com/Dankwa-Wadie/last-signal-space-apps-2026">Code</a></div>
+  </div>
+</article>
+
+<article>
+  <div class="shots"><img src="../media/civicvoice-report.png" alt="CivicVoice report screen"><img src="../media/civicvoice-map.png" alt="CivicVoice admin map of reports"></div>
+  <div class="body">
+    <h2>CivicVoice</h2>
+    <p class="what">Citizens in Accra report potholes, rubbish, burst pipes and power cuts with a photo and GPS. The city sorts, maps and resolves them from one dashboard.</p>
+    <p class="result">Flutter + Firebase · works out the district offline · map with no API key</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>Give residents one place to report what's broken and see it get fixed, and give the city a clear picture of where problems pile up.</p>
+      <h3>What came back</h3><p>A citizen app with a community forum, and an admin panel with stats, a district table and a live map.</p>
+    </details>
+    <div class="links"><a href="https://github.com/Dankwa-Wadie/Civic_Voice_final">Code</a></div>
+  </div>
+</article>
+
+<article>
+  <video src="../media/rflysim.mp4" autoplay muted loop playsinline aria-label="FPV drone flying through a city"></video>
+  <div class="body">
+    <h2>rflysim-mac-linux</h2>
+    <p class="what">A Windows-only drone simulation suite, rebuilt in Rust for macOS and Linux, plus an FPV drone game.</p>
+    <p class="result">Works with PX4 and QGroundControl · no MATLAB needed</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>Researchers on a Mac or Linux machine shouldn't need a Windows PC and MATLAB to fly simulated drones.</p>
+      <h3>What came back</h3><p>CopterSim, RflySim3D, SITL/HITL and the Python SDK rebuilt natively in Rust.</p>
+    </details>
+    <div class="links"><a href="https://github.com/Dankwa-Wadie/rflysim-mac-linux">Code</a></div>
+  </div>
+</article>
+
+<article>
+  <video src="../media/iphone-mirror.mp4" autoplay muted loop playsinline aria-label="iPhone mirrored on a Mac inside an iPhone frame"></video>
+  <div class="body">
+    <h2>iPhone Mirror</h2>
+    <p class="what">Your iPhone live on your Mac over USB, inside Apple's real iPhone 17 Pro frame. Made for recording app demos.</p>
+    <p class="result">60fps · landscape · phone audio · Swift</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>App demos should look like Apple made them: the real device frame, smooth video, no wireless lag.</p>
+      <h3>What came back</h3><p>A macOS app using the same USB feed QuickTime uses, with swappable bezels.</p>
+    </details>
+    <div class="links"><a href="https://github.com/Dankwa-Wadie/iphone-mirror">Code</a></div>
+  </div>
+</article>
+
+<article>
+  <video src="../media/curse-of-stillness.mp4" autoplay muted loop playsinline aria-label="Curse of Stillness gameplay in a castle"></video>
+  <div class="body">
+    <h2>Curse of Stillness</h2>
+    <p class="what">You are immortal. Except for the snail. A first-person browser game in a ray-marched castle: boomerang, grappling hook, and a snail that never stops.</p>
+    <p class="result">WebGL2 · started as one 49 KB HTML file with an ASCII renderer</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>Turn the "immortal snail" thought experiment into a game you can play in ten seconds, in any browser.</p>
+      <h3>What came back</h3><p>A tiny ASCII prototype that grew into a full WebGL2 world, with the ASCII look kept one key press away.</p>
+    </details>
+    <div class="links"><a href="https://dankwa-wadie.github.io/curse-of-stillness/">Play it</a><a href="https://github.com/Dankwa-Wadie/curse-of-stillness">Code</a></div>
+  </div>
+</article>
+
+<article>
+  <video src="../media/owl.mp4" autoplay muted loop playsinline aria-label="Professor KWS owl tutorial in Blender"></video>
+  <div class="body">
+    <h2>Professor KWS</h2>
+    <p class="what">A cartoon owl built from scratch in Blender and GIMP: painted 2D cards on a 3D body, a rig of empties, scripted animation.</p>
+    <p class="result">Character, demo video and a 32-minute build-along course</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>A friendly mascot with a 2D storybook look that still moves like a 3D character, and a course so others can build one too.</p>
+      <h3>What came back</h3><p>The owl, its animation, the demo video and the full tutorial series, with source files.</p>
+    </details>
+    <div class="links"><a href="https://github.com/Dankwa-Wadie/professor-kws-owl/releases/tag/v1.0">Watch</a><a href="https://github.com/Dankwa-Wadie/professor-kws-owl">Code</a></div>
+  </div>
+</article>
+</main>
+
+<footer>
+  <div class="contact">
+    <a href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356">LinkedIn</a>
+    <a href="https://github.com/Dankwa-Wadie">GitHub</a>
+  </div>
+  <p>More: <a href="https://github.com/Dankwa-Wadie/KenauShorts">KenauShorts</a> (automated short-video studio) · <a href="https://github.com/Dankwa-Wadie/RGBMoCap-macOS-Linux">RGBMoCap</a> (video to 3D animation) · <a href="https://github.com/Dankwa-Wadie/NoobPainterSimulation">NoobPainterSimulation</a> · <a href="https://github.com/Dankwa-Wadie/3d_hallway">3d_hallway</a> (for fun: walk through my first portfolio idea)</p>
+  <p class="mono" id="eot">░▒▓█ end of transmission █▓▒░</p>
+  <p style="font-size:13px">Eye inspired by <a href="https://www.tiktok.com/@exwote">@exwote</a>.</p>
+</footer>
+<script src="haunt.js"></script>
+</body>
+</html>
