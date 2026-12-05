@@ -25,7 +25,7 @@ const SCENE = `#version 300 es
 precision highp float;
 uniform vec2 uRes; uniform float uT, uER, uOpen, uTear, uPh, uRun, uAir, uJet, uSq, uBlink, uHit;
 uniform vec3 uCam, uFwd, uRight, uUp, uE, uG, uP, uF, uAim, uPage, uPageN, uBeret, uClipP, uClipN;
-uniform float uReach, uClipOn, uForm, uFlesh; uniform vec4 uSpk[6];   // root reach 0..1; spikes: x, z, height, radius
+uniform float uReach, uClipOn, uForm, uFlesh, uDome; uniform vec4 uSpk[6];   // root reach 0..1; spikes: x, z, height, radius
 out vec4 o;
 const vec3 KEY = normalize(vec3(.35, .8, .45));
 const float FLOOR_R = 20.; const vec2 NF = vec2(.05, 120.);
@@ -75,6 +75,8 @@ vec2 map(vec3 p) {
   vec3 e = p - uE; float gb = uForm > .5 ? max(length(p.xz - uE.xz) - .9, abs(p.y - uE.y + .8) - 1.3) : length(e) - uER * 3.5;   // a bound round the god, cheap to test
   if (gb < .3) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, gb, 0.);
   U(r, max(abs(p.y + .4) - .4, length(p.xz) - FLOOR_R), 1.);   // the stage
+  if (uDome > 0. && !gSh) { float sh = -sdEll(p - vec3(0, -1., 0), vec3(FLOOR_R - .3, 12., FLOOR_R - .3)) + (fbm(p.xz * .35 + p.y * .4) - .5) * .9;   // final form: the flesh walls you in and closes overhead (left out of shadow rays, or it would black out the stage)
+    U(r, max(sh, p.y - (uDome * 14. - 1.5)), 6.); }
   if (uTear < 8.5) { vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec3 pl = vec3(dot(d, ux), d.y, dot(d, uPageN));
     U(r, max(sdBox(pl, vec3(7., 4., .03)), -(length(pl.xy) - uTear)), 2.); }   // the torn page: after you come through it burns away
   // the god's roots: six of them, and as the fight goes on they creep out across the whole stage
@@ -123,6 +125,10 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     float vein = pow(abs(sin(ang * 11. + sin(cg * 18.) * 1.2)), 50.) * smoothstep(.6, -.3, cg) + fbm(N.xy * 9.) * .25 * smoothstep(.5, -.5, cg);
     return mix(vec3(.88, .84, .78), vec3(.6, .05, .06), clamp(vein, 0., 1.)) + vec3(uHit); }
   if (m == 4.) { spec = .15; return vec3(.32, .07, .08) * (.7 + .4 * fbm(p.xz * 3. + p.y * 4.)); }   // eyelids: folded, flushed skin
+  if (m == 6.) {   // the flesh box: the same veined meat as the floor, pulsing
+    vec2 q = vec2(atan(p.z, p.x) * 6., p.y * .5); float vein = smoothstep(.07, 0., abs(fbm(q) - .5));
+    emit = vec3(.4, .03, .06) * vein * (.5 + .5 * sin(uT * 3. + p.y)); spec = .2;
+    return vec3(.24, .04, .05) * (.7 + .6 * fbm(q * 2. + uT * .05)) + vec3(.45, .04, .07) * vein; }
   if (m == 5.) { spec = .25; return vec3(.18, .03, .04) * (.8 + .4 * vnoise(vec2(p.y * 8., atan(p.z, p.x) * 6.))); }   // tendrils
   return vec3(.5);
 }
@@ -587,7 +593,8 @@ function update(dt) {
   if (!S.lock && !intro) {   // free: over the right shoulder, looking where the mouse says
     const cd = [Math.sin(S.cy) * Math.cos(S.cp), Math.sin(S.cp), Math.cos(S.cy) * Math.cos(S.cp)], piv = add(add(pos(p), mul(right, 0.95)), [0, 1.75, 0]);
     follow = sub(piv, mul(cd, 4.2)); follow[1] = Math.max(0.4, follow[1]); look = add(piv, mul(cd, 10)); }
-  if (S.php <= 0) { const k = Math.min(1, (S.t - S.dead) / 1.5); follow = add(follow, add(mul(f, -2.2 * k), [0, 2.6 * k, 0])); look = mix(look, pos(p), 0.6 * k); }   // the camera pulls up and back to watch him go down
+  if (S.php <= 0) { const k = Math.min(1, (S.t - S.dead) / 1.5); follow = add(follow, add(mul(f, -2.2 * k), [0, 2.6 * k, 0])); look = mix(look, pos(p), 0.6 * k); }
+  if (S.final) { const fr = Math.hypot(follow[0], follow[2]); if (fr > 16.8) { follow[0] *= 16.8 / fr; follow[2] *= 16.8 / fr; } follow[1] = Math.min(follow[1], 9); }   // keep the camera inside the flesh box   // the camera pulls up and back to watch him go down
   const A = add(PAGE, mul(PAGEN, 7)), k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
   const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
   if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
@@ -612,7 +619,7 @@ function render(dt) {
   const fwd = nrm(sub(S.cam.to, S.cam.at)), rt = nrm(cross(fwd, [0, 1, 0])), up = cross(rt, fwd), u = SC.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(SC.p);
   gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, S.t < 3.2 ? Math.min(2.6, Math.max(0, (S.t - 0.4) * 4)) : 2.6 + (S.t - 3.2) * 5);   // after you're through, the tear eats the page
-  gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); gl.uniform1f(u.uClipOn, 0);
+  gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); gl.uniform1f(u.uDome, S.final ? Math.min(1, Math.max(0, (S.formT - 1.5) / 2.5)) : 0); gl.uniform1f(u.uClipOn, 0);
   { const sp = new Float32Array(24); S.spikes.slice(0, 6).forEach((s, i) => sp.set([s.x, s.z, s.h, 0.55], i * 4)); gl.uniform4fv(u['uSpk[0]'], sp); }
   gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
   gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, S.hit || 0);
