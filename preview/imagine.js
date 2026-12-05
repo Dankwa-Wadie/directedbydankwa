@@ -88,9 +88,9 @@ function show() { if (shown) return; shown = true; panel.style.transition = 'non
   cancelAnimationFrame(revT); if (!ms) { raf = requestAnimationFrame(draw); return; }
   cv.style.opacity = 0; const ts = performance.now();
   (function grow(now) { if (!shown) return; const f = window.DustTotal ? window.DustLanded / window.DustTotal : 1, k = (now - ts) / ms;   // the picture solidifies under the grains as they land
-    cv.style.opacity = Math.min(1, f * f * 0.85 + (k > 1 ? (k - 1) * 3 : 0));
-    if (k > 1) window.DustSettle = Math.max(0, 1 - (k - 1) * 3);   // then the last grains melt into it
-    if (k < 1.34) revT = requestAnimationFrame(grow); else { cv.style.opacity = ''; window.DustSettle = 0; panel.style.transition = ''; t0 = performance.now(); raf = requestAnimationFrame(draw); } })(ts); }
+    cv.style.opacity = f > 0.995 || k > 1 ? 1 : 0;   // the tiles are the picture; once they're all down, the live panel takes over
+    if (f > 0.995 || k > 1) window.DustSettle = 0;   // then the last grains melt into it
+    if (window.DustSettle > 0 && k < 1.5) revT = requestAnimationFrame(grow); else { cv.style.opacity = ''; window.DustSettle = 0; panel.style.transition = ''; t0 = performance.now(); raf = requestAnimationFrame(draw); } })(ts); }
 function hide() { cancelAnimationFrame(revT); cv.style.opacity = ''; window.DustSettle = 0; if (shown && window.Dust) { panel.style.transition = 'none'; Dust(cv, cv.getBoundingClientRect()); setTimeout(() => (panel.style.transition = ''), 50); }
   shown = false; panel.classList.remove('on'); cancelAnimationFrame(raf); }
 let timer;

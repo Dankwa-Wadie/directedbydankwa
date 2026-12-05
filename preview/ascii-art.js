@@ -96,26 +96,30 @@ if (cam) {
 }
 
 // ---------- 4. disintegrate: turn any canvas into ASCII dust that blows away left to right ----------
-let dcv, dg, dust = [], dRaf = 0;
+let dcv, dg, dust = [], dRaf = 0, built = null, bg = null, snap = null, rank = null, rankN = 0;   // built: the picture as the landed grains have laid it; rank: the order they landed in
 window.Dust = function (src, rect, rev) {   // rev: the same blow-away played backwards, dust flying in to build the picture; returns ms until it's whole
   if (calm) return 0;
   if (!dcv) { dcv = document.createElement('canvas'); dcv.id = 'dust'; document.body.appendChild(dcv); }
   const r = devicePixelRatio || 1; dcv.width = innerWidth * r; dcv.height = innerHeight * r; dg = dcv.getContext('2d'); dg.setTransform(r, 0, 0, r, 0, 0);
   const cw = 7, ch = 9, cols = Math.ceil(rect.width / cw), rows = Math.ceil(rect.height / ch);
   const s = document.createElement('canvas'); s.width = cols; s.height = rows; const sg = s.getContext('2d'); sg.drawImage(src, 0, 0, cols, rows);
-  const d = sg.getImageData(0, 0, cols, rows).data, now = performance.now();
+  const d = sg.getImageData(0, 0, cols, rows).data, now = performance.now(), N = cols * rows;
+  const ordered = !rev && rank && rank.length === N && rankN > N * 0.9;   // leaving: last to land is first to go
+  if (rev) { snap = document.createElement('canvas'); snap.width = src.width; snap.height = src.height; snap.getContext('2d').drawImage(src, 0, 0); snap.k = src.width / rect.width;
+    built = document.createElement('canvas'); built.width = dcv.width; built.height = dcv.height; bg = built.getContext('2d'); bg.setTransform(r, 0, 0, r, 0, 0); rank = new Float32Array(N); rankN = 0; }
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4, L = (d[i] + d[i + 1] + d[i + 2]) / 765;
-    dust.push({ x: rect.left + x * cw, y: rect.top + y * ch, c: `${d[i]},${d[i + 1]},${d[i + 2]}`, ch: rev ? ' .:-=+*#%@'[Math.min(9, Math.floor(L * 10))] || '.' : '@%#*+=-:. '[Math.min(9, Math.floor(L * 10))] || '.',   // coming in, bright paper is dense glyphs so you see it build
-      t0: now + ((x / cols) * 0.55 + Math.random() * 0.25) * 1000, vx: 40 + Math.random() * 140, vy: -20 - Math.random() * 90, life: 0.7 + Math.random() * 0.6, rev }); }
+    dust.push({ x: rect.left + x * cw, y: rect.top + y * ch, c: `${d[i]},${d[i + 1]},${d[i + 2]}`, ch: ' .:-=+*#%@'[Math.min(9, Math.floor(L * 10))] || '.', ci: y * cols + x, cx: x * cw, cy: y * ch, cw, chh: ch,   // coming in, bright paper is dense glyphs so you see it build
+      t0: now + (ordered ? (1 - rank[y * cols + x] / rankN) * 0.75 + Math.random() * 0.05 : (x / cols) * 0.55 + Math.random() * 0.25) * 1000, vx: 40 + Math.random() * 140, vy: -20 - Math.random() * 90, life: 0.7 + Math.random() * 0.6, rev }); }
   if (rev) { window.DustLanded = 0; window.DustTotal = dust.filter((q) => q.rev).length; window.DustSettle = 1; }
   if (rev) for (const q of dust) if (q.rev) { const d0 = (q.t0 - now) / 1000; q.t0 = now + (2.1 - d0 - q.life) * 1000 * 0.7; q.life *= 0.7; q.vx /= 0.7; q.vy /= 0.7; }   // reverse time (a little quicker): the last grain to leave is the first back
   cancelAnimationFrame(dRaf); dRaf = requestAnimationFrame(tick); return rev ? 2.1 * 700 : 0;
 };
 function tick(now) {
   dg.clearRect(0, 0, innerWidth, innerHeight); dg.font = 'bold 9px Menlo,monospace'; dg.textBaseline = 'top';
+  if (built && window.DustSettle > 0) { dg.save(); dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalAlpha = Math.min(1, window.DustSettle); dg.drawImage(built, 0, 0); dg.restore(); }
   dust = dust.filter((p) => { const k = (now - p.t0) / 1000;
     if (!p.rev && k > p.life) return false;
-    if (p.rev) { if (k < 0) return true; if (k > p.life) { if (!p.landed) { p.landed = 1; window.DustLanded++; } const sa = window.DustSettle; if (sa <= 0) return false; dg.fillStyle = `rgba(${p.c},${sa})`; dg.fillText(p.ch, p.x, p.y); return true; }   // landed: it stays put till the picture shows through
+    if (p.rev) { if (k < 0) return true; if (k > p.life) { if (!p.landed) { p.landed = 1; window.DustLanded++; rank[p.ci] = ++rankN; const k = snap.k; bg.drawImage(snap, p.cx * k, p.cy * k, p.cw * k, p.chh * k, p.x, p.y, p.cw, p.chh); } return window.DustSettle > 0; }   // it lands and becomes its piece of the picture
       const e = p.life - k, a = 1 - e / p.life, s = 0.7;   // flying home along the path it would have blown away on
       dg.fillStyle = `rgba(${p.c},${a})`; dg.fillText(e < 0.05 ? p.ch : '.:*'[Math.floor(e * 7) % 3], p.x + p.vx * e * s + 30 * e * e, p.y + p.vy * e * s - 40 * e * e); return true; }
     const e = Math.max(0, k), a = k < 0 ? 1 : 1 - e / p.life;
