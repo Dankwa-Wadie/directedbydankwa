@@ -23,7 +23,7 @@ function sfx(k) {
 }
 
 let cv, g, W, H, F = null, keys = {}, mouse = { x: 0, y: 0, down: false }, raf = 0, last = 0;
-const FIGHT = (window.FIGHT = { active: false });
+const FIGHT = (window.FIGHT = { active: false, kill: () => F && F.state === 'fight' && (F.eye.hp = 0) });   // kill: test hook for the ending
 const mx = () => mouse.x, my = () => mouse.y + (F ? F.cam : 0);   // the mouse in page (world) coordinates
 
 // ---------- entering and leaving ----------
@@ -46,7 +46,7 @@ function start() {
       mine: 0,
       plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [], spot: null,
       eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 3.5, nextTear: 2 },
-      flash: 0, shake: 0, panel: null, blink: 0,
+      flash: 0, shake: 0, panel: null, blink: 0, slow: 1, stats: { shots: 0, warps: 0, burned: 0 },
     };
     FIGHT.active = true;
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKeyUp, true);
@@ -123,7 +123,7 @@ function fire(w = F.weapon, quick = false) {
   const p = F.p, ox = p.x, oy = p.y - 25, a = Math.atan2(my() - oy, mx() - ox);
   if (F.cool > 0 && !quick) return; if (F.ammo[w] <= 0) return say(WEAPONS[w].name + ' EMPTY');
   if (w === 2) return;   // the spotlight is a held beam, handled every frame
-  F.ammo[w]--; F.cool = WEAPONS[w].cool; p.face = Math.cos(a) >= 0 ? 1 : -1;
+  F.ammo[w]--; F.cool = WEAPONS[w].cool; F.stats.shots++; p.face = Math.cos(a) >= 0 ? 1 : -1;
   if (w === 5) { const i = 2 + F.mine; F.portals[i] = { x: mx(), y: my(), col: i === 2 ? ANSI.mag : ANSI.grn, link: i === 2 ? 3 : 2 }; F.mine ^= 1; sfx('warp'); return; }
   sfx(w === 3 ? 'flash' : w === 0 ? 'ink' : 'creak');
   if (w === 0) F.shots.push({ k: 'ink', x: ox, y: oy, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, g: 0, life: 1.2 });
@@ -196,7 +196,7 @@ function segDist(px, py, s) { const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L2 = dx 
 
 // ---------- the loop ----------
 function loop(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  const dt = Math.min(0.033, (now - last) / 1000) * (F.slow || 1); last = now;
   update(dt); render(); raf = requestAnimationFrame(loop);
 }
 function update(dt) {
@@ -204,7 +204,6 @@ function update(dt) {
   const e = F.eye, p = F.p;
   e.y = F.cam + H * 0.36;   // the god hangs over wherever you are on the page
   if (F.state === 'intro') { e.open = Math.min(1, F.stateT / 1.6); if (F.stateT > 2.2) { F.state = 'fight'; F.stateT = 0; } }
-  else if (F.state === 'won') { e.open = Math.max(0, e.open - dt * 2); }
   // eye behaviour: tracks you, blinks, then its pupil is wide for a moment (that's when it's vulnerable)
   if (F.state === 'fight') {
     const tx = Math.max(-1, Math.min(1, (p.x - e.x) / (W * 0.4))), ty = Math.max(-1, Math.min(1, (p.y - e.y) / (H * 0.4)));
@@ -224,25 +223,25 @@ function update(dt) {
         const end = segs[segs.length - 1]; if (end.hit) damagePlat(end.hit, dt * 2.2);
         let back = false;
         for (const s of segs) { if (segDist(p.x, p.y - 21, s) < 16) hurt(18); if (s.depth > 0 && segDist(ix, iy, s) < e.R * 0.3) back = true; }
-        if (back) { e.hp = Math.max(0, e.hp - dt * (e.wide > 0 ? 260 : 150)); e.rage = 1; burst(ix, iy, 3, [ANSI.bred, ANSI.byel], '*#'); if (!b.told) { b.told = true; panel('IT SEES ITSELF'); } } }
+        if (back) { const d = dt * (e.wide > 0 ? 260 : 150); F.stats.burned += d; e.hp = Math.max(0, e.hp - d); e.rage = 1; burst(ix, iy, 3, [ANSI.bred, ANSI.byel], '*#'); if (!b.told) { b.told = true; panel('IT SEES ITSELF'); } } }
       if (b.t > 2.3 || e.stun > 0) F.beam = null; }
     // tears: phase two rains red spikes
     if (phase === 2 && e.nextTear <= 0 && e.open > 0.6) { for (let i = 0; i < 5; i++) F.tears.push({ x: e.x + (Math.random() - 0.5) * e.R * 1.6, y: e.y + e.R * 0.3, vy: 120 + Math.random() * 120 }); e.nextTear = 1.1; }
-    if (e.hp <= 0) { F.state = 'won'; F.stateT = 0; const time = F.t; if (!best() || time < best()) localStorage.setItem('finalcut-best', time.toFixed(1));
-      burst(e.x, e.y, 400, [ANSI.red, ANSI.bred, BONE, ANSI.wht, ANSI.yel], '@#%*+=-:.░▒▓'); panel('CUT. THAT\'S A WRAP.'); }
-  }
+    if (e.hp <= 0) { F.state = 'won'; F.stateT = 0; F.time = F.t; if (!best() || F.time < best()) localStorage.setItem('finalcut-best', F.time.toFixed(1));
+      F.beam = null; F.tears.forEach((t) => burst(t.x, t.y, 4, [ANSI.bred], '.*')); F.tears = []; panel('CUT!'); sfx('thump'); }
+  } else if (F.state === 'won') death(dt);
   F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 21)) < 22) { hurt(10); return false; }
     const [hit] = firstHit(t.x, t.y - 8, t.x, t.y + 8); if (hit) { damagePlat(hit, 0.4); return false; } return t.y < F.cam + H; });
   Object.assign(FIGHT, { x: e.x, y: e.y - F.cam, R: e.R, open: e.open, gx: e.gx, gy: e.gy, rage: Math.min(1, e.rage + (F.state === 'won' ? 1 : 0)) });
-  if (F.state !== 'fight') { stepParts(dt); return; }
+  if (F.state === 'intro' || F.state === 'lost') { stepParts(dt); return; }
 
   // player: run, jump, jetpack (hold jump in the air)
   const left = keys.a || keys.arrowleft, right = keys.d || keys.arrowright, jump = keys.w || keys[' '] || keys.arrowup;
   p.vx += ((right ? 1 : 0) - (left ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
   if (jump && p.ground) { p.vy = -560; p.ground = false; p.jetReady = false; }
   if (!jump) p.jetReady = true;
-  p.jet = jump && !p.ground && p.jetReady && p.fuel > 0;
-  if (p.jet) { p.vy -= 2700 * dt; p.fuel -= dt * 0.45; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
+  p.jet = jump && !p.ground && p.jetReady;   // unlimited fuel
+  if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
   const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
   if (p.vy >= 0 && !keys.s && !keys.arrowdown) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && prev <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
@@ -254,7 +253,7 @@ function update(dt) {
   if (mouse.down && !keys.shift) p.face = mx() >= p.x ? 1 : -1;
   // portals: step into one, come out of its twin with your speed kept
   if (p.warp <= 0) for (const po of F.portals) { const q = po && F.portals[po.link];
-    if (q && Math.hypot(p.x - po.x, p.y - 21 - po.y) < PR) { burst(po.x, po.y, 25, [po.col, BONE], '@%*.'); p.x = q.x; p.y = q.y + 21; p.warp = 0.6; burst(q.x, q.y, 25, [q.col, BONE], '@%*.'); sfx('warp'); break; } }
+    if (q && Math.hypot(p.x - po.x, p.y - 21 - po.y) < PR) { burst(po.x, po.y, 25, [po.col, BONE], '@%*.'); p.x = q.x; p.y = q.y + 21; p.warp = 0.6; F.stats.warps++; burst(q.x, q.y, 25, [q.col, BONE], '@%*.'); sfx('warp'); break; } }
   // camera follows you down the page; the real page scrolls under the game
   const target = Math.max(0, Math.min(F.docH - H, p.y - H * 0.55));
   F.cam += (target - F.cam) * Math.min(1, dt * 6); scrollTo(0, Math.round(F.cam));
@@ -294,12 +293,46 @@ function stepParts(dt) {
   if (F.panel) F.panel.t += dt;
 }
 
+// ---------- the ending: slow motion, a last spinning beam, the eye bursts, the page rebuilds, credits roll ----------
+function death(dt) {
+  const e = F.eye, k = F.stateT, [ix, iy] = iris();
+  F.slow = k < 2.6 ? 0.35 : 1;
+  if (k < 2.6) {   // death throes: it thrashes, cracks and sweeps one last harmless beam round the page
+    e.open = 0.6 + Math.random() * 0.4; e.rage = 1; e.gx = Math.sin(k * 23); e.gy = Math.cos(k * 17) * 0.6; F.shake = 0.1;
+    F.beam = { t: 9, segs: k > 0.3 ? trace(ix, iy, k * 5) : null };
+    if (Math.random() < 0.4) burst(ix + (Math.random() - 0.5) * e.R, iy + (Math.random() - 0.5) * e.R * 0.4, 6, [ANSI.bred, BLOOD, BONE], '╱╲┼*#');
+    if (Math.random() < 0.06) sfx('crack');
+  } else if (!F.burst) {   // it bursts
+    F.burst = true; F.beam = null; e.open = 0; F.flash = 0.5; F.shake = 0.8; sfx('boom'); setTimeout(() => sfx('boom'), 180);
+    burst(e.x, e.y, 700, [ANSI.red, ANSI.bred, BONE, ANSI.wht, ANSI.yel, BLOOD], '@#%*+=-:.░▒▓'); panel("THAT'S A WRAP.");
+  }
+  if (k > 3.4 && !F.rebuilt) {   // the page pulls itself back together out of the dust
+    F.rebuilt = true;
+    F.plats.forEach((q) => { if (q.hp > 0) return;
+      for (let i = 0; i < Math.min(80, q.w * q.h / 300); i++) { const tx = q.x + Math.random() * q.w, ty = q.y + Math.random() * q.h, x = tx + (Math.random() - 0.5) * 500, y = ty + (Math.random() - 0.5) * 500;
+        F.parts.push({ x, y, vx: (tx - x) / 0.9, vy: (ty - y) / 0.9, g: 0, life: 0.9, t: 0, ch: '░▒▓.:*'[i % 6], c: [BONE, SAND, ANSI.bcyn][i % 3] }); } });
+    setTimeout(() => F && F.plats.forEach((q) => { if (q.hp <= 0) { q.hp = 3; q.el.style.visibility = ''; } }), 900);
+  }
+}
+const CREDITS = () => ['F I N A L   C U T', '', 'written and directed by', 'NANA DANKWA ODURO-WADIE', '', 'starring', 'YOU', '', 'and', 'THE FALLEN GOD  as itself', '',
+  `take ${F.take} · ${F.time.toFixed(1)}s${best() ? ' · best ' + best() + 's' : ''}`, `${F.stats.shots} shots · ${F.stats.warps} portal jumps · ${Math.round(F.stats.burned)} burned by its own gaze`, '',
+  'no websites were permanently harmed', '', 'thanks for watching', '', '▓ we never stopped recording ▓'];
+
 // ---------- the director: an ANSI half-block sprite (beret, coat, jetpack, scarf, aiming arm) ----------
 const PAL = { R: ANSI.red, r: BLOOD, K: '#0d0d0d', S: '#8a5a3c', s: '#6e4630', E: '#fff', C: '#2b2d3a', c: '#3d4152', W: BONE, M: '#7a7f8c', Y: ANSI.yel, B: '#151515' };
 const HEAD = ['....RRRR....', '..RRRRRRRr..', '..rrSSSSSK..', '...SSSSEKS..', '...SSSSSSS..', '....sSSSs...'];
 const TORSO = ['.MMCCWWCC...', '.MYCCWWCcC..', '.MMCCWWCcC..', '.MMCCCCCC...', '...CCCCCC...'];
 const LEGS = { stand: ['...cc..cc...', '...cc..cc...', '...BB..BB...'], a: ['..cc....cc..', '.cc......cc.', '.BB......BB.'], b: ['....cccc....', '....cc.cc...', '....BB.BB...'], air: ['...cc..cc...', '..cc....cc..', '..BB....BB..'] };
 const PX = 3;
+// 8x8 pixel icons for the weapon slots: ink pen, film reel, spotlight, flash bulb, apple, portal gun
+const IPAL = { W: BONE, w: '#888', C: ANSI.bcyn, S: SAND, Y: ANSI.byel, R: ANSI.bred, G: ANSI.grn, M: ANSI.mag };
+const ICONS = [
+  ['......WW', '.....WWW', '....WWW.', '...WWW..', '..WWW...', '.wWW....', '.Cw.....', 'C.......'],
+  ['..SSSS..', '.S.SS.S.', 'SSS..SSS', 'S.S..S.S', 'S.S..S.S', 'SSS..SSS', '.S.SS.S.', '..SSSS..'],
+  ['ww......', 'wwYY....', 'wwYYYY..', 'wwYYYYYY', 'wwYYYYYY', 'wwYYYY..', 'wwYY....', 'ww......'],
+  ['..WWWW..', '.WYYYYW.', '.WYWWYW.', '.WYYYYW.', '..WYYW..', '...ww...', '...ww...', '...ww...'],
+  ['....G...', '...wGG..', '.RRwRR..', 'RRRRRRR.', 'RWRRRRR.', 'RRRRRRR.', '.RRRRR..', '..R.R...'],
+  ['..MMMM..', '.M....M.', 'M..GG..M', 'M.G..G.M', 'M.G..G.M', 'M..GG..M', '.M....M.', '..MMMM..']];
 function sprite(p) {
   const run = p.ground && Math.abs(p.vx) > 30, legs = !p.ground ? LEGS.air : run ? (Math.floor(F.t * 10) % 2 ? LEGS.a : LEGS.b) : LEGS.stand;
   const rows = HEAD.concat(TORSO, legs), x0 = p.x - 18, y0 = p.y - rows.length * PX, white = p.hurt > 0 && Math.floor(p.hurt * 20) % 2;
@@ -357,19 +390,23 @@ function render() {
   txt('THE FALLEN GOD', 20, BAR / 2, BLOOD, 13); bar(150, BAR / 2, 40, e.hp / 1000, ANSI.red); txt(e.hp > 660 ? 'PHASE I: THE GAZE' : 'PHASE II: TEARS', 510, BAR / 2, SAND, 11);
   if (e.wide > 0 && F.state === 'fight') txt('◉ PUPIL OPEN, HIT IT', W - 20, BAR / 2, ANSI.byel, 12, 'right');
   const y = H - BAR / 2;
-  WEAPONS.forEach((wp, i) => { const am = F.ammo[i] === Infinity ? (i === 2 || i === 5 ? '' : ' ∞') : ' ' + F.ammo[i];
-    txt(`${i + 1} ${wp.name}${am}`, 20 + i * 86, y, i === F.weapon ? ANSI.byel : '#888', 12); });
-  if (F.weapon === 2) bar(20 + 2 * 86, y + 14, 8, F.heat, ANSI.red);
-  txt('♥', 545, y, ANSI.bred, 13); bar(559, y, 10, p.hp / 100, ANSI.bred);
-  txt('JET', 655, y, '#888', 11); bar(685, y, 8, p.fuel, ANSI.yel);
-  txt('INK', 765, y, '#888', 11); bar(795, y, 8, p.ink, ANSI.cyn);
-  txt(`TAKE ${F.take} · ${F.t.toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
+  WEAPONS.forEach((wp, i) => { const x = 16 + i * 64, sel = i === F.weapon, am = F.ammo[i] === Infinity ? '' : F.ammo[i];
+    g.strokeStyle = sel ? ANSI.byel : '#333'; g.lineWidth = sel ? 2 : 1; g.strokeRect(x, H - BAR + 4, 58, BAR - 8);
+    g.globalAlpha = am === 0 ? 0.3 : 1; ICONS[i].forEach((row, r) => { for (let c = 0; c < 8; c++) if (row[c] !== '.') { g.fillStyle = IPAL[row[c]]; g.fillRect(x + 17 + c * 3, H - BAR + 11 + r * 3, 3, 2.6); } }); g.globalAlpha = 1;
+    txt(String((i + 1) % 10), x + 4, H - BAR + 12, sel ? ANSI.byel : '#777', 10); if (am !== '') txt(String(am), x + 54, H - 12, BONE, 10, 'right');
+    if (i === 2 && F.heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, H - 7, 54 * Math.min(1, F.heat), 2); } });
+  txt('♥', 410, y, ANSI.bred, 13); bar(424, y, 10, p.hp / 100, ANSI.bred);
+  txt('INK', 530, y, '#888', 11); bar(560, y, 8, p.ink, ANSI.cyn);
+  txt(`TAKE ${F.take} · ${(F.time || F.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
   if (F.state === 'fight' && F.stateT < 8) {
     txt('A/D run · W hold = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT + drag to draw (line = platform, circle = shield) · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
     txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);
-  if (F.state === 'won' && F.stateT > 1.5) endCard(`CUT. THAT'S A WRAP.`, `${F.t.toFixed(1)}s · best take ${best()}s`, ANSI.byel);
+  if (F.state === 'won' && F.stateT > 4) { const L = CREDITS(), y0 = H - BAR - (F.stateT - 4) * 45;
+    g.fillStyle = `rgba(0,0,0,${Math.min(0.72, (F.stateT - 4) * 0.5)})`; g.fillRect(W / 2 - 340, BAR, 680, H - 2 * BAR);
+    L.forEach((l, i) => { const y = y0 + i * 26; if (y > BAR && y < H - BAR) txt(l, W / 2, y, i === 3 || i === 6 ? ANSI.byel : i === 0 ? BLOOD : SAND, i === 0 ? 22 : i === 3 || i === 6 ? 16 : 12, 'center'); });
+    if (y0 + L.length * 26 < H * 0.4) endCard(`CUT. THAT'S A WRAP.`, `${F.time.toFixed(1)}s · best take ${best()}s · fly around as long as you like`, ANSI.byel); }
   if (F.state === 'lost') endCard(`TAKE ${F.take + 1}`, 'the god kept watching', BLOOD);
 }
 function mangaPanel(text, t) {   // a freeze-frame impact panel, like the imagination panel
