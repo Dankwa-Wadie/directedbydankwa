@@ -79,17 +79,39 @@ function drawPortal(g, po, t, live = true) { g.globalAlpha = live ? 1 : 0.35;
   for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + t * 2.5; txt(g, '@%#*+=-:'[(i + Math.floor(t * 8)) % 8], po.x + Math.cos(a) * 15, po.y + Math.sin(a) * PR, po.col, 12, 'center'); }
   for (let i = 0; i < 6; i++) { const a = -t * 4 + i; txt(g, '·', po.x + Math.cos(a) * 6, po.y + Math.sin(a) * 10, BONE, 12, 'center'); }
   if (po.label) txt(g, po.label, po.x, po.y - PR - 12, po.col, 10, 'center'); g.globalAlpha = 1; }
-// drawing with the mouse: a closed loop is a shield, anything else a platform (wide) or a wall (tall)
+// drawing with the mouse: a closed loop is a shield, an arrowhead (> < ^ v) a dash, a zigzag an ink net, anything else a platform (wide) or wall (tall)
 function shape(s) {
   if (s.length < 4) return null;
   let len = 0; for (let i = 1; i < s.length; i++) len += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
   const cx = s.reduce((a, p) => a + p[0], 0) / s.length, cy = s.reduce((a, p) => a + p[1], 0) / s.length;
   let sweep = 0; for (let i = 1; i < s.length; i++) { const d = Math.atan2(s[i][1] - cy, s[i][0] - cx) - Math.atan2(s[i - 1][1] - cy, s[i - 1][0] - cx); sweep += Math.atan2(Math.sin(d), Math.cos(d)); }
   if (Math.abs(sweep) > 5 && Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < len * 0.25) return { k: 'shield', cost: 0.35 };
+  // resample every 12px, then find sharp corners (heading turns over 70 degrees, measured across two samples each side)
+  const pts = [s[0]]; let acc = 0;
+  for (let i = 1; i < s.length; i++) { acc += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); if (acc >= 12) { pts.push(s[i]); acc = 0; } }
+  if (pts[pts.length - 1] !== s[s.length - 1]) pts.push(s[s.length - 1]);
+  const turn = (i) => { const a1 = Math.atan2(pts[i][1] - pts[i - 2][1], pts[i][0] - pts[i - 2][0]), a2 = Math.atan2(pts[i + 2][1] - pts[i][1], pts[i + 2][0] - pts[i][0]); return Math.abs(Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1))); };
+  const corners = [];
+  for (let i = 2; i < pts.length - 2; i++) { const a = turn(i); if (a < 1.2) continue; const c = corners[corners.length - 1];
+    if (c && i - c.i <= 2) { if (a > c.a) { c.i = i; c.a = a; } } else corners.push({ i, a }); }
   const xs = s.map((p) => p[0]), ys = s.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cost = Math.min(0.6, len / 1400);
+  if (corners.length >= 2) return { k: 'net', cost, r: { x: x0, y: y0, w: Math.max(20, x1 - x0), h: Math.max(16, y1 - y0), life: 10, drawn: true, net: true } };
+  if (corners.length === 1) { const tip = pts[corners[0].i], bx = (s[0][0] + s[s.length - 1][0]) / 2, by = (s[0][1] + s[s.length - 1][1]) / 2, d = Math.hypot(tip[0] - bx, tip[1] - by);
+    if (d > 15) return { k: 'dash', cost: 0.2, dir: [(tip[0] - bx) / d, (tip[1] - by) / d] }; }
   return x1 - x0 >= y1 - y0 ? { k: 'rect', cost, r: { x: x0, y: cy - 5, w: x1 - x0, h: 10, life: 6, drawn: true } } : { k: 'rect', cost, r: { x: cx - 6, y: y0, w: 12, h: y1 - y0, life: 6, drawn: true } };
 }
+// is a point inside one of your ink nets? (they shred the god's projectiles; you and your shots pass through)
+const netHit = (drawn, x, y) => drawn.some((d) => d.net && x > d.x - 4 && x < d.x + d.w + 4 && y > d.y - 8 && y < d.y + d.h + 8);
+// what the drawing does to the player; returns a word to show, or a rect to add to the level
+function applyShape(r, p, parts) {
+  if (r.k === 'shield') { p.shield = 5; burst(parts, p.x, p.y - 20, 30, [ANSI.cyn, BONE], 'o○'); return null; }
+  if (r.k === 'dash') { p.dash = 0.22; p.dashV = [r.dir[0] * 820, r.dir[1] * 820]; sfx('warp'); return null; }
+  return r.r;
+}
+function dashStep(p, dt, parts) { if (!(p.dash > 0)) return; p.dash -= dt; p.vx = p.dashV[0]; p.vy = p.dashV[1];   // a dash: fast, straight, untouchable
+  parts.push({ x: p.x, y: p.y - 20, vx: 0, vy: 0, g: 0, life: 0.25, t: 0, ch: '»', c: ANSI.bcyn }); if (p.dash <= 0) { p.vx *= 0.35; p.vy *= 0.35; } }
 function drawInk(g, d) { if (d.life < 1 && Math.floor(d.life * 10) % 2) return; g.font = 'bold 12px Menlo,monospace'; g.fillStyle = ANSI.bcyn; g.textAlign = 'left'; g.textBaseline = 'middle';
+  if (d.net) { g.fillStyle = ANSI.mag; for (let y = d.y; y < d.y + d.h; y += 10) for (let x = d.x; x < d.x + d.w; x += 8) g.fillText(((x - d.x) / 8 + (y - d.y) / 10) % 2 < 1 ? '/' : '\\', x, y + 5); return; }
   if (d.w >= d.h) for (let x = d.x; x < d.x + d.w; x += 7) g.fillText('▓', x, d.y + 5); else for (let y = d.y; y < d.y + d.h; y += 11) g.fillText('▓', d.x + 2, y + 5); }
 // a god's eye, drawn small: sclera, veins, iris that follows a target, lids that close
 function eye(g, x, y, R, tx, ty, open, glow, t, col = ANSI.bred) {
@@ -118,5 +140,5 @@ function slots(g, x0, y, names, sel, ammo, heat = 0) { names.forEach((n, i) => {
   txt(g, String(i + 1), x + 4, y + 8, i === sel ? ANSI.byel : '#777', 10); if (am !== Infinity) txt(g, String(am), x + 54, y + 29, BONE, 10, 'right');
   if (n === 'spot' && heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, y + 33, 54 * Math.min(1, heat), 2); } }); }
 const coarse = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-return { ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots };
+return { ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep };
 })();

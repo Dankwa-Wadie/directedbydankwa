@@ -77,7 +77,7 @@ function collectPlatforms() {
   });
   return out;
 }
-const solids = () => F.plats.filter((p) => p.hp > 0).concat(F.drawn);
+const solids = () => F.plats.filter((p) => p.hp > 0).concat(F.drawn.filter((d) => !d.net));
 
 // ---------- input ----------
 function onKey(e) {
@@ -102,20 +102,8 @@ function onUp() { mouse.down = false; if (F && F.stroke) finishStroke(); }
 // ---------- drawing creates objects: a line is a platform or wall, a circle is a shield ----------
 function finishStroke() {
   const s = F && F.stroke; if (!s) return; F.stroke = null;
-  if (s.length < 4) return;
-  let len = 0; for (let i = 1; i < s.length; i++) len += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
-  const cx = s.reduce((a, p) => a + p[0], 0) / s.length, cy = s.reduce((a, p) => a + p[1], 0) / s.length;
-  let sweep = 0; for (let i = 1; i < s.length; i++) { const d = Math.atan2(s[i][1] - cy, s[i][0] - cx) - Math.atan2(s[i - 1][1] - cy, s[i - 1][0] - cx); sweep += Math.atan2(Math.sin(d), Math.cos(d)); }
-  const closed = Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < len * 0.25;
-  if (Math.abs(sweep) > 5 && closed) {
-    if (F.p.ink < 0.35) return say('OUT OF INK');
-    F.p.ink -= 0.35; F.p.shield = 5; burst(F.p.x, F.p.y - 21, 30, [ANSI.cyn, ANSI.bcyn, BONE], 'o○◯'); return;
-  }
-  const cost = Math.min(0.6, len / 1400); if (F.p.ink < cost) return say('OUT OF INK');
-  F.p.ink -= cost;
-  const xs = s.map((p) => p[0]), ys = s.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  if (x1 - x0 >= y1 - y0) F.drawn.push({ x: x0, y: cy - 5, w: x1 - x0, h: 10, life: 6, drawn: true });
-  else F.drawn.push({ x: cx - 6, y: y0, w: 12, h: y1 - y0, life: 6, drawn: true });
+  const r = FC.shape(s); if (!r) return; if (F.p.ink < r.cost) return say('OUT OF INK');
+  F.p.ink -= r.cost; const rect = FC.applyShape(r, F.p, F.parts); if (rect) F.drawn.push(rect);
 }
 
 // ---------- weapons ----------
@@ -166,7 +154,7 @@ function burst(x, y, n, cols, chars) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 80 + Math.random() * 380;
     F.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 300, life: 0.3 + Math.random() * 0.6, t: 0, ch: chars[Math.floor(Math.random() * chars.length)], c: cols[Math.floor(Math.random() * cols.length)] }); }
 }
-function hurt(d) { const p = F.p; if (p.hurt > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 21, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
+function hurt(d) { const p = F.p; if (p.hurt > 0 || p.dash > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 21, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
   sfx('hurt'); p.hp -= d; p.hurt = 0.6; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; } }
 let sayT = 0, sayText = ''; function say(t) { sayText = t; sayT = 1.2; }
 function panel(text) { F.panel = { text, t: 0 }; }
@@ -232,7 +220,7 @@ function update(dt) {
     if (e.hp <= 0) { F.state = 'won'; F.stateT = 0; F.time = F.t; if (!best() || F.time < best()) localStorage.setItem('finalcut-best', F.time.toFixed(1));
       F.beam = null; F.tears.forEach((t) => burst(t.x, t.y, 4, [ANSI.bred], '.*')); F.tears = []; panel('CUT!'); sfx('thump'); }
   } else if (F.state === 'won') death(dt);
-  F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 21)) < 22) { hurt(10); return false; }
+  F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (FC.netHit(F.drawn, t.x, t.y)) { burst(t.x, t.y, 5, [ANSI.mag, ANSI.bred], '*.'); return false; } if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 21)) < 22) { hurt(10); return false; }
     const [hit] = firstHit(t.x, t.y - 8, t.x, t.y + 8); if (hit) { damagePlat(hit, 0.4); return false; } return t.y < F.cam + H; });
   Object.assign(FIGHT, { x: e.x, y: e.y - F.cam, R: e.R, open: e.open, gx: e.gx, gy: e.gy, rage: Math.min(1, e.rage + (F.state === 'won' ? 1 : 0)) });
   if (F.state === 'intro' || F.state === 'lost') { stepParts(dt); return; }
@@ -246,7 +234,7 @@ function update(dt) {
   p.jet = jump && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
-  const air0 = !p.ground, vy0 = p.vy; const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
+  FC.dashStep(p, dt, F.parts); const air0 = !p.ground, vy0 = p.vy; const prev = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = false;
   if (p.vy >= 0 && !keys.s && !keys.arrowdown) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && prev <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
   const floor = F.docH - BAR - 2; if (p.y >= floor) { p.y = floor; p.vy = 0; p.ground = true; }
   p.land = (p.land || 0) - dt; if (p.ground && air0 && vy0 > 250) { p.land = 0.2; sfx('thump'); for (let i = 0; i < 12; i++) F.parts.push({ x: p.x, y: p.y - 2, vx: (i % 2 ? 1 : -1) * (60 + Math.random() * 120), vy: -Math.random() * 60, g: 200, life: 0.4, t: 0, ch: '░.,'[i % 3], c: '#a89c8c' }); }   // landing: squash, dust, thud
@@ -371,9 +359,7 @@ function render() {
     for (let i = 0; i < 6; i++) { const a = -F.t * 4 + i; txt('·', po.x + Math.cos(a) * 6, po.y + Math.sin(a) * 10, BONE, 12, 'center'); }
     if (po.label) txt(po.label, po.x, po.y - PR - 12, po.col, 10, 'center'); g.globalAlpha = 1; });
   // drawn ink: platforms and walls made of ANSI blocks
-  F.drawn.forEach((d) => { if (d.life < 1 && Math.floor(d.life * 10) % 2) return;
-    g.font = 'bold 12px Menlo,monospace'; g.fillStyle = ANSI.bcyn; g.textAlign = 'left';
-    if (d.w >= d.h) for (let x = d.x; x < d.x + d.w; x += 7) g.fillText('▓', x, d.y + 5); else for (let y = d.y; y < d.y + d.h; y += 11) g.fillText('▓', d.x + 2, y + 5); });
+  F.drawn.forEach((d) => FC.drawInk(g, d));
   if (F.stroke) F.stroke.forEach(([x, y], i) => i % 2 || txt('▒', x, y, ANSI.cyn, 12, 'center'));
   // the god's gaze
   if (F.beam && F.beam.t <= 0.8) { const [ix, iy] = iris(); g.strokeStyle = `rgba(241,76,76,${Math.random() * 0.6})`; g.lineWidth = 1; g.beginPath(); g.moveTo(ix, iy); g.lineTo(ix + Math.cos(F.beam.a0) * 3000, iy + Math.sin(F.beam.a0) * 3000); g.stroke(); }
@@ -414,7 +400,7 @@ function render() {
   txt('INK', 530, y, '#888', 11); bar(560, y, 8, p.ink, ANSI.cyn);
   txt(`TAKE ${F.take} · ${(F.time || F.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
   if (F.state === 'fight' && F.stateT < 8) {
-    txt('A/D run · W jump · W again = double jump · hold W = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT + drag to draw (line = platform, circle = shield) · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
+    txt('A/D run · W jump · W again = double jump · hold W = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT+drag draw: line = platform · circle = shield · zigzag = net · arrow > = dash · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
     txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);

@@ -29,7 +29,7 @@ reset();
 
 // barriers: two solid pieces either side of a sliding gap
 const barRects = () => S.bars.map((b) => { const c = S.W / 2 + Math.sin(S.t * b.sp + b.ph) * (S.W / 2 - b.gap / 2 - 10); return [{ x: 0, y: b.y, w: c - b.gap / 2, h: 18, bar: true }, { x: c + b.gap / 2, y: b.y, w: S.W - c - b.gap / 2, h: 18, bar: true }]; }).flat();
-const solids = () => barRects().concat(S.drawn);
+const solids = () => barRects().concat(S.drawn.filter((d) => !d.net));
 
 addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true;
   if (k === 'escape') location.href = '../../preview/';
@@ -44,10 +44,10 @@ cv.addEventListener('pointerdown', (e) => { mouse.down = true; if (S.state !== '
 addEventListener('pointerup', () => { mouse.down = false; endStroke(); });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 function endStroke() { const s = S.stroke; S.stroke = null; if (!s) return; const r = FC.shape(s); if (!r) return; if (S.p.ink < r.cost) { say('OUT OF INK'); return; }
-  S.p.ink -= r.cost; if (r.k === 'shield') { S.p.shield = 5; FC.burst(S.parts, S.p.x, S.p.y - 20, 30, [ANSI.cyn, BONE], 'o○'); } else S.drawn.push(r.r); }
+  S.p.ink -= r.cost; const rect = FC.applyShape(r, S.p, S.parts); if (rect) S.drawn.push(rect); }
 function placePortal() { const i = S.mine; S.portals[i] = { x: mx(), y: my(), col: i ? ANSI.grn : ANSI.mag, link: i ? 0 : 1 }; S.mine ^= 1; sfx('warp'); }
 function say(t) { S.say = t; S.sayT = 1.2; }
-function hurt(d) { const p = S.p; if (p.hurt > 0 || S.state !== 'play') return; if (p.shield > 0) { p.shield = 0; say('SHIELD BROKE'); FC.burst(S.parts, p.x, p.y - 20, 25, [ANSI.cyn, BONE], 'o○'); return; }
+function hurt(d) { const p = S.p; if (p.hurt > 0 || p.dash > 0 || S.state !== 'play') return; if (p.shield > 0) { p.shield = 0; say('SHIELD BROKE'); FC.burst(S.parts, p.x, p.y - 20, 25, [ANSI.cyn, BONE], 'o○'); return; }
   p.hp -= d; p.hurt = 0.6; S.flash = 0.15; sfx('hurt'); if (p.hp <= 0) { S.state = 'lost'; S.st = 0; sfx('caught'); } }
 
 function update(dt) {
@@ -68,7 +68,7 @@ function update(dt) {
   p.jet = J && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2600 * dt; for (let i = 0; i < 2; i++) S.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 100, g: 0, life: 0.3, t: 0, ch: '░▒▓*'[i * 2], c: [ANSI.yel, ANSI.red][i] }); }
   p.vy += 1700 * dt; p.vy = Math.max(-480, Math.min(900, p.vy));
-  const sol = solids(), hw = 10;
+  FC.dashStep(p, dt, S.parts); const sol = solids(), hw = 10;
   p.x += p.vx * dt;
   for (const r of sol) if (p.x + hw > r.x && p.x - hw < r.x + r.w && p.y > r.y && p.y - p.h < r.y + r.h) p.x = p.x < r.x + r.w / 2 ? r.x - hw : r.x + r.w + hw;   // pushed by sliding barriers too
   p.x = Math.max(hw, Math.min(S.W - hw, p.x));
@@ -92,7 +92,7 @@ function update(dt) {
   // the god drops burning slides from above
   S.nextSlide -= dt;
   if (S.nextSlide <= 0) { S.slides.push({ x: 40 + Math.random() * (S.W - 80), y: S.cam - 40, w: 44, h: 32, vy: 150 + Math.random() * 120, hp: 2 }); S.nextSlide = Math.max(0.45, 1.4 - (1 - p.y / WH) * 0.9); }
-  S.slides = S.slides.filter((sl) => { sl.y += sl.vy * dt;
+  S.slides = S.slides.filter((sl) => { sl.y += sl.vy * dt; if (FC.netHit(S.drawn, sl.x, sl.y + sl.h / 2)) sl.hp = 0;
     if (sl.hp <= 0) { FC.burst(S.parts, sl.x, sl.y, 20, [ANSI.bred, ANSI.yel, BONE], '#*+.'); sfx('crack'); return false; }
     if (Math.abs(sl.x - p.x) < sl.w / 2 + 8 && sl.y + sl.h / 2 > p.y - p.h && sl.y - sl.h / 2 < p.y) { hurt(15); FC.burst(S.parts, sl.x, sl.y, 15, [ANSI.bred], '#*'); return false; }
     if (sol.some((r) => sl.x > r.x && sl.x < r.x + r.w && sl.y + sl.h / 2 > r.y && sl.y - sl.h / 2 < r.y + r.h)) { FC.burst(S.parts, sl.x, sl.y, 12, [ANSI.bred, BONE], '#*.'); return false; }
@@ -148,7 +148,7 @@ function render() {
   txt(g, `TAKE ${S.take} · ${(S.time || S.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 18, BAR / 2, SAND, 11, 'right');
   const y = H - BAR / 2; ['1 INK', '2 PORTAL'].forEach((n, i) => txt(g, n, 200 + i * 90, y, S.weapon === i ? ANSI.byel : '#888', 12));
   txt(g, '♥', 400, y, ANSI.bred, 13); bar(g, 414, y, 10, Math.max(0, p.hp) / 100, ANSI.bred); txt(g, 'INK', 520, y, '#888', 11); bar(g, 550, y, 8, p.ink, ANSI.cyn);
-  if (S.state === 'play' && S.st < 8) txt(g, 'climb to the lens before the light reaches you · W jump · again = double jump · hold = jetpack · click ink · 2 portal gun · SHIFT+drag draw (line = platform/wall, circle = shield) · B beret', W / 2, BAR + 16, SAND, 11, 'center');
+  if (S.state === 'play' && S.st < 8) txt(g, 'climb to the lens before the light reaches you · W jump · again = double jump · hold = jetpack · click ink · 2 portal gun · SHIFT+drag draw (line = platform · circle = shield · zigzag = net · arrow > = dash) · B beret', W / 2, BAR + 16, SAND, 11, 'center');
   if (S.state === 'intro') { g.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - S.st / 3)})`; g.fillRect(0, BAR, W, H - 2 * BAR); txt(g, 'REEL 2 · THE PROJECTOR', W / 2, H * 0.45, BLOOD, 24, 'center'); txt(g, 'climb. the light is coming.', W / 2, H * 0.51, BONE, 13, 'center'); }
   if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'the light caught you', BLOOD, '[R] another take   [ESC] back to the portfolio');
   if (S.state === 'clear') FC.card(g, W, H, 'REEL 2 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, [S.newBeret ? 'unlocked: the gold beret (press B to wear it)' : 'press B to change beret', '[ENTER] REEL 3: THE TRUE FORM   [R] run it again   [ESC] back to the portfolio']);
