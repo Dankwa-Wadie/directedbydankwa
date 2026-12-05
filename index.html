@@ -34,6 +34,9 @@ details{border-top:1px dashed var(--line);padding-top:8px;font-size:15px;color:v
 summary{cursor:pointer;color:var(--text)}
 details h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--sand);margin:12px 0 2px}
 details p{margin:0}
+.info{max-width:1100px;margin:0 auto;padding:10px 20px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 40px;position:relative;z-index:1}
+.info h2{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--sand);margin:24px 0 6px}
+.info h3{font-size:18px;margin:10px 0 0}.info p{margin:4px 0;color:var(--dim)}.info .when{font-size:14px}
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-bottom:22px}
 @media (prefers-reduced-motion:reduce){video{display:none}}
@@ -136,6 +139,20 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   </div>
 </article>
 </main>
+
+<section class="info">
+  <div><h2>About</h2>
+    <p>I'm Nana Dankwa Oduro-Wadie, a computer engineering student in Accra, Ghana. I work like a creative director: I set the vision, the story and the look, then brief AI agents the way a director briefs a studio, and push until it's right.</p></div>
+  <div><h2>Experience</h2>
+    <h3>Independent creative technologist</h3><p class="when">2025 – present · Accra</p>
+    <p>Directing AI agents to ship games, simulators, apps, 3D characters and video, all open source on GitHub: drone simulation rebuilt in Rust, a macOS screen-mirroring app, a civic reporting app for Accra, and an offline campus app for GCTU with a community scanning programme.</p>
+    <h3>Team lead, Astrolog</h3><p class="when">NASA Space Apps Challenge 2026 · Accra</p>
+    <p>Led a two-person team that built Last Signal, a Roblox game and browser field guide to the spacecraft humanity left behind.</p></div>
+  <div><h2>Education</h2>
+    <h3>BSc Computer Engineering</h3><p class="when">Ghana Communication Technology University (GCTU) · 3rd year · expected 2028</p></div>
+  <div><h2>Awards</h2>
+    <h3>3rd place of 22 teams, NASA Space Apps Challenge Accra 2026</h3><p class="when">Nominated for NASA's global awards</p></div>
+</section>
 
 <footer>
   <div class="contact">
