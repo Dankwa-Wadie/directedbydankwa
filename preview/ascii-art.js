@@ -57,6 +57,36 @@ if (!calm && 'IntersectionObserver' in window) {
   document.querySelectorAll('main article').forEach((a) => io.observe(a));
 }
 
+// ---------- 2b. the eye sees through the cards: wherever a card's clip sits over the open eye, that part of it turns ASCII ----------
+if (!calm) {
+  const ov = document.createElement('canvas'); ov.id = 'eyeascii'; ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none'; document.body.appendChild(ov);
+  const og = ov.getContext('2d'), sm = document.createElement('canvas'), smg = sm.getContext('2d', { willReadFrequently: true }), CW2 = 6, CH2 = 10, RAMP2 = ' .:-=+*#%@';
+  // inside the eye's opening (the almond between the lids), same shape the eye shader draws
+  const inEye = (E, x, y) => { const u = (x - E.x) / E.R, v = -(y - E.y) / E.R; if (Math.abs(u) >= 1) return false; const lid = 0.5 * Math.pow(1 - u * u, 0.85); return v < lid * E.open * (1 - 0.08 * u) && v > -lid * 0.78 * E.open; };
+  let on = false, flip = 0;
+  (function eyeFrame() {
+    if ((flip ^= 1)) { requestAnimationFrame(eyeFrame); return; }   // 30 fps is plenty for the glyphs
+    const E = window.EYE_NOW, r = devicePixelRatio || 1;
+    if (ov.width !== innerWidth * r || ov.height !== innerHeight * r) { ov.width = innerWidth * r; ov.height = innerHeight * r; }
+    if (on || !E) { og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, ov.width, ov.height); on = false; }
+    if (E && E.open > 0.05 && !(window.FIGHT && window.FIGHT.active)) {
+      og.setTransform(r, 0, 0, r, 0, 0); og.font = `bold ${CH2}px Menlo,monospace`; og.textBaseline = 'top';
+      const top = E.y - E.R * 0.55 * E.open, bot = E.y + E.R * 0.45 * E.open;
+      document.querySelectorAll('main article video, main article .shots img').forEach((m) => {
+        const b = m.getBoundingClientRect(); if (b.bottom < top || b.top > bot || b.right < E.x - E.R || b.left > E.x + E.R || !b.width) return;
+        const cols = Math.ceil(b.width / CW2), rows = Math.ceil(b.height / CH2); sm.width = cols; sm.height = rows;
+        let d; try { smg.drawImage(m, 0, 0, cols, rows); d = smg.getImageData(0, 0, cols, rows).data; } catch (e) { return; }
+        og.save(); og.beginPath(); og.rect(b.left, b.top, b.width, b.height); og.clip(); const bins = {}; og.beginPath();   // one fill per colour, not per glyph
+        for (let y = 0; y < rows; y++) { const py = b.top + y * CH2 + CH2 / 2; if (py < top || py > bot) continue;
+          for (let x = 0; x < cols; x++) { const px = b.left + x * CW2 + CW2 / 2; if (!inEye(E, px, py)) continue;
+            const i = (y * cols + x) * 4, L = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, [cr, cg, cb] = nearest(d[i], d[i + 1], d[i + 2]);
+            og.rect(px - CW2 / 2, py - CH2 / 2, CW2, CH2); const c = RAMP2[Math.min(9, Math.floor(L * 10))]; (bins[`${cr},${cg},${cb}`] ||= []).push(c === ' ' ? '.' : c, px - CW2 / 2, py - CH2 / 2); } }
+        og.fillStyle = '#000'; og.fill(); for (const k in bins) { og.fillStyle = `rgb(${k})`; const a = bins[k]; for (let j = 0; j < a.length; j += 3) og.fillText(a[j], a[j + 1], a[j + 2]); }
+        og.restore(); on = true; });
+    }
+    requestAnimationFrame(eyeFrame); })();
+}
+
 // ---------- 3. a film camera in the footer: reels spin, REC blinks, film runs out of the lens ----------
 const cam = document.getElementById('camera');
 if (cam) {
