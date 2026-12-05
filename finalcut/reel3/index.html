@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FINAL CUT · Reel 3: The True Form</title><meta name="robots" content="noindex">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;cursor:none}
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;cursor:none}#c{position:relative;z-index:1}#e3{position:fixed;left:0;top:0;width:100%;height:100%;opacity:0}
 #back{position:fixed;left:14px;bottom:52px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
+<canvas id="e3" aria-hidden="true"></canvas>
 <canvas id="c" aria-label="FINAL CUT, reel 3: the boss fight against the fallen god's five eyes."></canvas>
 <a id="back" href="../../preview/">← back to the portfolio</a>
 <script src="../common.js"></script>
+<script src="eye3d.js"></script>
 <script>
 // FINAL CUT · REEL 3: THE TRUE FORM. The god opens all its eyes: Gaze, Tears, the Heart, the Watcher and Flash.
 // The Heart is shielded until the other four close. Their gazes and bolts travel through your portals, so turn them on each other.
@@ -29,6 +31,33 @@ function reset() {
     flash: 0, blind: 0, shake: 0, slow: 1, say: '', sayT: 0, panel: null, rec: [], recT: 0 };
 }
 reset();
+const e3cv = document.getElementById('e3'); let ok3d = false; try { ok3d = EYE3D.init(e3cv); } catch (err) { console.warn('3D eye unavailable', err); }
+// ---------- the true form: once the four eyes close, the Heart comes out from behind the page as a real 3D eyeball ----------
+function start3d() {
+  if (!ok3d) return; const F = EYE3D.F();
+  S.e3 = { t: 0, R: S.H * 0.2 * (F + 900) / F, G: [0, 0, 1], C: [0, 0, -F - 6000], next: 5, lt: -1 }; heart().stun = 2.6; sfx('charge');
+}
+const projR = (dist) => S.e3.R * EYE3D.F() / (EYE3D.F() + dist);
+function step3d(dt) {
+  const E = S.e3, p = S.p, h = heart(); E.t += dt;
+  const ease = 1 - (1 - Math.min(1, E.t / 2.5)) ** 3;
+  let dist = 900 + 5200 * (1 - ease), ax = S.W / 2 + Math.sin(S.t * 0.4) * S.W * 0.12, ay = S.H * 0.3 + Math.sin(S.t * 0.7) * 20;
+  if (E.t === dt) panel('THE TRUE FORM');
+  // the lunge: it presses through the page where you stood, and whatever is under its silhouette gets hit
+  if (S.state === 'play' && ease >= 1) { E.next -= dt; if (E.next <= 0 && E.lt < 0) { E.lt = 0; E.tx = p.x; E.ty = p.y - 20; E.hit = false; say('IT PRESSES THROUGH THE PAGE: MOVE'); sfx('charge'); } }
+  if (E.lt >= 0) { E.lt += dt; const k = E.lt < 1 ? 0 : E.lt < 1.4 ? (E.lt - 1) / 0.4 : E.lt < 2 ? 1 : Math.max(0, 1 - (E.lt - 2));
+    dist -= 860 * k; ax += (E.tx - ax) * k; ay += (E.ty - ay) * k;
+    if (E.lt >= 1.4 && !E.hit) { E.hit = true; S.shake = 0.4; sfx('boom'); if (Math.hypot(p.x - E.tx, p.y - 20 - E.ty) < projR(40) * 0.8) hurt(25); }
+    if (E.lt > 3) { E.lt = -1; E.next = 6 + Math.random() * 3; } }
+  if (S.state === 'dying') dist = 900 + S.st * 1500;
+  E.C = EYE3D.world(ax, ay, dist);
+  // it rolls in its socket to look at you; blinded, it rolls up and away
+  const nrm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, P = EYE3D.world(p.x, p.y - 22, 0);
+  const want = nrm(h.stun > 0 ? [0.2, 1, -0.5] : [P[0] - E.C[0], P[1] - E.C[1], P[2] - E.C[2]]);
+  E.G = nrm(E.G.map((g, i) => g + (want[i] - g) * Math.min(1, dt * 5)));
+  // the pupil, projected back onto the page, is where its attacks come from and where your shots have to land
+  const pup = EYE3D.project(E.C.map((c, i) => c + E.G[i] * E.R)); h.x = pup[0]; h.y = pup[1]; h.R = projR(dist) * 0.42;
+}
 const heart = () => S.eyes[2], sats = () => S.eyes.filter((e) => e.k !== 'heart' && !e.dead);
 const solids = () => S.plats.concat(S.drawn.filter((d) => !d.net), [{ x: 0, y: S.floor, w: S.W, h: 40 }]);
 
@@ -62,7 +91,7 @@ function dmg(e, d, how) {
   if (e.hp <= 0) { e.dead = true; e.hp = 0; sfx('boom'); S.shake = 0.5; FC.burst(S.parts, e.x, e.y, 160, [ANSI.bred, BLOOD, BONE, ANSI.yel], '@#%*+=-:.░▒▓'); S.beams = S.beams.filter((b) => b.src !== e);
     if (e.k === 'heart') { S.state = 'dying'; S.st = 0; S.time = S.t; return; }
     S.ammo[1] += 2; S.ammo[4] += 1; S.pickups.push({ x: e.x, y: e.y, vy: 0 }); panel(sats().length ? `${4 - sats().length} OF 4 CLOSED` : 'THE HEART IS OPEN');
-    if (!sats().length) sfx('open'); }
+    if (!sats().length) { sfx('open'); start3d(); } }
 }
 function think(e, dt) {
   const p = S.p, heartPhase = !sats().length;
@@ -105,6 +134,7 @@ function update(dt) {
   S.t += dt; S.st += dt; S.sayT -= dt; S.flash -= dt; S.blind -= dt; S.shake -= dt; S.cool -= dt; if (S.panel) S.panel.t += dt;
   const p = S.p;
   if (S.state === 'intro' && S.st > 3) { S.state = 'play'; S.st = 0; }
+  if (S.e3) step3d(dt);
   S.eyes.forEach((e) => think(e, dt));
   if (S.state === 'dying') { if (Math.random() < 0.3) FC.burst(S.parts, heart().x + (Math.random() - 0.5) * 200, heart().y + (Math.random() - 0.5) * 80, 10, [ANSI.bred, BONE], '╱╲┼*#'); S.shake = 0.15;
     if (S.st > 3.2 && !S.saved) { S.saved = true; win(); } }
@@ -172,15 +202,20 @@ function win() {
 // ---------- drawing ----------
 function render() {
   const { g, W, H } = V, p = S.p;
-  g.save(); g.fillStyle = '#050304'; g.fillRect(0, 0, W, H);
+  const k3 = S.e3 ? Math.min(1, S.e3.t / 2.5) : 0; e3cv.style.opacity = k3;
+  if (S.e3) { const h = heart(), rects = [{ x: p.x - 12, y: p.y - 44, w: 24, h: 44 }].concat(S.plats, S.drawn.filter((d) => !d.net));   // your flat world, casting shadows onto it
+    EYE3D.draw({ C: S.e3.C, R: S.e3.R, G: S.e3.G, open: Math.max(0.04, h.open), dilate: h.wide > 0 ? 1 : 0.3, hit: h.hitT > 0 ? 0.6 : 0, wide: h.wide > 0 ? 1 : 0, flash: Math.max(0, S.flash) * 3,
+      spot: S.spot ? 1 : 0, spotPos: EYE3D.world(p.x, p.y - 25, 0), light: [0, -H * 0.15, 800]   /* footlights: in front of the page and low, so the stage throws its shadows up onto the god */, rects, t: S.t }); }
+  g.save(); g.clearRect(0, 0, W, H); g.fillStyle = `rgba(5,3,4,${1 - k3})`; g.fillRect(0, 0, W, H);
   if (S.shake > 0) g.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
   // the god's body: a dark mass of ASCII the eyes sit in
   g.font = '12px Menlo,monospace'; g.textAlign = 'center';
-  for (let y = BAR + 6; y < H * 0.36; y += 12) for (let x = 6; x < W; x += 9) { const n = Math.sin(x * 0.05 + S.t) + Math.cos(y * 0.07 - S.t * 0.7); if (n > 0.6) { g.fillStyle = `rgba(120,30,34,${(n - 0.6) * 0.25})`; g.fillText('()[]{}/\\|'[Math.floor((x + y) / 9) % 9], x, y); } }
+  if (!S.e3) for (let y = BAR + 6; y < H * 0.36; y += 12) for (let x = 6; x < W; x += 9) { const n = Math.sin(x * 0.05 + S.t) + Math.cos(y * 0.07 - S.t * 0.7); if (n > 0.6) { g.fillStyle = `rgba(120,30,34,${(n - 0.6) * 0.25})`; g.fillText('()[]{}/\\|'[Math.floor((x + y) / 9) % 9], x, y); } }
   S.plats.forEach((q) => { g.fillStyle = '#211c18'; g.fillRect(q.x, q.y, q.w, q.h); txt(g, q.label, q.x + q.w / 2, q.y + 7, '#6b6157', 9, 'center'); });
   g.fillStyle = '#16120f'; g.fillRect(0, S.floor, W, H - S.floor); for (let x = 4; x < W; x += 14) txt(g, '▀', x, S.floor + 4, '#2a241d', 12);
   // eyes
   S.eyes.forEach((e) => {
+    if (S.e3 && e.k === 'heart') { if (!e.dead) { txt(g, 'THE TRUE FORM', W / 2, BAR + 40, ANSI.byel, 11, 'center'); bar(g, W / 2 - 160, BAR + 56, 40, e.hp / e.max, ANSI.byel); } return; }
     if (e.dead) { txt(g, '×', e.x, e.y, '#4a2a2a', e.R, 'center'); return; }
     const col = e.k === 'watcher' && e.watch ? ANSI.mag : e.k === 'flash' && e.charge ? ANSI.byel : e.k === 'heart' && e.wide > 0 ? ANSI.byel : ANSI.bred;
     FC.eye(g, e.x, e.y, e.R, p.x, p.y - 20, e.open, e.hitT > 0 ? 1 : e.charge ? 1 - e.charge / 1.3 : e.wide > 0 ? 0.8 : 0.3, S.t + e.x, e.hitT > 0 ? '#fff' : col);
@@ -188,6 +223,8 @@ function render() {
     if (e.charge) { g.strokeStyle = `rgba(245,245,67,${0.6 - e.charge / 3})`; g.beginPath(); g.arc(e.x, e.y, e.R * (1 + e.charge), 0, 7); g.stroke(); }
     bar(g, e.x - 30, e.y + e.R * 0.55 + 16, 8, e.hp / e.max, e.k === 'heart' ? ANSI.byel : ANSI.red);
     txt(g, e.k.toUpperCase(), e.x, e.y + e.R * 0.55 + 30, '#6b6157', 9, 'center'); });
+  if (S.e3 && S.e3.lt >= 0 && S.e3.lt < 1.4) { const r = projR(40) * 0.8, n = Math.floor(r / 6);   // where it will press through
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + S.t; txt(g, '░', S.e3.tx + Math.cos(a) * r, S.e3.ty + Math.sin(a) * r, Math.floor(S.t * 10) % 2 ? ANSI.bred : BLOOD, 14, 'center'); } }
   S.drawn.forEach((d) => FC.drawInk(g, d));
   if (S.stroke) S.stroke.forEach(([x, y], i) => i % 2 || txt(g, '▒', x, y, ANSI.cyn, 12, 'center'));
   S.portals.forEach((po) => po && FC.drawPortal(g, po, S.t, !!S.portals[po.link]));
@@ -227,7 +264,7 @@ function render() {
   if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'every eye was on you', BLOOD, '[R] another take   [ESC] back to the portfolio');
 }
 (function loop(now) { const dt = Math.min(0.033, (now - last) / 1000) * (S.state === 'dying' ? 0.4 : 1); last = now; update(dt); render(); requestAnimationFrame(loop); })(last);
-window.REEL3 = { kill: () => { S.eyes.forEach((e) => { if (e.k !== 'heart') e.hp = 1; }); S.eyes.forEach((e) => e.k !== 'heart' && dmg(e, 5)); heart().wide = 0; dmg(heart(), 9999); return true; } };   // test hook
+window.REEL3 = { pupil: () => [heart().x, heart().y, heart().hp, heart().R, heart().open], sats: () => S.eyes.forEach((e) => { if (e.k !== 'heart') { e.hp = 1; dmg(e, 5); } }), kill: () => { S.eyes.forEach((e) => { if (e.k !== 'heart') e.hp = 1; }); S.eyes.forEach((e) => e.k !== 'heart' && dmg(e, 5)); heart().wide = 0; dmg(heart(), 9999); return true; } };   // test hook
 })();
 </script>
 </body></html>
