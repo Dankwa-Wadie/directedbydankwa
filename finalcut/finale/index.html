@@ -308,7 +308,7 @@ let ER = 3.2; const EYE = [0, 5.4, 0], PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE =
 const keys = {}; let S;
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: false, cy: Math.PI, cp: 0.12, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1], target: [0, 5, 0],
   finish: null, final: 0, formT: 0, form: 0, flesh: 0, grab: null, boss: { stun: 0, hp: BOSS_HP, phase: 1, orbT: 3, lasT: 6, waveT: 8, spkT: 5, laser: null, glare: 0, daze: 0, dazeCD: 0, reach: 0, guard: 0, guardT: 6, gdir: [0, 0, 1], nodes: null }, spikes: [], eyeP: [0, 0], eyeTo: [0, 0], moveT: 5, lunge: 0, lungeWarn: 0, reels: 6, picks: [], pickT: 8, arenaR: 18.9, php: 100, ihit: 0, shots: [], haz: [], fx: [], booms: [], splats: [], pops: [], portals: [null, null], portalNext: 0, ptCool: 0,
-  cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, win: 0, dead: 0 }; ER = 3.2; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0; }
+  cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, win: 0, dead: 0 }; ER = 3.2; S.squeeze = null; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0; }
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
 addEventListener('mousemove', (e) => { if (document.pointerLockElement) { S.cy -= e.movementX * 0.0026; S.cp = Math.max(-0.45, Math.min(0.75, S.cp - e.movementY * 0.0022)); } else if (e.buttons) mdx += e.movementX; });
@@ -376,6 +376,22 @@ function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no war
   if (S.grab) { const G = S.grab; G.t += dt;
     if (G.t >= 0.5 && !G.done) { G.done = 1; if (Math.hypot(P[0] - G.x, P[2] - G.z) < 1.7 && p.roll <= 0) { hurtMe(25); p.vy = 15; p.ground = false; S.shake = 0.6; spark(P, [2.5, 0.8, 4], 20, 8); } else stunBoss(3, 'YOU SLIPPED ITS GRIP'); }
     if (G.t > 0.9) S.grab = null; } }
+// the god and your portals. drifting, it goes round them. charging, it hits one: with the other open it's squeezed in
+// and pushed out the far side, dazed; with only one open there's nowhere to go, so it smashes the portal and stops
+function portalBump() {
+  for (let i = 0; i < 2; i++) { const q = S.portals[i]; if (!q) continue; const dx = S.eyeP[0] - q.p[0], dz = S.eyeP[1] - q.p[2], d = Math.hypot(dx, dz) || 1;
+    if (S.lunge && S.lungeWarn <= 0 && d < ER * 0.9) { const o = S.portals[1 - i]; S.lunge = 0;
+      if (o) { S.squeeze = { a: q, b: o, s: [...S.eyeP], t: 0, y: q.p[1] }; sfx('warp'); }
+      else { S.portals[i] = null; sfx('crack'); S.shake = 0.5; spark(q.p, [3, 1, 3.6], 30, 8, 0.9, 0.1); S.eyeTo = [...S.eyeP]; stunBoss(1.5, 'IT SMASHED YOUR PORTAL'); }
+      return; }
+    if (!S.lunge && d < ER + 1.4) S.eyeP = [q.p[0] + dx / d * (ER + 1.4), q.p[2] + dz / d * (ER + 1.4)]; } }   // drifting: it steps round them
+function squeezeStep(dt) {
+  const Q = S.squeeze; Q.t += dt;
+  if (Q.t < 0.6) { const k = Q.t / 0.6; S.eyeP = [Q.s[0] + (Q.a.p[0] - Q.s[0]) * k, Q.s[1] + (Q.a.p[2] - Q.s[1]) * k]; ER = 3.2 * (1 - 0.86 * k); if (Math.random() < 0.5) spark(Q.a.p, [3, 1, 3.6], 1, 4, 0.4); }   // sucked into the ring
+  else { if (!Q.out) { Q.out = 1; Q.y = Q.b.p[1]; sfx('warp'); S.shake = 0.4; spark(Q.b.p, [3, 1, 3.6], 20, 7); }
+    const k = Math.min(1, (Q.t - 0.6) / 0.6), o = [Q.b.p[0] + Q.b.n[0] * k * 5, Q.b.p[2] + Q.b.n[2] * k * 5], L = Math.hypot(o[0], o[1]), cap = 14;
+    S.eyeP = L > cap ? [o[0] * cap / L, o[1] * cap / L] : o; ER = 3.2 * (0.14 + 0.86 * k);   // forced out the far side, swelling back
+    if (Q.t > 1.2) { S.squeeze = null; ER = 3.2; S.eyeTo = [...S.eyeP]; S.moveT = 4; stunBoss(3, 'SPAT OUT THE OTHER SIDE'); } } }
 function startFinish(at) { S.finish = { step: 0, t: 0, ev: [], fill: 0 }; S.haz = []; S.spikes = []; S.boss.laser = null; S.boss.stun = 0; sfx('boom'); S.shake = 0.8; spark(at, [4, 1, 0.8], 30, 10, 1.2, 0.1); }
 function finishStep(dt) {
   const F = S.finish, st = FIN[F.step], tight = S.final ? 0.75 : 1; F.t += dt; const ev = F.ev.splice(0);
@@ -460,13 +476,14 @@ function fight(dt) {
   if (S.final) { S.formT += dt; S.flesh = Math.min(1, S.formT / 3); S.form = S.formT > 1.2 ? 1 : 0; ER = S.form ? 0.3 : 3.2; }
   if (S.final && S.formT > 3 && B.hp > 0 && S.php > 0 && !S.finish && B.daze <= 0 && B.stun <= 0) finalAttacks(dt, P);
   if (S.finish) finishStep(dt);
-  if (B.hp > 0 && S.php > 0 && S.t > 4 && B.daze <= 0 && B.stun <= 0) {
+  if (S.squeeze) squeezeStep(dt);
+  if (B.hp > 0 && S.php > 0 && S.t > 4 && B.daze <= 0 && B.stun <= 0 && !S.squeeze) {
     if ((S.moveT -= dt) <= 0) { S.moveT = 3.5 + Math.random() * 2.5; S.lunge = 0;
       if (B.phase >= 2 && !S.final && Math.random() < (B.phase === 3 ? 0.55 : 0.35)) { const d = nrm([P[0] - S.eyeP[0], 0, P[2] - S.eyeP[1]]); S.eyeTo = [P[0] - d[0] * ER * 0.9, P[2] - d[2] * ER * 0.9]; S.lungeWarn = 0.8; S.lunge = 1; sfx('charge'); }
       else { const a = Math.random() * 6.283, r = 2 + Math.random() * 5; S.eyeTo = [Math.cos(a) * r, Math.sin(a) * r]; } }
     { const L = Math.hypot(S.eyeTo[0], S.eyeTo[1]); if (L > 9) S.eyeTo = [S.eyeTo[0] * 9 / L, S.eyeTo[1] * 9 / L]; }
     S.lungeWarn -= dt; const sp = S.lunge ? (S.lungeWarn > 0 ? 0 : 11) : [0, 1.2, 1.8, 3.4][B.phase], dx = S.eyeTo[0] - S.eyeP[0], dz = S.eyeTo[1] - S.eyeP[1], dd = Math.hypot(dx, dz);
-    if (dd > 0.05) { const m = Math.min(dd, sp * dt); S.eyeP = [S.eyeP[0] + dx / dd * m, S.eyeP[1] + dz / dd * m]; } else { if (S.lunge && S.lungeWarn <= 0) stunBoss(3.5, 'MISSED YOU'); S.lunge = 0; } }
+    if (dd > 0.05) { const m = Math.min(dd, sp * dt); S.eyeP = [S.eyeP[0] + dx / dd * m, S.eyeP[1] + dz / dd * m]; portalBump(); } else { if (S.lunge && S.lungeWarn <= 0) stunBoss(3.5, 'MISSED YOU'); S.lunge = 0; } }
   { const dx = P[0] - S.eyeP[0], dz = P[2] - S.eyeP[1], dd = Math.hypot(dx, dz) || 1, min = S.form ? 1.1 : ER * 1.45;   // you can't stand inside it; a charge that reaches you hits hard
     if (dd < min && p.y < 6) { const np = [S.eyeP[0] + dx / dd * min, S.eyeP[1] + dz / dd * min]; p.th = Math.atan2(np[1], np[0]); p.r = Math.hypot(np[0], np[1]); if (S.lunge && S.lungeWarn <= 0) { hurtMe(22); p.vy = Math.max(p.vy, 7); S.lunge = 0; } } }
   // ---- the spike wall ----
@@ -490,7 +507,7 @@ function fight(dt) {
     B.guard -= dt; if (B.daze <= 0 && (B.guardT -= dt) <= 0) { B.guardT = [0, 7, 5.5, 4.5][B.phase]; B.guard = 3; B.gdir = nrm([S.G[0], 0, S.G[2]]); sfx('creak'); }   // the lid half drops and it braces its front
     if (B.phase === 3 && !S.final) S.arenaR = Math.max(11, S.arenaR - dt * 0.5);   // phase 3: a wall of spikes closes the stage in
     if (B.glare > 1.1) { B.glare = 0; B.daze = 3; B.dazeCD = 12; B.laser = null; sfx('caught'); S.pops.push({ p: add(S.eye, [0, ER + 0.6, 0]), v: 0, txt: 'DAZZLED · x2', t: 0 }); }
-    if (B.daze <= 0 && B.stun <= 0 && S.php > 0) {
+    if (B.daze <= 0 && B.stun <= 0 && S.php > 0 && !S.squeeze) {
       const pupil = add(S.eye, mul(S.G, ER));
       if ((B.orbT -= dt) <= 0) { B.orbT = [0, 2.0, 1.5, 1.0][B.phase]; const n = [0, 1, 3, 5][B.phase], d = nrm(sub(P, pupil)), r = nrm([-d[2], 0, d[0]]);   // glare orbs, a fan of them later on
         for (let i = 0; i < n; i++) S.haz.push({ k: 'orb', p: [...pupil], v: mul(nrm(add(d, mul(r, (i - (n - 1) / 2) * 0.15))), 8.5 + B.phase), t: 0 }); sfx('charge'); }
@@ -585,7 +602,8 @@ function update(dt) {
   p.land -= dt; p.run += ((moving && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.carry += ((((moving && S.fireT <= 0) || p.roll > 0) && !S.portrait ? 1 : 0) - p.carry) * Math.min(1, dt * 8); p.ph += dt * 11 * p.run;
   // the god's eye rolls to follow you; it blinks
   const me = add(pos(p), [0, 1.5, 0]), eye = [S.eyeP[0], (S.eyeY = (S.eyeY || EYE[1]) + ((S.final ? 3.3 : S.boss.phase === 3 && !S.finish ? 7.6 : EYE[1]) - (S.eyeY || EYE[1])) * Math.min(1, dt * 0.8)) + Math.sin(S.t * (S.boss.phase === 3 ? 1.6 : 0.8)) * (S.final ? 0.35 : S.boss.phase === 3 ? 0.6 : 0.25) - (S.boss.stun > 0 ? 1.2 : 0), S.eyeP[1]];   // phase 3: it tears up out of its flesh and floats; stunned, it sags   // it glides about the stage
-  if (!(S.boss.guard > 0)) S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;   // guarding, it holds its stare: get round the side
+  if (!(S.boss.guard > 0)) S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); if (S.squeeze) eye[1] = eye[1] + (S.squeeze.y - eye[1]) * (1 - ER / 3.2);   // squeezed down to the ring's height
+  S.eye = eye;   // guarding, it holds its stare: get round the side
   S.open += ((S.win ? 0 : S.finish ? 0.25 + 0.2 * Math.sin(S.t * 20) : S.boss.stun > 0 ? 0.55 : S.boss.daze > 0 ? 0.4 : S.boss.guard > 0 ? 0.42 : S.t % 5 < 0.18 ? 0 : 1) - S.open) * Math.min(1, dt * (S.win ? 1.5 : 14));   // blinks; squints when dazzled; shuts when beaten
   // the action camera: close behind your shoulder, locked onto the god (intro: outside the page, then through the tear)
   const f = S.lock || intro ? nrm([eye[0] - me[0], 0, eye[2] - me[2]]) : [Math.sin(S.cy), 0, Math.cos(S.cy)], right = [-f[2], 0, f[0]];
