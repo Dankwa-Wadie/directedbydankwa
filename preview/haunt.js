@@ -157,6 +157,8 @@ function frame(now) {
       g.fillStyle = `rgba(200,190,180,${0.25 * grain * Math.random()})`; g.fillText(RAMP[1 + Math.floor(Math.random() * 4)], x, y); }
     if (Math.random() < 0.04 * grain) { g.fillStyle = `rgba(220,210,200,${0.15 * grain})`; g.fillRect(Math.random() * w, 0, 1, h); }
   }
+  const FX = window.FIGHT;
+  if (FX && FX.active && window.EyeGL && FX.R) { EyeGL.draw(FX.x, FX.y, FX.R, FX.open, FX.gx, FX.gy, now / 1000, 0.95, FX.rage); eyeShown = true; requestAnimationFrame(frame); return; }
   if (open > 0.01 && window.EyeGL) {
     const tx = (px / w - 0.5) * 2, ty = (py / h - 0.5) * 2; gx += (tx - gx) * 0.08; gy += (ty - gy) * 0.08;
     const r = eot.getBoundingClientRect(), cy = finale === 1 ? r.top + r.height / 2 : h * 0.55;

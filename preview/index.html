@@ -69,6 +69,9 @@ canvas.develop{position:absolute;left:0;top:0;width:100%;z-index:3;pointer-event
 #camera{font:12px/1.15 Menlo,monospace;color:var(--dim);margin:10px 0 24px;overflow:hidden;white-space:pre}
 #camera .rec{color:var(--blood)}
 @media (max-width:600px){#camera{font-size:8px}}
+#game{position:fixed;inset:0;width:100%;height:100%;z-index:20;cursor:none}
+.fighting body{overflow:hidden}.fighting #trail{display:none}
+#fight-btn{margin:6px 0 14px;border-color:var(--blood)}
 #dust{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-bottom:22px}
@@ -200,6 +203,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
     <a href="https://github.com/Dankwa-Wadie">GitHub</a>
   </div>
   <p>More: <a href="https://github.com/Dankwa-Wadie/KenauShorts">KenauShorts</a> (automated short-video studio) · <a href="https://github.com/Dankwa-Wadie/RGBMoCap-macOS-Linux">RGBMoCap</a> (video to 3D animation) · <a href="https://github.com/Dankwa-Wadie/NoobPainterSimulation">NoobPainterSimulation</a> · <a href="https://github.com/Dankwa-Wadie/3d_hallway">3d_hallway</a> (for fun: walk through my first portfolio idea)</p>
+  <button id="fight-btn" class="btn" type="button">⚔ Defy the eye <span class="mono">(or type “fight”)</span></button>
   <p class="mono" id="eot">░▒▓█ end of transmission █▓▒░</p>
   <p style="font-size:13px">There are 5 secrets on this page. Some you type, some you draw. · Eye inspired by <a href="https://www.tiktok.com/@exwote">@exwote</a>.</p>
 </footer>
@@ -207,5 +211,6 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <script src="haunt.js"></script>
 <script src="imagine.js"></script>
 <script src="ascii-art.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
