@@ -42,7 +42,7 @@ function start() {
       t: 0, take, state: 'intro', stateT: 0, cam: 0, docH,
       spawn: { x: sx, y: sy - 24 },
       p: { x: sx, y: sy, vx: 0, vy: 0, h: 42, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0, warp: 0, scarf: Array.from({ length: 7 }, () => [sx, sy - 25]) },
-      weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity],
+      weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity, Infinity], rubble: [], load: 0,
       // a fixed pair joins the top of the page to its end; slots 2 and 3 are the pair you place with the portal gun
       portals: [{ x: W - 70, y: H * 0.62, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: eot.left + 70, y: eot.top - 30, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
       mine: 0,
@@ -53,7 +53,7 @@ function start() {
     FIGHT.active = true;
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKeyUp, true);
     cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp);
-    cv.addEventListener('contextmenu', (e) => e.preventDefault()); cv.addEventListener('wheel', (e) => { F.weapon = (F.weapon + (e.deltaY > 0 ? 1 : 5)) % 6; }, { passive: true });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault()); cv.addEventListener('wheel', (e) => { F.weapon = (F.weapon + (e.deltaY > 0 ? 1 : 6)) % 7; }, { passive: true });
     last = performance.now(); raf = requestAnimationFrame(loop);
   }, 120);
 }
@@ -91,7 +91,7 @@ function onKey(e) {
   if (!F) return;
   if (e.key === 'Escape') { e.preventDefault(); stop(); return; }
   if ((F.state === 'won' || F.state === 'lost') && e.key.toLowerCase() === 'r') { stop(); start(); return; }
-  if (/^[1-6]$/.test(e.key)) F.weapon = +e.key - 1;
+  if (/^[1-7]$/.test(e.key)) F.weapon = +e.key - 1;
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
   keys[e.key.toLowerCase()] = true; e.stopPropagation();
 }
@@ -114,7 +114,7 @@ function finishStroke() {
 }
 
 // ---------- weapons ----------
-const WEAPONS = [{ name: 'INK', cool: 0.09 }, { name: 'REEL', cool: 0.6 }, { name: 'SPOT', cool: 0 }, { name: 'FLASH', cool: 0.8 }, { name: 'APPLE', cool: 1 }, { name: 'PORTAL', cool: 0.2 }];
+const WEAPONS = [{ name: 'INK', cool: 0.09 }, { name: 'REEL', cool: 0.6 }, { name: 'SPOT', cool: 0 }, { name: 'FLASH', cool: 0.8 }, { name: 'APPLE', cool: 1 }, { name: 'PORTAL', cool: 0.2 }, { name: 'COLLECT', cool: 0 }];
 const GUNCOL = [BONE, SAND, ANSI.byel, ANSI.wht, ANSI.bred, ANSI.mag];
 function fire(w = F.weapon, quick = false) {
   const p = F.p, ox = p.x, oy = p.y - 25, a = Math.atan2(my() - oy, mx() - ox);
@@ -156,6 +156,9 @@ function crumble(p) {   // the element turns to ANSI dust
   const n = Math.min(160, (p.w * p.h) / 180);
   for (let i = 0; i < n; i++) F.parts.push({ x: p.x + Math.random() * p.w, y: p.y + Math.random() * p.h, vx: 40 + Math.random() * 120, vy: -30 - Math.random() * 90, g: 120, life: 0.8 + Math.random() * 0.8, t: 0,
     ch: '░▒▓.:*'[Math.floor(Math.random() * 6)], c: [BONE, SAND, ANSI.wht, ANSI.cyn][Math.floor(Math.random() * 4)] });
+  // what's left floats around as rubble you can push through and collect
+  for (let i = 0; i < Math.min(40, n / 3) && F.rubble.length < 700; i++) F.rubble.push({ x: p.x + Math.random() * p.w, y: p.y + Math.random() * p.h, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, ph: Math.random() * 6.3,
+    ch: (() => { const s = '#%@&$*+=~?<>{}[]/|░▒'; return s[Math.floor(Math.random() * s.length)]; })(), c: [BONE, SAND, '#8a8378', ANSI.cyn, ANSI.bred][Math.floor(Math.random() * 5)] });
 }
 function burst(x, y, n, cols, chars) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 80 + Math.random() * 380;
@@ -235,8 +238,8 @@ function update(dt) {
   // player: run, jump, jetpack (hold jump in the air)
   const left = keys.a || keys.arrowleft, right = keys.d || keys.arrowright, jump = keys.w || keys[' '] || keys.arrowup;
   p.vx += ((right ? 1 : 0) - (left ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
-  const press = jump && !p.held; p.held = jump; if (p.ground) p.flipped = false;
-  if (press) { if (p.ground) { p.vy = -560; p.ground = false; } else if (!p.flipped) { p.vy = -560; p.flipped = true; p.flip = 0.35; } }   // tap: jump, tap again: double jump
+  const press = jump && !p.held; p.held = jump; if (p.ground) p.flipped = 0;
+  if (press) { if (p.ground) { p.vy = -560; p.ground = false; } else if ((p.flipped || 0) < 2) { p.flipped = (p.flipped || 0) + 1; p.vy = p.flipped === 2 ? -640 : -560; p.flip = p.flipped === 2 ? 0.5 : 0.35; } }   // tap: jump, tap again: double jump, a third time: triple jump (higher, bigger flip)
   p.holdT = jump ? (p.holdT || 0) + dt : 0; p.flip = (p.flip || 0) - dt;
   p.jet = jump && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 3; i++) F.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, g: 0, life: 0.35, t: 0, ch: '░▒▓*'[Math.floor(Math.random() * 4)], c: [ANSI.yel, ANSI.byel, ANSI.red, '#666'][Math.floor(Math.random() * 4)] }); }
@@ -264,7 +267,7 @@ function update(dt) {
   if (F.blink <= -3) F.blink = 0.12;
   if (keys.shift && F.stroke === null && mouse.down) F.stroke = [[mx(), my()]];
   // weapons
-  if (mouse.down && !keys.shift && !F.stroke && F.weapon !== 2 && F.weapon !== 5) fire();
+  if (mouse.down && !keys.shift && !F.stroke && F.weapon !== 2 && F.weapon !== 5 && F.weapon !== 6) fire();
   F.spot = null;
   if (mouse.down && !keys.shift && F.weapon === 2 && F.heat < 1) {   // the spotlight goes through portals too
     const ox = p.x, oy = p.y - 25, segs = trace(ox, oy, Math.atan2(my() - oy, mx() - ox));
@@ -274,15 +277,30 @@ function update(dt) {
     const end = segs[segs.length - 1]; if (!onEye && end.hit) damagePlat(end.hit, dt * 1.5);
     F.spot = segs; F.heat += dt * 0.45; if (F.heat >= 1) say('OVERHEATED');
   } else F.heat = Math.max(0, F.heat - dt * 0.35);
+  // the collector: hold to vacuum up rubble, let go to throw it all back at the cursor
+  const suck = mouse.down && !keys.shift && F.weapon === 6, gx = p.x + p.face * 14, gy = p.y - 25;
+  F.rubble = F.rubble.filter((r) => {
+    const dx = r.x - p.x, dy = r.y - p.y + 20, d = Math.hypot(dx, dy);
+    if (d < 30) { r.vx += dx / (d || 1) * 300 * dt * 10 + p.vx * dt * 4; r.vy += dy / (d || 1) * 300 * dt * 10 + p.vy * dt * 4; }   // you wade through it
+    if (suck) { const ex = gx - r.x, ey = gy - r.y, e = Math.hypot(ex, ey); if (e < 260) { r.vx += ex / e * 2400 * dt; r.vy += ey / e * 2400 * dt; if (e < 16) { F.load = Math.min(300, F.load + 1); return false; } } }
+    r.ph += dt; r.vx *= 1 - 2 * dt; r.vy *= 1 - 2 * dt; r.x += r.vx * dt; r.y += (r.vy + Math.sin(r.ph * 1.7) * 8) * dt; return true; });
+  if (suck && F.rubble.length && Math.random() < 0.15) sfx('ink');
+  if (F.sucking && !suck && F.load > 0) {   // release: the glyph storm
+    const a = Math.atan2(my() - gy, mx() - gx), n = F.load; F.load = 0; sfx('boom'); F.shake = 0.15 + Math.min(0.3, n / 600); F.stats.shots++;
+    for (let i = 0; i < n; i++) { const s = a + (Math.random() - 0.5) * 0.35, v = 700 + Math.random() * 500; F.shots.push({ k: 'glyph', x: gx, y: gy, vx: Math.cos(s) * v, vy: Math.sin(s) * v, g: 0, life: 1.4, ch: '#%@&$*+=?/'[i % 10] }); }
+    if (n >= 60) panel('GLYPH STORM');
+  }
+  F.sucking = suck;
   // projectiles
   F.shots = F.shots.filter((s) => {
     s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
     for (const po of F.portals) { const q = po && F.portals[po.link]; if (q && !(s.warp > 0) && Math.hypot(s.x - po.x, s.y - po.y) < PR) { const v = Math.hypot(s.vx, s.vy) || 1; s.x = q.x + s.vx / v * (PR + 6); s.y = q.y + s.vy / v * (PR + 6); s.warp = 0.15; break; } } s.warp = (s.warp || 0) - dt;   // shots go through portals
+    if (s.k === 'glyph' && hitEye(s.x, s.y, 2)) { burst(s.x, s.y, 2, [BONE, ANSI.bred], '.*'); return false; }
     if (s.k === 'ink' && hitEye(s.x, s.y, 9)) { burst(s.x, s.y, 4, [BONE, ANSI.wht], '.*'); return false; }
     if (s.k === 'apple' && hitEye(s.x, s.y, 0)) { const [ix, iy] = iris(), onPupil = Math.hypot(s.x - ix, s.y - iy) < F.eye.R * 0.29 && F.eye.open > 0.5;
       F.eye.hp = Math.max(0, F.eye.hp - (onPupil ? (F.eye.wide > 0 ? 520 : 300) : 60)); explode(s.x, s.y, 60, 0); panel(onPupil ? 'CUT!' : 'MISSED THE PUPIL'); return false; }
     const [hit] = firstHit(s.x - s.vx * dt, s.y - s.vy * dt, s.x, s.y);
-    if (hit) { if (s.k === 'ink') { damagePlat(hit, 0.15); burst(s.x, s.y, 3, [SAND], '.'); return false; } if (s.k === 'apple') { explode(s.x, s.y, 60, 40); return false; } s.vy *= -0.4; s.vx *= 0.6; }
+    if (hit) { if (s.k === 'glyph') { damagePlat(hit, 0.05); return false; } if (s.k === 'ink') { damagePlat(hit, 0.15); burst(s.x, s.y, 3, [SAND], '.'); return false; } if (s.k === 'apple') { explode(s.x, s.y, 60, 40); return false; } s.vy *= -0.4; s.vx *= 0.6; }
     if (s.k === 'reel' && (s.life <= 0 || hitEye(s.x, s.y, 0))) { explode(s.x, s.y, 95, 70); return false; }
     return s.life > 0 && s.x > -50 && s.x < W + 50 && s.y < F.docH + 50 && s.y > F.cam - 400;
   });
@@ -339,7 +357,8 @@ const ICONS = [
   ['ww......', 'wwYY....', 'wwYYYY..', 'wwYYYYYY', 'wwYYYYYY', 'wwYYYY..', 'wwYY....', 'ww......'],
   ['..WWWW..', '.WYYYYW.', '.WYWWYW.', '.WYYYYW.', '..WYYW..', '...ww...', '...ww...', '...ww...'],
   ['....G...', '...wGG..', '.RRwRR..', 'RRRRRRR.', 'RWRRRRR.', 'RRRRRRR.', '.RRRRR..', '..R.R...'],
-  ['..MMMM..', '.M....M.', 'M..GG..M', 'M.G..G.M', 'M.G..G.M', 'M..GG..M', '.M....M.', '..MMMM..']];
+  ['..MMMM..', '.M....M.', 'M..GG..M', 'M.G..G.M', 'M.G..G.M', 'M..GG..M', '.M....M.', '..MMMM..'],
+  ['C.C.....', '.C..wwww', 'C.C.wSSw', '...wwSSw', '..wwwwww', '.ww..ww.', 'ww......', 'w.......']];
 function sprite(p) {
   const run = p.ground && Math.abs(p.vx) > 30, legs = !p.ground ? LEGS.air : run ? (Math.floor(F.t * 10) % 2 ? LEGS.a : LEGS.b) : LEGS.stand;
   const rows = HEAD.concat(TORSO, legs), x0 = p.x - 18, y0 = p.y - rows.length * PX, white = p.hurt > 0 && Math.floor(p.hurt * 20) % 2;
@@ -374,7 +393,9 @@ function render() {
   F.tears.forEach((t) => txt('|', t.x, t.y, ANSI.bred, 16, 'center'));
   if (F.spot) beamSegs(F.spot, [ANSI.byel, ANSI.yel], '=', 8);
   // projectiles
-  F.shots.forEach((s) => { if (s.k === 'ink') txt('•', s.x, s.y, BONE, 14, 'center');
+  F.rubble.forEach((r) => txt(r.ch, r.x, r.y, r.c, 12, 'center'));
+  if (F.load > 0) txt(`◆ ${F.load}`, F.p.x, F.p.y - 62, ANSI.bcyn, 11, 'center');
+  F.shots.forEach((s) => { if (s.k === 'glyph') txt(s.ch, s.x, s.y, BONE, 13, 'center'); if (s.k === 'ink') txt('•', s.x, s.y, BONE, 14, 'center');
     if (s.k === 'reel') txt('◎', s.x, s.y, SAND, 18, 'center');
     if (s.k === 'apple') { txt('@', s.x, s.y, ANSI.bred, 20, 'center'); txt('`', s.x + 3, s.y - 12, ANSI.grn, 16, 'center'); } });
   // the spawn portal: opens during the intro, the director steps out, then it closes
@@ -403,11 +424,11 @@ function render() {
     g.globalAlpha = am === 0 ? 0.3 : 1; ICONS[i].forEach((row, r) => { for (let c = 0; c < 8; c++) if (row[c] !== '.') { g.fillStyle = IPAL[row[c]]; g.fillRect(x + 17 + c * 3, H - BAR + 11 + r * 3, 3, 2.6); } }); g.globalAlpha = 1;
     txt(String((i + 1) % 10), x + 4, H - BAR + 12, sel ? ANSI.byel : '#777', 10); if (am !== '') txt(String(am), x + 54, H - 12, BONE, 10, 'right');
     if (i === 2 && F.heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, H - 7, 54 * Math.min(1, F.heat), 2); } });
-  txt('♥', 410, y, ANSI.bred, 13); bar(424, y, 10, p.hp / 100, ANSI.bred);
-  txt('INK', 530, y, '#888', 11); bar(560, y, 8, p.ink, ANSI.cyn);
+  txt('♥', 474, y, ANSI.bred, 13); bar(488, y, 10, p.hp / 100, ANSI.bred);
+  txt('INK', 594, y, '#888', 11); bar(624, y, 8, p.ink, ANSI.cyn);
   txt(`TAKE ${F.take} · ${(F.time || F.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
   if (F.state === 'fight' && F.stateT < 8) {
-    txt('A/D run · W jump · W again = double jump · hold W = jetpack · click shoot · right-click reel bomb · 1-6 weapons · SHIFT+drag draw: line = platform · circle = shield · zigzag = net · arrow > = dash · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
+    txt('A/D run · W jump, tap twice more = triple · hold W = jetpack · click shoot · 1-7 weapons · 7 collector: hold to vacuum rubble, release to throw · SHIFT+drag draw · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
     txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);

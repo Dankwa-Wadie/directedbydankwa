@@ -62,8 +62,8 @@ function update(dt) {
   // move: run, jump, unlimited jetpack
   const L = keys.a || keys.arrowleft, Rt = keys.d || keys.arrowright, J = keys.w || keys[' '] || keys.arrowup;
   p.vx += ((Rt ? 1 : 0) - (L ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
-  const press = J && !p.held; p.held = J; if (p.ground) p.flipped = false;
-  if (press) { if (p.ground) { p.vy = -560; p.ground = false; } else if (!p.flipped) { p.vy = -560; p.flipped = true; p.flip = 0.35; } }   // tap: jump, tap again: double jump
+  const press = J && !p.held; p.held = J; if (p.ground) p.flipped = 0;
+  if (press) { if (p.ground) { p.vy = -560; p.ground = false; } else if ((p.flipped || 0) < 2) { p.flipped = (p.flipped || 0) + 1; p.vy = p.flipped === 2 ? -640 : -560; p.flip = p.flipped === 2 ? 0.5 : 0.35; } }   // tap: jump, tap again: double jump, a third time: triple jump (higher, bigger flip)
   p.holdT = J ? (p.holdT || 0) + dt : 0; p.flip = (p.flip || 0) - dt;
   p.jet = J && !p.ground && p.holdT > 0.18;   // hold: jetpack, unlimited
   if (p.jet) { p.vy -= 2600 * dt; for (let i = 0; i < 2; i++) S.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 100, g: 0, life: 0.3, t: 0, ch: '░▒▓*'[i * 2], c: [ANSI.yel, ANSI.red][i] }); }
