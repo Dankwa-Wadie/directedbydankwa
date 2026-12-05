@@ -40,7 +40,7 @@ def crank(c):
     cyl('metal', c, (c[0] + .03, c[1], c[2]), .012); box('metal', (c[0] + .035, c[1] + .03, c[2] - .03), (.01, .015, .08), rot=(.8, 0, 0)); cyl('rubber', (c[0] + .035, c[1] + .06, c[2] - .06), (c[0] + .07, c[1] + .06, c[2] - .06), .012)
 
 WEAPONS = {}
-def done(name, k=1):
+def done(name, k=1, origin=None):
     global P
     bpy.ops.object.select_all(action='DESELECT')
     for o in P:
@@ -48,6 +48,7 @@ def done(name, k=1):
         for mo in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=mo.name)
     bpy.ops.object.join(); o = bpy.context.object; o.name = name; o.scale = o.scale * k
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)   # origin stays at the grip (world 0)
+    if origin: S.cursor.location = origin; bpy.ops.object.origin_set(type='ORIGIN_CURSOR')   # a spinning part pivots on its axle
     WEAPONS[name] = o; P = []
 
 # ---------- INK: the ivory-and-gold fountain-pen pistol, a nib that drips glowing ink ----------
@@ -62,7 +63,7 @@ box('gold', (0, -.01, .025), (.05, .07, .05))                                   
 box('gold', (0, .03, .075), (.01, .03, .02), rot=(.5, 0, 0))                                       # hammer
 box('gold', (0, -.15, .075), (.008, .16, .01))                                                     # the long top lever
 grip('ivory'); box('gold', (0, .075, -.135), (.045, .055, .025), rot=(-.32, 0, 0))                 # ivory grip, gold butt cap
-done('ink', 1.45)   # a pistol, but a big cartoon one
+done('ink', 1.0)   # one-handed: small enough for his hand
 
 # ---------- REEL: a heavy launcher with a film reel on top, fed by a strip of film ----------
 cyl('dark', (0, -.02, .03), (0, -.5, .03), .055); cyl('dark', (0, -.5, .03), (0, -.56, .03), .062); cyl('black', (0, -.561, .03), (0, -.562, .03), .042)
@@ -73,13 +74,14 @@ ring('brass', (0, -.01, .03), .07, .018)
 box('metal', (0, .09, .03), (.08, .17, .12)); cyl('brass', (.045, .07, .04), (.06, .07, .04), .025); cyl('glass', (.03, .0, .03), (.07, .0, .03), .015)   # receiver, gauge, scope eye
 box('dark', (0, .02, -.06), (.035, .05, .07))                                                                               # magazine
 grip(y=.1); box('rubber', (0, -.33, -.06), (.035, .04, .09), rot=(.2, 0, 0)); stock(.17)                                  # pistol grip, fore grip, stock
+box('metal', (0, -.06, .12), (.03, .05, .08))                                                                                # the reel's post
+for i in range(6): box('film', (0, .02 + i * .022, .13 + math.sin(i * .9) * .05), (.02, .025, .004), rot=(i * .5, 0, 0))     # film strip feeding in
+done('reel')
 cyl('metal', (-.025, -.06, .25), (.025, -.06, .25), .16, seg=32); cyl('film', (-.02, -.06, .25), (.02, -.06, .25), .145, seg=32)   # the reel, wound film
 for i in range(5):
     a = i / 5 * math.tau; cyl('black', (-.027, -.06 + math.cos(a) * .09, .25 + math.sin(a) * .09), (.027, -.06 + math.cos(a) * .09, .25 + math.sin(a) * .09), .035)
 cyl('brass', (-.035, -.06, .25), (.035, -.06, .25), .022); crank((.035, -.06, .25))
-box('metal', (0, -.06, .12), (.03, .05, .08))                                                                                # the reel's post
-for i in range(6): box('film', (0, .02 + i * .022, .13 + math.sin(i * .9) * .05), (.02, .025, .004), rot=(i * .5, 0, 0))     # film strip feeding in
-done('reel')
+done('reelWheel', origin=(0, -.06, .25))   # the reel and its crank turn as one
 
 # ---------- SPOT: a stage spotlight cannon, barn doors round a glowing lens ----------
 cyl('dark', (0, -.02, .05), (0, -.24, .05), .085); cyl('dark', (0, -.24, .05), (0, -.42, .05), .1, .13); ring('dark', (0, -.43, .05), .13, .018)
@@ -115,13 +117,14 @@ done('portal')
 # ---------- side-view sheet, then export ----------
 S.render.engine = 'BLENDER_WORKBENCH'; S.display.shading.color_type = 'MATERIAL'; S.display.shading.show_object_outline = True
 S.render.resolution_x, S.render.resolution_y = 1600, 500; S.world = bpy.data.worlds.new('w'); S.world.color = (.5, .55, .5)
-for i, (n, o) in enumerate(WEAPONS.items()): o.location.x = (i - 1.5) * .02; o.location.z = 0
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = 3.6
 # lay them out in a row for the picture only
-for i, o in enumerate(WEAPONS.values()): o.location = (0, (i - 1.5) * .9, 0)
+home = {n: o.location.copy() for n, o in WEAPONS.items()}
+row = {'ink': 0, 'reel': 1, 'reelWheel': 1, 'spot': 2, 'portal': 3}
+for n, o in WEAPONS.items(): o.location = home[n] + Vector((0, (row[n] - 1.5) * .9, 0))
 cam.location = (5, 0, .05); cam.rotation_euler = (math.pi / 2, 0, math.pi / 2)
 S.render.filepath = os.path.join(OUT, 'weapons.png'); bpy.ops.render.render(write_still=True)
-for o in WEAPONS.values(): o.location = (0, 0, 0)
+for n, o in WEAPONS.items(): o.location = home[n]
 bpy.data.objects.remove(cam)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'weapons.glb'), export_format='GLB', export_yup=True)
 print('DONE', {n: len(o.data.polygons) for n, o in WEAPONS.items()})

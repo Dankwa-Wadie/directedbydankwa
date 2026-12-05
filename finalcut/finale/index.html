@@ -102,7 +102,7 @@ void main() {
   vec2 ndc = gl_FragCoord.xy / uRes * 2. - 1.;
   vec3 rd = normalize(uFwd * 1.5 + uRight * ndc.x * uRes.x / uRes.y + uUp * ndc.y), ro = uCam;
   float t = .05, m = -1.; vec3 glow = vec3(0); float dmin = 1e9, tmin = 0.;
-  vec3 Rt = vec3(-uF.z, 0., uF.x), jetA = uP + vec3(0, .76 * uSq, 0) - uF * .24 + Rt * .2, jetB = jetA - vec3(0, .55, 0), jetC = jetA - Rt * .4, jetD = jetC - vec3(0, .55, 0);
+  vec3 Rt = vec3(-uF.z, 0., uF.x), jetA = uP + vec3(0, .95 * uSq, 0) - uF * .18 + Rt * .2, jetB = jetA - vec3(0, .55, 0), jetC = jetA - Rt * .4, jetD = jetC - vec3(0, .55, 0);
   for (int i = 0; i < 140; i++) { vec3 p = ro + rd * t; vec2 h = map(p); if (gDir < dmin) { dmin = gDir; tmin = t; }
     if (uJet > 0.) { float fd = min(sdCap(p, jetA, jetB, .02), sdCap(p, jetC, jetD, .02)); glow += vec3(1., .55, .15) * .004 / (.002 + fd * fd) * uJet; }   // jetpack flame
     if (h.x < .001 * t) { m = h.y; break; } t += h.x * .9; if (t > 90.) break; }
@@ -191,7 +191,7 @@ const loadGLB = (url, names) => fetch(url).then((r) => r.arrayBuffer()).then((bu
   return { vao, n: I.length, piv, tex, range };
 });
 loadGLB('director.glb', PARTS).then((m) => (MESH = m));
-const WPN = ['ink', 'reel', 'spot', 'portal'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
+const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
 // column-major 4x4s: just enough to hinge the parts
 const M4 = { T: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
@@ -200,39 +200,70 @@ const M4 = { T: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
   mul: (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
   fromTo: (a, b) => { const v = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / (1 + Math.max(c, -0.999));   // rotation taking unit a onto unit b
     return [v[0] * v[0] * k + c, v[0] * v[1] * k + v[2], v[0] * v[2] * k - v[1], 0, v[1] * v[0] * k - v[2], v[1] * v[1] * k + c, v[1] * v[2] * k + v[0], 0, v[2] * v[0] * k + v[1], v[2] * v[1] * k - v[0], v[2] * v[2] * k + c, 0, 0, 0, 0, 1]; } };
-function pose(p, f, aim, sq, t) {   // the model faces +Z, up +Y, his right is -X
-  const { piv } = MESH, d = (a, b) => M4.T(piv[a][0] - piv[b][0], piv[a][1] - piv[b][1], piv[a][2] - piv[b][2]), at = (n) => M4.T(...piv[n]);
-  const w = pos(p), B = M4.mul(M4.T(w[0], w[1], w[2]), [f[2], 0, -f[0], 0, 0, sq, 0, 0, f[0], 0, f[2], 0, 0, 0, 0, 1]);
+// How each weapon is held. at: where the grip sits (model space: +X his left, +Y up, +Z forward), null = arm's length.
+// left: where his left hand takes the gun (gun space: the grip is the origin, +Z down the barrel), null = one-handed.
+const HOLD = { ink: { at: null, left: null },                                   // the pen pistol: one hand, arm out
+  reel: { at: [-0.1, 1.27, 0.14], left: [0, -0.04, 0.33] },                     // shouldered launcher, left hand on the fore grip
+  spot: { at: [-0.19, 0.98, 0.24], left: [0, 0.17, -0.03] },                    // carried low at the hip by its top handle
+  portal: { at: [-0.13, 1.1, 0.2], left: [0, -0.06, 0.22] } };                  // across the chest, left hand under the ribbed barrel
+const v3 = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+function ik(sh, tg, l1, l2, pole) {   // two-bone reach: where the elbow goes so the wrist lands on tg, bending toward pole
+  const v = sub(tg, sh), d = Math.min(len(v), (l1 + l2) * 0.999), dir = nrm(v), a = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const b = nrm(sub(pole, mul(dir, pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2])));
+  return [add(add(sh, mul(dir, a)), mul(b, h)), add(sh, mul(dir, d))];
+}
+function pose(p, f, aimW, sq, t, wpn) {   // the model faces +Z, up +Y, his right is -X; returns every part's world matrix, and pose.gun
+  const { piv } = MESH, dv = (a, b) => sub(piv[a], piv[b]), d = (a, b) => M4.T(...dv(a, b)), at = (n) => M4.T(...piv[n]);
+  const X = [f[2], 0, -f[0]], w = pos(p), B = M4.mul(M4.T(w[0], w[1], w[2]), [f[2], 0, -f[0], 0, 0, sq, 0, 0, f[0], 0, f[2], 0, 0, 0, 0, 1]);
   const air = p.ground || !p.out ? 0 : 1, sw = Math.sin(p.ph) * p.run, bob = Math.abs(Math.cos(p.ph)) * 0.03 * p.run;
-  const hips = M4.mul(B, M4.T(0, bob - 0.02 * (1 - air), 0)), chest = M4.mul(M4.mul(hips, at('chest')), M4.Rx(0.1 * p.run + 0.04));
-  const out = { chest, head: M4.mul(M4.mul(chest, d('head', 'chest')), M4.Rx(-0.08)) };
+  const hipsM = M4.T(0, bob - 0.02 * (1 - air), 0), chestM = M4.mul(M4.mul(hipsM, at('chest')), M4.Rx(0.1 * p.run + 0.04));   // model space
+  const W = (m) => M4.mul(B, m), out = { chest: W(chestM), head: W(M4.mul(M4.mul(chestM, d('head', 'chest')), M4.Rx(-0.08))) };
+  // the gun, in model space: barrel down the aim, grip at its hold point (or at arm's length for the pistol)
+  const a = nrm([aimW[0] * X[0] + aimW[2] * X[2], aimW[1], aimW[0] * f[0] + aimW[2] * f[2]]), gx = nrm(cross([0, 1, 0], a)), gy = cross(a, gx), H = HOLD[wpn];
+  const shR = v3(chestM, dv('upperArmR', 'chest')), shL = v3(chestM, dv('upperArmL', 'chest'));
+  const go = H.at ? add(H.at, [0, bob, 0]) : add(add(shR, mul(a, 0.46)), [0, -0.06, 0]);
+  const G = [gx[0], gx[1], gx[2], 0, gy[0], gy[1], gy[2], 0, a[0], a[1], a[2], 0, go[0], go[1], go[2], 1]; pose.gun = W(G);
+  const l1 = len(dv('foreArmR', 'upperArmR')), l2 = len(dv('handR', 'foreArmR'));
+  const reach = (s, sh, tg, pole) => {   // place upper arm, forearm and hand so the wrist sits on tg
+    const [el, wr] = ik(sh, tg, l1, l2, pole), ru = nrm(dv('foreArm' + s, 'upperArm' + s)), rf = nrm(dv('hand' + s, 'foreArm' + s)), Rf = M4.fromTo(rf, nrm(sub(wr, el)));
+    out['upperArm' + s] = W(M4.mul(M4.T(...sh), M4.fromTo(ru, nrm(sub(el, sh))))); out['foreArm' + s] = W(M4.mul(M4.T(...el), Rf)); out['hand' + s] = W(M4.mul(M4.T(...wr), Rf));
+  };
+  reach('R', shR, v3(G, [0, 0.05, -0.03]), [-0.7, -1, -0.4]);   // right hand on the grip
+  if (H.left) reach('L', shL, v3(G, add(H.left, [0, 0.05, 0])), [0.7, -1, -0.4]);   // left hand on the gun
+  else { const u = M4.mul(M4.mul(chestM, d('upperArmL', 'chest')), M4.mul(M4.Rx(-sw * 0.5 - 0.1), M4.Rz(0.18 + air * 0.6))), fa = M4.mul(M4.mul(u, d('foreArmL', 'upperArmL')), M4.Rx(-0.5));
+    out.upperArmL = W(u); out.foreArmL = W(fa); out.handL = W(M4.mul(fa, d('handL', 'foreArmL'))); }
   [['R', -1], ['L', 1]].forEach(([s, k]) => {
-    const th = M4.mul(M4.mul(hips, at('thigh' + s)), M4.mul(M4.Rx(air ? -0.7 : sw * 0.6 * k - 0.08), M4.Rz(k * 0.06)));
-    out['thigh' + s] = th; out['shin' + s] = M4.mul(M4.mul(th, d('shin' + s, 'thigh' + s)), M4.Rx(air ? 1.1 : 0.12 + Math.max(0, -sw * k) * 0.7));
-    const sh = M4.mul(chest, d('upperArm' + s, 'chest'));
-    if (s === 'R') {   // his gun arm points where he aims
-      const a = [aim[0] * f[2] - aim[2] * f[0], aim[1], aim[0] * f[0] + aim[2] * f[2]], m = Math.hypot(...a);
-      out.upperArmR = M4.mul(sh, M4.fromTo([0, -1, 0], a.map((v) => v / m))); out.foreArmR = M4.mul(out.upperArmR, d('foreArmR', 'upperArmR'));
-    } else { out.upperArmL = M4.mul(sh, M4.mul(M4.Rx(-sw * 0.5 * k - 0.1), M4.Rz(0.18 + air * 0.6))); out.foreArmL = M4.mul(M4.mul(out.upperArmL, d('foreArmL', 'upperArmL')), M4.Rx(-0.5)); }
-    // the hands: relaxed and breathing at rest, fists when running, spread in the air; the aiming hand points its index finger at the eye
-    const hand = (out['hand' + s] = M4.mul(out['foreArm' + s], d('hand' + s, 'foreArm' + s)));
+    const th = M4.mul(M4.mul(hipsM, at('thigh' + s)), M4.mul(M4.Rx(air ? -0.7 : sw * 0.6 * k - 0.08), M4.Rz(k * 0.06)));
+    out['thigh' + s] = W(th); out['shin' + s] = W(M4.mul(M4.mul(th, d('shin' + s, 'thigh' + s)), M4.Rx(air ? 1.1 : 0.12 + Math.max(0, -sw * k) * 0.7)));
+    // fingers: wrapped round whatever they hold (index on the trigger); a free hand relaxes, fists when running, spreads in the air
+    const holding = s === 'R' || H.left;
     for (let i = 0; i < 5; i++) {
-      let c = air || p.jet ? 0.15 : 0.45 + 0.06 * Math.sin(t * 1.7 + i) + p.run * 0.9;
-      if (s === 'R') c = i === 1 ? 1.0 : 1.45;   // wrapped round the grip, index on the trigger
+      let c = holding ? (s === 'R' && i === 1 ? 1.0 : 1.4) : air || p.jet ? 0.15 : 0.45 + 0.06 * Math.sin(t * 1.7 + i) + p.run * 0.9;
       if (i === 4) c *= 0.6;
-      let m = hand, prev = 'hand' + s;
-      for (let j = 0; j < 3; j++) { const n = `f${s}${i}${j}`; m = M4.mul(M4.mul(m, d(n, prev)), M4.Rz(-k * c * (j ? 1.1 : 0.9))); out[n] = m; prev = n; }   // curl toward the palm
+      let m = out['hand' + s], prev = 'hand' + s;
+      for (let j = 0; j < 3; j++) { const n = `f${s}${i}${j}`; m = M4.mul(M4.mul(m, d(n, prev)), M4.Rz(-k * c * (j ? 1.1 : 0.9))); out[n] = m; prev = n; }
     }
   });
-  pose.hand = out.handR; return PARTS.flatMap((n) => out[n]);
+  pose.chest = out.chest; return PARTS.flatMap((n) => out[n]);
 }
+// the jetpack flames: a cone per nozzle, drawn with the mesh shader in colours past 1 so they glow
+const NOZ = [[-0.2, 0.96, -0.18], [0.2, 0.96, -0.18]];
+const FLAME = (() => { const P = [], N = [], C = [], I = [], X = [], U = [], seg = 12;
+  [[0.065, [3.2, 1.2, 0.25]], [0.035, [3.6, 3.0, 1.4]]].forEach(([r, c]) => { const b = P.length / 3;
+    for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2; P.push(Math.cos(a) * r, 0, Math.sin(a) * r); N.push(Math.cos(a), 0, Math.sin(a)); }
+    P.push(0, -1, 0); N.push(0, -1, 0); for (let i = 0; i <= seg; i++) { C.push(...c); X.push(0); U.push(-1, -1); }
+    for (let i = 0; i < seg; i++) I.push(b + i, b + (i + 1) % seg, b + seg); });
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  [[P, 3], [N, 3], [C, 3], [X, 1], [U, 2]].forEach(([dd, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dd), gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 0, 0); });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: I.length }; })();
 
 // ---------- the world ----------
 const EYE = [0, 5.4, 0], ER = 3.2, PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
 const keys = {}; let S;
-function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0 }; }
+function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: true, cy: 0, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1] }; }
+let mdx = 0; addEventListener('mousemove', (e) => { if (e.buttons) mdx += e.movementX; });   // drag to turn the camera when unlocked
 reset();
-addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if ('1234'.includes(k) && k) S.wpn = +k - 1; if (e.key === 'Escape') location.href = '../../preview/'; });
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if (k === 'l' || k === 'tab') { e.preventDefault(); S.lock = !S.lock; S.cy = Math.atan2(S.f[0], S.f[2]); } if ('1234'.includes(k) && k) S.wpn = +k - 1; if (e.key === 'Escape') location.href = '../../preview/'; });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, k) => a.map((v) => v * k), len = (a) => Math.hypot(...a), nrm = (a) => mul(a, 1 / (len(a) || 1)), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -242,29 +273,40 @@ function update(dt) {
   S.t += dt; const p = S.p, intro = S.t < 3.2;
   if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }   // flung out through the tear
   if (p.out && p.r > 12 && intro) p.r -= dt * 10;
-  let mv = 0, io = 0;
-  if (!intro) {   // circle the god (A/D), step in and out (W/S); the same legs as on the page
-    mv = (keys.d ? 1 : 0) - (keys.a ? 1 : 0); io = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
-    p.th -= mv * dt * 6.5 / p.r; p.r = Math.max(6.5, Math.min(15, p.r + io * dt * 5));
+  let moving = false; const P0 = pos(p), toE = nrm([EYE[0] - P0[0], 0, EYE[2] - P0[2]]);
+  if (!intro) {
+    // locked on (L / Tab toggles): W/S toward or away from the god, A/D run round it, sideways, facing where you run.
+    // unlocked: the camera is yours (Q/E, arrows or drag); WASD runs relative to it.
+    if (!S.lock) { S.cy += (((keys.e || keys.arrowright) ? 1 : 0) - ((keys.q || keys.arrowleft) ? 1 : 0)) * dt * 2.4 + mdx * 0.005; }
+    mdx = 0;
+    const fw = S.lock ? toE : [Math.sin(S.cy), 0, Math.cos(S.cy)], rv = [-fw[2], 0, fw[0]];
+    const iv = add(mul(fw, (keys.w ? 1 : 0) - (keys.s ? 1 : 0)), mul(rv, (keys.d ? 1 : 0) - (keys.a ? 1 : 0)));
+    if (len(iv) > 0) { moving = true; const np = add(P0, mul(nrm(iv), 6.5 * dt)); p.th = Math.atan2(np[2], np[0]); p.r = Math.max(6.5, Math.min(S.lock ? 15 : 18.5, Math.hypot(np[0], np[2]))); S.faceT = nrm(iv); }
+    else if (S.lock) S.faceT = toE;
     const J = keys[' '], press = J && !p.held; p.held = J;
     if (press) { if (p.ground) { p.vy = 8.5; p.ground = false; } else if (p.flips < 2) { p.flips++; p.vy = p.flips === 2 ? 9.5 : 8.5; } }
     p.holdT = J ? p.holdT + dt : 0; p.jet = J && !p.ground && p.holdT > 0.18 ? 1 : 0; if (p.jet) p.vy += 34 * dt;
-  }
+  } else S.faceT = toE;
+  { const ft = S.faceT || toE, m = mix(S.face, ft, Math.min(1, dt * 12)); S.face = len(m) > 0.05 ? nrm(m) : ft; }   // turn smoothly toward where he runs
   if (p.out) { const air = !p.ground, vy0 = p.vy; p.vy -= 22 * dt; p.y += p.vy * dt;
     if (p.y <= 0) { p.y = 0; p.vy = 0; if (air) { p.ground = true; p.flips = 0; if (vy0 < -6) { p.land = 0.2; sfx('thump'); } } } else p.ground = false; }
-  p.land -= dt; p.run += (((mv || io) && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.ph += dt * 11 * p.run;
+  p.land -= dt; p.run += ((moving && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.ph += dt * 11 * p.run;
   // the god's eye rolls to follow you; it blinks
   const me = add(pos(p), [0, 1.5, 0]), eye = [EYE[0], EYE[1] + Math.sin(S.t * 0.8) * 0.25, EYE[2]];
   S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;
   S.open += ((S.t % 5 < 0.18 ? 0 : 1) - S.open) * Math.min(1, dt * 14);
   // the action camera: close behind your shoulder, locked onto the god (intro: outside the page, then through the tear)
-  const f = nrm([eye[0] - me[0], 0, eye[2] - me[2]]), right = [-f[2], 0, f[0]];
-  const follow = add(add(add(pos(p), mul(f, -4.6)), mul(right, 1.3)), [0, 2.1 + p.y * 0.5, 0]), look = mix(add(pos(p), [0, 1.4, 0]), eye, 0.45);
+  const f = S.lock || intro ? nrm([eye[0] - me[0], 0, eye[2] - me[2]]) : [Math.sin(S.cy), 0, Math.cos(S.cy)], right = [-f[2], 0, f[0]];
+  const follow = add(add(add(pos(p), mul(f, -4.6)), mul(right, 1.3)), [0, 2.1 + p.y * 0.5, 0]), look = S.lock || intro ? mix(add(pos(p), [0, 1.4, 0]), eye, 0.45) : add(add(pos(p), mul(f, 5)), [0, 1.3, 0]);
   const A = add(PAGE, mul(PAGEN, 7)), k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
   const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
-  if (S.portrait && !intro) { want.at = add(add(add(pos(p), mul(f, 2.4)), mul(right, 0.7)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
+  if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
   S.cam = !S.cam || intro ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
   S.f = f;
+  // he aims at the god when he faces it, otherwise straight ahead; held at the ready, never at the sky
+  let aim = S.portrait ? nrm(add(S.face, mul([-S.face[2], 0, S.face[0]], -0.35))) : S.face[0] * toE[0] + S.face[2] * toE[2] > 0.6 ? nrm(sub(eye, add(pos(p), [0, 1.24, 0]))) : S.face;
+  { const h = Math.hypot(aim[0], aim[2]), el = Math.max(-0.4, Math.min(0.3, Math.atan2(aim[1], h))); aim = [aim[0] / h * Math.cos(el), Math.sin(el), aim[2] / h * Math.cos(el)]; }
+  S.aim = aim;
 }
 function render(dt) {
   const p = S.p, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
@@ -279,23 +321,25 @@ function render(dt) {
   gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
   gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, 0);
   gl.uniform3fv(u.uCam, S.cam.at); gl.uniform3fv(u.uFwd, fwd); gl.uniform3fv(u.uRight, rt); gl.uniform3fv(u.uUp, up);
-  gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.f); gl.uniform3fv(u.uAim, S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
+  gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.face); gl.uniform3fv(u.uAim, S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
   gl.uniform3fv(u.uPage, PAGE); gl.uniform3fv(u.uPageN, PAGEN);
   const bc = FC.beret()[0].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); gl.uniform3fv(u.uBeret, bc);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
   if (MESH) {   // the director, depth-tested against the marched scene, cel-shaded with a rim outline
-    let aim = S.portrait ? nrm(add(add(S.f, mul([-S.f[2], 0, S.f[0]], 1.1)), [0, -0.25, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.24, 0])));   // front view: turned out so you see the weapon's side
-    { const h = Math.hypot(aim[0], aim[2]), el = Math.max(-0.5, Math.min(0.3, Math.atan2(aim[1], h))); aim = [aim[0] / h * Math.cos(el), Math.sin(el), aim[2] / h * Math.cos(el)]; }   // held at the ready, not pointed at the sky
-    const mu = ME.u; gl.useProgram(ME.p); gl.bindVertexArray(MESH.vao);
-    gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(pose(p, S.f, aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1, S.t)));
+    const mu = ME.u, wname = WPN[S.wpn]; gl.useProgram(ME.p); gl.bindVertexArray(MESH.vao);
+    gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(pose(p, S.face, S.aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1, S.t, wname)));
     gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, MESH.tex); gl.uniform1i(mu.uTex, 0);
-    gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);
-    if (GUNS) {   // the weapon: grip in his palm, barrel down the line of his aim
-      const H = pose.hand, at = [H[12] + H[4] * -0.055, H[13] + H[5] * -0.055, H[14] + H[6] * -0.055], Z = aim, X = nrm(cross([0, 1, 0], Z)), Y = cross(Z, X);
-      const Wm = [X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, Z[0], Z[1], Z[2], 0, at[0], at[1], at[2], 1], all = new Float32Array(16 * 42); for (let i = 0; i < 4; i++) all.set(Wm, i * 16);
-      const [i0, n] = GUNS.range[WPN[S.wpn]];
-      gl.bindVertexArray(GUNS.vao); gl.uniformMatrix4fv(mu['uM[0]'], false, all); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, i0 * 4);
-    }   // no culling: decimation flipped a few faces, so the shader turns normals to the camera
+    gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);   // no culling: decimation flipped a few faces, so the shader turns normals to the camera
+    const one = (m, vao, i0, n) => { const all = new Float32Array(16 * 42); for (let i = 0; i < 42; i++) all.set(m, i * 16);   // every slot: a mesh's part index picks one
+      gl.bindVertexArray(vao); gl.uniformMatrix4fv(mu['uM[0]'], false, all); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, i0 * 4); };
+    if (GUNS) {   // the weapon, where pose() put it; the reel keeps turning, faster when he runs
+      one(pose.gun, GUNS.vao, ...GUNS.range[wname]);
+      if (wname === 'reel') one(M4.mul(M4.mul(pose.gun, M4.T(...GUNS.piv.reelWheel)), M4.Rx(S.t * (2.5 + p.run * 6))), GUNS.vao, ...GUNS.range.reelWheel);
+    }
+    if (p.jet) for (const nz of NOZ) {   // jetpack flames out of both nozzles, flickering
+      const L = 0.45 + 0.15 * Math.sin(S.t * 47 + nz[0] * 9) + 0.08 * Math.sin(S.t * 23);
+      one(M4.mul(M4.mul(pose.chest, M4.T(...sub(nz, MESH.piv.chest))), [1, 0, 0, 0, 0, L, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), FLAME.vao, 0, FLAME.n);
+    }
     gl.bindVertexArray(null);
   }
   gl.disable(gl.DEPTH_TEST);
@@ -305,13 +349,13 @@ function render(dt) {
   gl.uniform2f(PO.u.uRes, W, H); gl.uniform2f(PO.u.uCell, 7 * dpr, 12 * dpr); gl.uniform1f(PO.u.uGlyph, GLYPH[glyph]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   const { g } = V; g.clearRect(0, 0, V.W, V.H);
-  txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, `test scene: no fight yet · ASCII ${['off', 'subtle', 'strong'][glyph]} (G)`, V.W - 24, 26, '#888', 11, 'right'); txt(g, `1-4 WEAPON: ${WNAME[S.wpn]}`, 24, 46, BONE, 12);
-  if (S.t > 3.2) txt(g, 'A/D circle the god · W/S step in/out · SPACE jump, tap twice more = triple, hold = jetpack · G ASCII · C front view · R restart · ESC leave', V.W / 2, V.H - 22, SAND, 11, 'center');
+  txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, `test scene: no fight yet · ASCII ${['off', 'subtle', 'strong'][glyph]} (G)`, V.W - 24, 26, '#888', 11, 'right'); txt(g, `1-4 WEAPON: ${WNAME[S.wpn]} · L TARGET: ${S.lock ? 'LOCKED' : 'FREE (Q/E or drag to look)'}`, 24, 46, BONE, 12);
+  if (S.t > 3.2) txt(g, 'WASD run (locked: round the god) · L lock/unlock target · SPACE jump, tap twice more = triple, hold = jetpack · G ASCII · C front view · R restart · ESC leave', V.W / 2, V.H - 22, SAND, 11, 'center');
   if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(Math.min(dt, 0.033)); render(dt); requestAnimationFrame(loop); })(last);
-window.FINALE = { state: () => S, mesh: () => MESH, pose };   // test hook
+window.FINALE = { state: () => S, mesh: () => MESH, pose, guns: () => GUNS };   // test hook
 })();
 </script>
 </body></html>
