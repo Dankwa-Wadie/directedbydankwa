@@ -3,6 +3,11 @@
 <title>FINAL CUT · Off the Page</title><meta name="robots" content="noindex">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;cursor:none}
 #hud{z-index:1}</style></head><body>
+<div id="pause" style="display:none;position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.72);color:#e8e2d0;font:14px Menlo,monospace;text-align:center;padding-top:22vh">
+<div style="color:#c0282b;font-size:30px;letter-spacing:6px">PAUSED</div><div style="color:#888;margin:8px 0 26px">the camera's yours again · ESC or RESUME to go back in</div>
+<div id="pbtn"><button data-a="resume">RESUME</button><button data-a="retake">TAKE TWO (restart)</button></div>
+<div style="color:#888;margin:24px 0 10px">jump to a reel</div><div><a href="../">REEL 1</a><a href="../reel2/">REEL 2</a><a href="../reel3/">REEL 3</a><a href="../../preview/">PORTFOLIO</a></div></div>
+<style>#pause button,#pause a{font:14px Menlo,monospace;background:none;border:1px solid #e8e2d0;color:#e8e2d0;padding:9px 18px;margin:0 7px;cursor:pointer;text-decoration:none;display:inline-block}#pause button:hover,#pause a:hover{background:#e8e2d0;color:#000}</style>
 <canvas id="gl" aria-label="FINAL CUT finale: the director has stepped off the page into 3D, facing the fallen god's eye."></canvas>
 <canvas id="hud" aria-hidden="true"></canvas>
 <script src="../common.js"></script>
@@ -283,12 +288,17 @@ function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
 addEventListener('mousemove', (e) => { if (document.pointerLockElement) { S.cy -= e.movementX * 0.0026; S.cp = Math.max(-0.45, Math.min(0.75, S.cp - e.movementY * 0.0022)); } else if (e.buttons) mdx += e.movementX; });
-addEventListener('mousedown', (e) => { if (!document.pointerLockElement && e.button === 0) { cv.requestPointerLock && cv.requestPointerLock(); return; } if (e.button === 0) keys.fire = true; if (e.button === 2) { S.lock = !S.lock; if (!S.lock) S.cy = Math.atan2(S.f[0], S.f[2]); } });
+addEventListener('mousedown', (e) => { if (S.paused) return; if (!document.pointerLockElement && e.button === 0) { cv.requestPointerLock && cv.requestPointerLock(); return; } if (e.button === 0) keys.fire = true; if (e.button === 2) { S.lock = !S.lock; if (!S.lock) S.cy = Math.atan2(S.f[0], S.f[2]); } });
 addEventListener('mouseup', (e) => { if (e.button === 0) keys.fire = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { S.wpn = (S.wpn + (e.deltaY > 0 ? 1 : 3)) % 4; });
 reset();
-addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if (k === 'l' || k === 'tab') { e.preventDefault(); S.lock = !S.lock; S.cy = Math.atan2(S.f[0], S.f[2]); } if (k === 'f') keys.fire = true; if (k === ' ' && !e.repeat) keys.tap = true; if ('1234'.includes(k) && k) S.wpn = +k - 1; if (e.key === 'Escape') location.href = '../../preview/'; });
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if (k === 'l' || k === 'tab') { e.preventDefault(); S.lock = !S.lock; S.cy = Math.atan2(S.f[0], S.f[2]); } if (k === 'f') keys.fire = true; if (k === ' ' && !e.repeat) keys.tap = true; if ('1234'.includes(k) && k) S.wpn = +k - 1; if (e.key === 'Escape' && !document.pointerLockElement) setPause(!S.paused); });
+const pauseEl = document.getElementById('pause');
+function setPause(on) { S.paused = on; pauseEl.style.display = on ? 'block' : 'none'; for (const k in keys) keys[k] = false; if (on) document.exitPointerLock && document.exitPointerLock(); else cv.requestPointerLock && cv.requestPointerLock(); }
+// the browser frees the mouse on ESC: that is the pause
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.t > 3.2 && S.php > 0 && !S.win) { S.paused = true; pauseEl.style.display = 'block'; for (const k in keys) keys[k] = false; } });
+pauseEl.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (a === 'resume') setPause(false); if (a === 'retake') { reset(); setPause(false); } });
 addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'f') keys.fire = false; });
 const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, k) => a.map((v) => v * k), len = (a) => Math.hypot(...a), nrm = (a) => mul(a, 1 / (len(a) || 1)), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -378,8 +388,9 @@ function fight(dt) {
   // ---- the spike wall ----
   if (p.r > S.arenaR - 0.7) { p.r = S.arenaR - 0.7; if (S.arenaR < 18.8) { hurtMe(12); p.vy = Math.max(p.vy, 5); } }
   // ---- reel pickups ----
-  if ((S.pickT -= dt) <= 0) { S.pickT = 10; if (S.picks.length < 2) { const a = Math.random() * 6.283, r = 8 + Math.random() * Math.min(7, S.arenaR - 9); S.picks.push({ p: [Math.cos(a) * r, 0.4, Math.sin(a) * r], n: 3 }); } }
-  S.picks = S.picks.filter((k) => { if (Math.hypot(P[0] - k.p[0], P[2] - k.p[2]) < 1.2 && p.y < 1.5) { S.reels = Math.min(8, S.reels + k.n); sfx('pick'); S.pops.push({ p: [...k.p], v: 0, txt: `+${k.n} REELS`, t: 0 }); return false; } return true; });
+  if ((S.pickT -= dt) <= 0) { S.pickT = 10; if (S.picks.length < 2) { const a = Math.random() * 6.283, r = 8 + Math.random() * Math.min(7, S.arenaR - 9); S.picks.push({ p: [Math.cos(a) * r, 0.4, Math.sin(a) * r], n: 3 }); spark(S.picks[S.picks.length - 1].p, [3.6, 1.6, 0.4], 12, 4); sfx('pick'); } }
+  for (const k of S.picks) { k.t = (k.t || 0) + dt; if (k.gone !== undefined) k.gone += dt; }
+  S.picks = S.picks.filter((k) => { if (k.gone !== undefined) return k.gone < 0.35; if (Math.hypot(P[0] - k.p[0], P[2] - k.p[2]) < 1.2 && p.y < 1.5) { S.reels = Math.min(8, S.reels + k.n); sfx('pick'); S.pops.push({ p: [...k.p], v: 0, txt: `+${k.n} REELS`, t: 0 }); spark(k.p, [3.6, 1.6, 0.4], 12, 4); k.gone = 0; return true; } return true; });
   // ---- walking through a portal ----
   for (const [a, b] of [[PA, PB], [PB, PA]]) if (a && b && S.ptCool <= 0 && Math.hypot(P[0] - a.p[0], P[2] - a.p[2]) < 1.1 && p.y < 3) {
     const yaw = portalYaw(a, b), out = [S.face[0] * Math.cos(yaw) + S.face[2] * Math.sin(yaw), 0, -S.face[0] * Math.sin(yaw) + S.face[2] * Math.cos(yaw)], np = add([b.p[0], 0, b.p[2]], mul(out, 1.5)); S.face = out; S.faceT = out; p.th = Math.atan2(np[2], np[0]); p.r = Math.max(6.5, Math.min(18.5, Math.hypot(np[0], np[2]))); S.ptCool = 0.9; sfx('warp'); spark(b.p, [3, 1, 3.6], 14, 5); break; }
@@ -438,7 +449,7 @@ function drawFight(mu, one) {
   if (B.nodes) for (const n of B.nodes) if (n.hp > 0) { const q = nodePos(n), k = 1 + 0.12 * Math.sin(S.t * 6 + n.i); draw(SPH, orient(q, [0, 0, 1], [0.5 * k, 0.5 * k, 0.5 * k]), [4, 2.2, 0.5]); }
   if (B.guard > 0) { const q = add(S.eye, mul(B.gdir, ER * 1.12)); draw(RING, orient(q, B.gdir, [ER * 0.75, ER * 0.75, 1]), [2.6, 2.6, 2.8]); }   // a ward ring over its front while it guards
   if (S.arenaR < 18.85) for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, h = 2.4 + 0.8 * Math.sin(i * 2.3); draw(CONE, orient([Math.cos(a) * S.arenaR, -0.1, Math.sin(a) * S.arenaR], [0, 1, 0], [0.55, 0.55, h]), [0.35, 0.05, 0.07]); }
-  if (GUNS) for (const k of S.picks) { tint([1, 1, 1]); one(M4.mul(M4.mul(M4.T(k.p[0], k.p[1] + 0.15 * Math.sin(S.t * 3), k.p[2]), M4.Ry(S.t * 2)), [1.6, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 1]), GUNS.vao, ...GUNS.range.reelWheel); draw(DISC, orient([k.p[0], 0.02, k.p[2]], [0, 1, 0], [0.8, 0.8, 1]), [3.6, 1.6, 0.4]); }
+  if (GUNS) for (const k of S.picks) { const ks = Math.min(1, (k.t || 0) / 0.35) * (k.gone !== undefined ? 1 - k.gone / 0.35 : 1), sz = 1.6 * ks * (1 + 0.25 * Math.sin(Math.PI * Math.min(1, (k.gone ?? k.t ?? 1) / 0.35))); tint([1, 1, 1]); one(M4.mul(M4.mul(M4.T(k.p[0], k.p[1] + 0.15 * Math.sin(S.t * 3), k.p[2]), M4.Ry(S.t * 2 + (k.gone ?? 0) * 20)), [sz, 0, 0, 0, 0, sz, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1]), GUNS.vao, ...GUNS.range.reelWheel); draw(DISC, orient([k.p[0], 0.02, k.p[2]], [0, 1, 0], [0.8 * ks, 0.8 * ks, 1]), [3.6, 1.6, 0.4]); }
   for (const s of S.spikes) if (s.t < 0.9) { const k = 0.6 + 0.4 * Math.sin(s.t * 30); draw(DISC, orient([s.x, 0.02, s.z], [0, 1, 0], [1.0 * k, 1.0 * k, 1]), [3, 0.3, 0.25]); }
   S.portals.forEach((q, i) => { if (!q) return; const open = Math.min(1, q.t * 4), both = S.portals[0] && S.portals[1], c = i ? [1.6, 1.4, 4] : [3.6, 1, 3.6];   // A magenta, B violet
     draw(RING, orient(q.p, q.n, [1.25 * open, 1.85 * open, 1.4]), both ? c : mul(c, 0.5));
@@ -468,13 +479,13 @@ function update(dt) {
     const J = keys[' '], press = (J && !p.held) || keys.tap; p.held = J; keys.tap = false;   // tap: caught even if pressed and released within one frame
     if (press && p.ground) { p.vy = 9; p.ground = false; }   // one jump, like the Ben 10 game; the jetpack does the rest, while its fuel lasts
     p.holdT = J ? p.holdT + dt : 0; p.jet = J && !p.ground && p.holdT > 0.18 && p.fuel > 0 && p.y < JET_CEIL ? 1 : 0;
-    if (p.jet) { p.vy = Math.min(p.vy + 34 * dt, 6); p.fuel -= dt / 1.6; } else if (p.ground) p.fuel = Math.min(1, p.fuel + dt * 0.45);
+    if (p.jet) { p.vy = Math.min(p.vy + 34 * dt, 6); p.fuel -= dt / 1.6; p.jetOff = 0; } else if ((p.jetOff = (p.jetOff || 0) + dt) > 0.35) p.fuel = Math.min(1, p.fuel + dt * (p.ground ? 0.55 : 0.3));   // off the throttle it refills: slower in the air, so you can't hover forever
     if (p.y > JET_CEIL && p.vy > 0) p.vy *= 0.8;
   } else { S.faceT = toE; p.jet = 0; }
   { const ft = S.faceT || toE, m = mix(S.face, ft, Math.min(1, dt * 12)); S.face = len(m) > 0.05 ? nrm(m) : ft; }   // turn smoothly toward where he runs
   if (p.out) { const air = !p.ground, vy0 = p.vy; p.vy -= 22 * dt; p.y += p.vy * dt;
     if (p.y <= 0) { p.y = 0; p.vy = 0; if (air) { p.ground = true; if (vy0 < -6) { p.land = 0.2; sfx('thump'); } } } else p.ground = false; }
-  p.land -= dt; p.run += ((moving && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.carry += ((moving && S.fireT <= 0 && !S.portrait ? 1 : 0) - p.carry) * Math.min(1, dt * 8); p.ph += dt * 11 * p.run;
+  p.land -= dt; p.run += ((moving && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.carry += ((((moving && S.fireT <= 0) || p.roll > 0) && !S.portrait ? 1 : 0) - p.carry) * Math.min(1, dt * 8); p.ph += dt * 11 * p.run;
   // the god's eye rolls to follow you; it blinks
   const me = add(pos(p), [0, 1.5, 0]), eye = [EYE[0], EYE[1] + Math.sin(S.t * 0.8) * 0.25, EYE[2]];
   if (!(S.boss.guard > 0)) S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;   // guarding, it holds its stare: get round the side
@@ -570,15 +581,15 @@ function render(dt) {
     const c = S.lock ? proj(S.target) : [V.W / 2, V.H / 2];   // the crosshair; locked, a reticle on the pupil
     if (c) { g.strokeStyle = S.lock ? '#ff5a4a' : BONE; g.lineWidth = 1.5; g.beginPath(); g.arc(c[0], c[1], S.lock ? 16 : 7, 0, Math.PI * 2); g.moveTo(c[0] - 12, c[1]); g.lineTo(c[0] - 4, c[1]); g.moveTo(c[0] + 4, c[1]); g.lineTo(c[0] + 12, c[1]); g.stroke(); }
     for (const q of S.pops) { const s = proj(q.p); if (s) txt(g, q.txt || (q.crit ? `${Math.round(q.v)}!` : `${Math.round(q.v)}`), s[0], s[1] - q.t * 40, q.txt ? '#ffd86a' : q.crit ? '#ff5a4a' : BONE, q.crit || q.txt ? 16 : 12, 'center'); }
-    if (!document.pointerLockElement && !S.win && S.php > 0) txt(g, 'CLICK TO TAKE THE CAMERA (mouse look)', V.W / 2, V.H / 2 + 60, '#888', 12, 'center');
+    if (!document.pointerLockElement && !S.win && S.php > 0 && !S.paused) txt(g, 'CLICK TO START · mouse locks to the camera · ESC pauses', V.W / 2, V.H / 2 + 60, '#888', 12, 'center');
     if (S.win) txt(g, "THAT'S A WRAP.", V.W / 2, V.H * 0.4, BONE, 34, 'center');
     if (S.php <= 0) { txt(g, 'CUT!', V.W / 2, V.H * 0.4, BLOOD, 40, 'center'); txt(g, 'R to go again: take two', V.W / 2, V.H * 0.4 + 40, BONE, 14, 'center'); }
   }
-  if (S.t > 3.2) txt(g, 'mouse look · LMB/F fire · RMB/L lock on · wheel/1-4 weapon · WASD run · SHIFT roll · SPACE jump, hold = jetpack (fuel) · G ASCII · C front view · R restart · ESC leave', V.W / 2, V.H - 22, SAND, 11, 'center');
+  if (S.t > 3.2) txt(g, 'mouse look · LMB/F fire · RMB/L lock on · wheel/1-4 weapon · WASD run · SHIFT roll · SPACE jump, hold = jetpack (fuel) · G ASCII · C front view · R restart · ESC pause', V.W / 2, V.H - 22, SAND, 11, 'center');
   if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
-(function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(Math.min(dt, 0.033)); render(dt); requestAnimationFrame(loop); })(last);
+(function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused) update(Math.min(dt, 0.033)); render(S.paused ? 0 : dt); requestAnimationFrame(loop); })(last);
 window.FINALE = { state: () => S, mesh: () => MESH, pose, guns: () => GUNS, pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
 })();
 </script>

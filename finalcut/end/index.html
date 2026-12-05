@@ -5,7 +5,8 @@
 #links{position:fixed;left:0;right:0;bottom:22px;text-align:center;font:13px Menlo,monospace;opacity:0;transition:opacity 1.5s;z-index:2}
 #links a{color:#d8c9b0;margin:0 14px}</style></head><body>
 <canvas id="c" aria-label="FINAL CUT: the director's replay of your final fight, then the credits."></canvas>
-<p id="links"><a href="../../preview/">back to the portfolio</a><a href="../">play again from Reel 1</a></p>
+<p id="links"><span style="color:#888">play any reel again:</span><a href="../">REEL 1</a><a href="../reel2/">REEL 2</a><a href="../reel3/">REEL 3</a><a href="../finale/">THE FINALE</a><br><br><a href="../../preview/">back to the portfolio</a></p>
+<p id="skip" style="position:fixed;right:22px;top:20px;font:12px Menlo,monospace;color:#777;z-index:2;margin:0">SPACE / CLICK: skip ›</p>
 <script src="../common.js"></script>
 <script>
 // FINAL CUT · THE END. Your Reel 3 fight plays back as an ASCII "director's replay" at double speed, then the real credits roll.
@@ -60,7 +61,9 @@ function credits(g, W, H, t) {
   }
 }
 requestAnimationFrame(frame);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') location.href = '../../preview/'; if (e.key === ' ') t0 -= 5000; });   // space skips ahead
+const skip = () => { t0 -= 1e7; document.getElementById('skip').style.display = 'none'; };   // straight to the last shot and the reel select
+addEventListener('keydown', (e) => { if (e.key === 'Escape') location.href = '../../preview/'; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); skip(); } });
+addEventListener('click', (e) => { if (e.target.tagName !== 'A') skip(); });
 })();
 </script>
 </body></html>
