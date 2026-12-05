@@ -7,152 +7,253 @@
 <canvas id="hud" aria-hidden="true"></canvas>
 <script src="../common.js"></script>
 <script>
-// FINAL CUT · OFF THE PAGE. The god tore through the page; you followed it out. Everything is 3D now:
-// the eye, the arena, the torn page hanging in space, and you, the pixel-art director extruded into voxels.
-// One GPU pass ray-traces it all. The world is drawn as ASCII; you stay pixel art (anything you control is pixel art).
+// FINAL CUT · OFF THE PAGE. The god tore through the page and you followed it into 3D.
+// Built the way Curse of Stillness is: one WebGL2 ray marcher at full resolution over signed-distance shapes
+// (the director is modelled from capsules and ellipsoids, not sprites), soft shadows, ambient occlusion, fog,
+// procedural stone, then an optional ASCII overlay pass (G cycles off / subtle / strong).
 (() => {
-const { ANSI, BONE, BLOOD, SAND, txt, sfx } = FC;
-const VS = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
-const FS = `precision highp float;
-uniform vec2 uRes, uCell; uniform float uDpr, uT, uER, uOpen, uHit, uFace, uVox, uTear;
-uniform vec3 uCam, uTgt, uEye, uG, uP, uPR, uPage, uPageN; uniform sampler2D uSpr, uGlyph;
-uniform vec3 LIGHT;   // the key light rides behind the camera, like a stage light behind the audience
-const float FLOOR_R = 22.0, PAGE_W = 7.0, PAGE_H = 4.0;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec3 ray(vec2 px, vec2 S) { vec3 f = normalize(uTgt - uCam), r = normalize(cross(f, vec3(0.0, 1.0, 0.0))), u = cross(r, f);
-  return normalize(f * 1.6 + r * (px.x - S.x * 0.5) / (S.y * 0.5) + u * (S.y * 0.5 - px.y) / (S.y * 0.5)); }
-float iSphere(vec3 ro, vec3 rd, vec3 c, float r) { vec3 oc = ro - c; float b = dot(oc, rd), h = b * b - dot(oc, oc) + r * r; return h < 0.0 ? -1.0 : -b - sqrt(h); }
-vec2 pageUV(vec3 q) { vec3 ux = normalize(cross(vec3(0.0, 1.0, 0.0), uPageN)); return vec2(dot(q, ux), q.y); }
-float iPage(vec3 ro, vec3 rd) { float dn = dot(rd, uPageN); if (abs(dn) < 1e-4) return -1.0; float t = dot(uPage - ro, uPageN) / dn; if (t < 0.0) return -1.0;
-  vec2 uv = pageUV(ro + rd * t - uPage); if (abs(uv.x) > PAGE_W || abs(uv.y) > PAGE_H || length(uv) < uTear) return -1.0; return t; }
-float iFloor(vec3 ro, vec3 rd) { if (rd.y >= 0.0) return -1.0; float t = -ro.y / rd.y; return length((ro + rd * t).xz) < FLOOR_R ? t : -1.0; }
-// the nearest piece of world along a ray: 1 eye, 2 floor, 3 page
-float world(vec3 ro, vec3 rd, out float id) { float t = 1e9; id = 0.0; float a = iSphere(ro, rd, uEye, uER); if (a > 0.0) { t = a; id = 1.0; }
-  a = iFloor(ro, rd); if (a > 0.0 && a < t) { t = a; id = 2.0; } a = iPage(ro, rd); if (a > 0.0 && a < t) { t = a; id = 3.0; } return id > 0.0 ? t : -1.0; }
-vec4 shade(vec3 ro, vec3 rd) {
-  float id, t = world(ro, rd, id); vec3 P = ro + rd * t, col;
-  if (id == 0.0) { float s = step(0.996, hash(floor(rd.xy * 90.0 + rd.z * 31.0))); return vec4(vec3(0.85, 0.8, 0.75), s * 0.35); }   // the void, with a few stars
-  vec3 L = normalize(LIGHT - P);
-  if (id == 1.0) {   // the eye: the same anatomy as before, now with a real world around it
-    vec3 N = (P - uEye) / uER; float lidY = uOpen * 0.62 * sqrt(max(0.0, 1.0 - N.x * N.x));
-    if (abs(N.y) > lidY) { col = vec3(0.7, 0.2, 0.2) * (0.75 + 0.25 * sin(N.y * 60.0)); if (abs(N.y) - lidY < 0.04) col = vec3(0.08, 0.03, 0.03); }
-    else { float cg = dot(N, uG); vec3 ax = normalize(cross(uG, vec3(0.0, 1.0, 0.0001))), ay = cross(uG, ax); float ang = atan(dot(N, ay), dot(N, ax));
-      if (cg > 0.975) col = vec3(0.02) + vec3(0.7) * step(0.993, dot(reflect(-L, N), -rd));
-      else if (cg > 0.9) col = vec3(1.0, 0.2, 0.2) * (0.6 + 0.6 * (0.55 + 0.45 * sin(ang * 34.0 + hash(vec2(floor(ang * 34.0), 1.0)) * 3.0)));
-      else col = mix(vec3(0.93, 0.9, 0.84), vec3(0.85, 0.1, 0.12), pow(abs(sin(ang * 11.0 + sin(cg * 18.0) * 1.2)), 60.0) * smoothstep(0.55, -0.4, cg)); }
-    col *= 0.3 + 0.95 * max(dot(N, L), 0.0); col = mix(col, vec3(1.0), uHit);
-  } else if (id == 2.0) {   // the arena: a ring of stage floor, rings and spokes, shadows of you and the god
-    float r = length(P.xz), a = atan(P.z, P.x), line = max(step(0.93, fract(r * 0.5)), step(0.96, fract(a / 6.2832 * 24.0)));
-    col = mix(vec3(0.5, 0.42, 0.34) * 0.35, vec3(0.85, 0.75, 0.6) * 0.6, line);
-    if (length(P.xz - uEye.xz) < uER * 0.85) col *= 0.35; if (length(P.xz - uP.xz) < 0.45) col *= 0.25; if (r > FLOOR_R - 0.6) col = vec3(0.7, 0.12, 0.14) * 0.6;
-  } else {   // the page you came from, hanging in space: lines of text, a burnt tear where the god broke through
-    vec2 uv = pageUV(P - uPage); float row = floor(uv.y / 0.42), txt = step(fract(uv.y / 0.42), 0.45) * step(0.3, hash(vec2(row, floor(uv.x * 1.6)))) * step(abs(uv.x), PAGE_W - 0.6);
-    col = mix(vec3(0.18, 0.16, 0.14), vec3(0.85, 0.8, 0.72) * 0.75, txt); if (uv.y > PAGE_H - 1.0 && abs(uv.x) < 4.0) col = vec3(0.85, 0.8, 0.72) * 0.9;
-    float e = length(uv) - uTear; if (e < 0.35) col = mix(vec3(0.95, 0.35, 0.1), vec3(0.6, 0.08, 0.08), e / 0.35);
-    if (dot(rd, uPageN) > 0.0) col *= 0.55;   // from inside the arena you see the back of the page
-  }
-  return vec4(col, clamp(dot(col, vec3(0.3, 0.59, 0.11)), 0.0, 1.0));
+const { BONE, BLOOD, SAND, txt, sfx } = FC;
+const VS = `#version 300 es
+in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
+const SCENE = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uT, uER, uOpen, uTear, uPh, uRun, uAir, uJet, uSq, uBlink, uHit;
+uniform vec3 uCam, uFwd, uRight, uUp, uE, uG, uP, uF, uAim, uPage, uPageN, uBeret;
+out vec4 o;
+const vec3 KEY = normalize(vec3(.35, .8, .45));
+const float FLOOR_R = 20.;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= .5; } return s; }
+float sdCap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h) - r; }
+float sdEll(vec3 p, vec3 r) { float k0 = length(p / r), k1 = length(p / (r * r)); return k0 * (k0 - 1.) / k1; }
+float sdBox(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
+float sdRoundCone(vec3 p, float r1, float r2, float h) { vec2 q = vec2(length(p.xz), p.y); float b = (r1 - r2) / h, a = sqrt(1. - b * b), k = dot(q, vec2(-b, a));
+  if (k < 0.) return length(q) - r1; if (k > a * h) return length(q - vec2(0., h)) - r2; return dot(q, vec2(a, b)) - r1; }
+float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+void U(inout vec2 r, float d, float m) { if (d < r.x) r = vec2(d, m); }
+vec3 toLocal(vec3 p) { vec3 d = p - uP, R = vec3(-uF.z, 0., uF.x); return vec3(dot(d, uF), d.y / uSq, dot(d, R)); }   // x forward, y up, z right
+
+// ---------- the director, modelled: boots, trousers, the long coat, white shirt, red scarf, beret, jetpack, an aiming arm ----------
+vec2 director(vec3 p) {
+  vec3 q = toLocal(p); vec2 r = vec2(1e9, 0.);
+  if (length(q - vec3(0, .9, 0)) > 1.4) return vec2(length(q - vec3(0, .9, 0)) - 1.2, 0.);
+  float sw = sin(uPh) * .55 * uRun;
+  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1., s2 = sw * s;
+    vec3 hip = vec3(0, .9, s * .1), kn = vec3(s2 * .32 + .06, .5, s * .11), ft = vec3(s2 * .3, .1, s * .11);
+    if (uAir > .5) { kn = vec3(.2 + s * .06, .58, s * .12); ft = vec3(.02 - s * .08, .25, s * .12); }
+    U(r, min(sdCap(q, hip, kn, .075), sdCap(q, kn, ft, .066)), 15.);
+    U(r, sdBox(q - ft - vec3(.05, -.04, 0), vec3(.11, .05, .06)) - .02, 16.); }
+  float coat = smin(sdEll(q - vec3(0, 1.17, 0), vec3(.16, .25, .2)), sdRoundCone(q - vec3(0, .58, 0), .22, .17, .5), .06);
+  coat = max(coat, -sdBox(q - vec3(.25, .78, 0), vec3(.1, .2, .05)));   // open at the front below the waist
+  U(r, coat, 10.);
+  U(r, sdCap(q, vec3(.01, 1.36, 0), vec3(.02, 1.48, 0), .05), 12.);
+  U(r, sdEll(q - vec3(.02, 1.58, 0), vec3(.115, .13, .11)), 12.);
+  // beret: a soft disc, pulled to one side, with its little stalk
+  vec3 bq = q - vec3(-.015, 1.69, .03); bq.y -= bq.z * .18;
+  U(r, min(sdEll(bq, vec3(.17, .05, .165)), length(q - vec3(-.02, 1.75, .04)) - .022), 13.);
+  // scarf: wrapped at the collar, the long end streaming behind
+  U(r, length(vec2(length(q.xz * vec2(1., .9)) - .12, q.y - 1.43)) - .048, 14.);
+  vec3 s0 = vec3(-.13, 1.42, .05); float stream = .25 + .6 * max(uRun, uAir);
+  for (int k = 0; k < 4; k++) { float fk = float(k), fl = sin(uT * 7. - fk * 1.3) * (.03 + stream * .07);
+    vec3 dir = normalize(mix(vec3(-.2, -1., 0.), vec3(-1., .05 + fk * .05, 0.), stream) + vec3(0, fl, fl));
+    vec3 s1 = s0 + dir * .17; U(r, sdCap(q, s0, s1, .038), 14.); s0 = s1; }
+  // jetpack on the back: the tank, two nozzles, a yellow running light
+  U(r, sdBox(q - vec3(-.26, 1.16, 0), vec3(.07, .17, .14)) - .03, 17.);
+  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1.; U(r, sdCap(q, vec3(-.28, .98, s * .08), vec3(-.28, .88, s * .08), .045), 17.); }
+  U(r, length(q - vec3(-.335, 1.25, .1)) - .025, 18.);
+  // arms: the right one aims, the left one swings
+  vec3 aim = normalize(vec3(dot(uAim, uF), uAim.y, dot(uAim, vec3(-uF.z, 0., uF.x))));
+  vec3 shR = vec3(0, 1.36, .24), elR = shR + aim * .28 + vec3(0, -.04, .02), hdR = shR + aim * .55;
+  vec3 shL = vec3(0, 1.36, -.24), elL = vec3(-sw * .3, 1.08, -.28), hdL = vec3(-sw * .25 + .05, .84, -.28);
+  U(r, min(min(sdCap(q, shR, elR, .058), sdCap(q, elR, hdR, .05)), min(sdCap(q, shL, elL, .058), sdCap(q, elL, hdL, .05))), 10.);
+  U(r, min(length(q - hdR) - .05, length(q - hdL) - .05), 12.);
+  // the weapon in hand: a stubby bone-white pen-gun, gold nib
+  U(r, sdCap(q, hdR - aim * .04, hdR + aim * .28, .04), 19.); U(r, length(q - hdR - aim * .32) - .028, 18.);
+  return r;
 }
-// you: the 12x14 sprite extruded three voxels deep, walked through cell by cell
-float iVox(vec3 ro, vec3 rd, out vec3 colOut, out vec3 nrm) {
-  vec3 U = vec3(0.0, 1.0, 0.0), R = uPR, N = cross(R, U), o = ro - uP;
-  vec3 lo = vec3(dot(o, R), dot(o, U), dot(o, N)) / uVox + vec3(6.0, 0.0, 1.5), ld = vec3(dot(rd, R), dot(rd, U), dot(rd, N)) / uVox;
-  vec3 inv = 1.0 / ld, t0 = -lo * inv, t1 = (vec3(12.0, 14.0, 3.0) - lo) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
-  float tn = max(max(tmin.x, tmin.y), tmin.z), tf = min(min(tmax.x, tmax.y), tmax.z); if (tn > tf || tf < 0.0) return -1.0;
-  float t = max(tn, 0.0); vec3 c = clamp(floor(lo + ld * (t + 1e-4)), vec3(0.0), vec3(11.0, 13.0, 2.0)), st = sign(ld), tD = abs(inv), tN = (c + max(st, 0.0) - lo) * inv;
-  vec3 nl = -st * vec3(tn == tmin.x ? 1.0 : 0.0, tn == tmin.y ? 1.0 : 0.0, tn == tmin.z ? 1.0 : 0.0);
-  for (int i = 0; i < 40; i++) {
-    if (c.x < 0.0 || c.y < 0.0 || c.z < 0.0 || c.x > 11.0 || c.y > 13.0 || c.z > 2.0) return -1.0;
-    vec4 s = texture2D(uSpr, vec2(((uFace > 0.0 ? c.x : 11.0 - c.x) + 0.5) / 12.0, (13.0 - c.y + 0.5) / 14.0));
-    if (s.a > 0.5) { colOut = s.rgb; nrm = R * nl.x + U * nl.y + N * nl.z; return t; }
-    if (tN.x < tN.y && tN.x < tN.z) { t = tN.x; tN.x += tD.x; c.x += st.x; nl = vec3(-st.x, 0.0, 0.0); }
-    else if (tN.y < tN.z) { t = tN.y; tN.y += tD.y; c.y += st.y; nl = vec3(0.0, -st.y, 0.0); }
-    else { t = tN.z; tN.z += tD.z; c.z += st.z; nl = vec3(0.0, 0.0, -st.z); }
-  }
-  return -1.0;
+// ---------- the god: one eye, wet, lidded, rooted to the stage by veined tendrils ----------
+vec2 god(vec3 p) {
+  vec3 e = p - uE; vec2 r = vec2(1e9, 0.);
+  U(r, length(e) - uER, 3.);
+  float shell = abs(length(e) - uER * 1.025) - uER * .035, cut = abs(e.y + .02 * uER) - uOpen * .5 * uER;
+  U(r, max(shell, -cut), 4.);
+  for (int i = 0; i < 9; i++) { float a = float(i) / 9. * 6.283 + .4, w = sin(uT * .9 + float(i) * 1.7) * .5;
+    vec3 a0 = uE + vec3(cos(a) * uER * .55, -uER * .75, sin(a) * uER * .55), a2 = vec3(cos(a) * uER * 2.2, 0., sin(a) * uER * 2.2);
+    vec3 a1 = mix(a0, a2, .5) + vec3(cos(a + 1.) * w, -.2, sin(a + 1.) * w);
+    U(r, min(sdCap(p, a0, a1, .2), sdCap(p, a1, a2, .09)), 5.); }
+  return r;
+}
+vec2 map(vec3 p) {
+  vec2 r = director(p);
+  vec3 e = p - uE; if (length(e) < uER * 3.) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, length(e) - uER * 2.6, 0.);
+  U(r, max(abs(p.y + .4) - .4, length(p.xz) - FLOOR_R), 1.);   // the stage
+  vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec3 pl = vec3(dot(d, ux), d.y, dot(d, uPageN));
+  U(r, max(sdBox(pl, vec3(7., 4., .03)), -(length(pl.xy) - uTear)), 2.);   // the torn page, hanging in space
+  return r;
+}
+vec3 normal(vec3 p) { vec2 k = vec2(1, -1) * .0015;
+  return normalize(k.xyy * map(p + k.xyy).x + k.yyx * map(p + k.yyx).x + k.yxy * map(p + k.yxy).x + k.xxx * map(p + k.xxx).x); }
+float softShadow(vec3 p, vec3 l) { float s = 1., t = .04; for (int i = 0; i < 40; i++) { float h = map(p + l * t).x; s = min(s, 10. * h / t); t += clamp(h, .03, .6); if (s < .01 || t > 30.) break; } return clamp(s, 0., 1.); }
+float ao(vec3 p, vec3 n) { float o = 0., w = 1.; for (int i = 1; i <= 5; i++) { float h = .05 + .12 * float(i); o += (h - map(p + n * h).x) * w; w *= .6; } return clamp(1. - 1.6 * o, 0., 1.); }
+vec3 sky(vec3 rd) {   // a noir night: deep blue-black, a pale moon behind the key light, a red bloom where the god is
+  vec3 c = mix(vec3(.006, .006, .01), vec3(.02, .022, .04), pow(max(rd.y, 0.), .6));
+  c += vec3(.9, .92, 1.) * smoothstep(.9992, .9996, dot(rd, KEY)) + vec3(.2, .22, .3) * pow(max(dot(rd, KEY), 0.), 40.);
+  c += vec3(.5, .04, .05) * pow(max(dot(rd, normalize(uE - uCam)), 0.), 16.) * .35;
+  if (rd.y > 0.) c += vec3(step(.9975, hash(floor(rd.xz / (rd.y + .3) * 220.)))) * .6;
+  return c;
+}
+vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
+  spec = .04; emit = vec3(0);
+  if (m == 1.) {   // flagstones, after Curse of Stillness's stone: joints, per-stone tint, a ring of red runes at the edge
+    vec2 uv = p.xz * .55; float row = floor(uv.y); uv.x += mod(row, 2.) * .5; vec2 id = floor(uv), f = fract(uv);
+    float e = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)), mortar = 1. - smoothstep(.02, .05, e);
+    vec3 c = vec3(.2, .19, .18) * (.8 + .3 * hash(id + 7.)) * (.9 + .15 * vnoise(p.xz * 6.));
+    c = mix(c, vec3(.12, .11, .1), mortar); float rr = length(p.xz);
+    if (rr > FLOOR_R - 1.4 && rr < FLOOR_R - .6) { float a = atan(p.z, p.x) * 18.; if (fract(a) < .5 && abs(fract(rr * 2.) - .5) < .3) emit = vec3(.6, .06, .06) * .6; }
+    return c; }
+  if (m == 2.) {   // the page: paper, lines of text, burnt edges round the tear
+    vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec2 uv = vec2(dot(d, ux), d.y);
+    float row = floor(uv.y / .45), line = step(fract(uv.y / .45), .4) * step(.3, hash(vec2(row, floor(uv.x * 1.7)))) * step(abs(uv.x), 6.4) * step(uv.y, 3.);
+    vec3 c = mix(vec3(.82, .78, .7), vec3(.12, .1, .09), line); if (uv.y > 3.1 && abs(uv.x) < 4.) c = vec3(.15, .12, .1);
+    float b = length(uv) - uTear; if (b < .5) { c *= smoothstep(0., .5, b) * .8 + .2; emit = vec3(1., .4, .1) * (1. - smoothstep(0., .25, b)) * 1.5; }
+    return c; }
+  if (m == 3.) {   // the eyeball: wet, veined, its iris and pupil turning to find you
+    vec3 N = normalize(p - uE); float cg = dot(N, uG); vec3 ax = normalize(cross(uG, vec3(0, 1, .001))), ay = cross(uG, ax); float ang = atan(dot(N, ay), dot(N, ax));
+    spec = .6; if (cg > .975) return vec3(.01);
+    if (cg > .9) { float st = .55 + .45 * sin(ang * 34. + hash(vec2(floor(ang * 34.), 1.)) * 3.); emit = vec3(.5, .04, .03) * st * (.4 + uHit); return vec3(.75, .1, .08) * (.5 + .6 * st) * mix(1., .4, smoothstep(.9, .975, cg)); }
+    float vein = pow(abs(sin(ang * 11. + sin(cg * 18.) * 1.2)), 50.) * smoothstep(.6, -.3, cg) + fbm(N.xy * 9.) * .25 * smoothstep(.5, -.5, cg);
+    return mix(vec3(.88, .84, .78), vec3(.6, .05, .06), clamp(vein, 0., 1.)) + vec3(uHit); }
+  if (m == 4.) { spec = .15; return vec3(.32, .07, .08) * (.7 + .4 * fbm(p.xz * 3. + p.y * 4.)); }   // eyelids: folded, flushed skin
+  if (m == 5.) { spec = .25; return vec3(.18, .03, .04) * (.8 + .4 * vnoise(vec2(p.y * 8., atan(p.z, p.x) * 6.))); }   // tendrils
+  vec3 q = toLocal(p);
+  if (m == 10.) { if (q.x > .1 && abs(q.z) < .05 && q.y > .85 && q.y < 1.35) return vec3(.85, .8, .72); return vec3(.09, .1, .16); }   // coat, white shirt down the front
+  if (m == 12.) { if (q.x > .07 && abs(q.y - 1.585) < .022 * (1. - uBlink) + .003 && abs(abs(q.z) - .045) < .018) return vec3(.02); return vec3(.42, .26, .17); }   // skin and eyes
+  if (m == 13.) return uBeret;
+  if (m == 14.) return vec3(.7, .07, .09);
+  if (m == 15.) return vec3(.11, .11, .15);
+  if (m == 16.) return vec3(.04);
+  if (m == 17.) { spec = .5; return vec3(.38, .4, .44); }
+  if (m == 18.) { emit = vec3(1., .8, .2) * 2.; return vec3(1., .8, .2); }
+  if (m == 19.) { spec = .4; return vec3(.85, .8, .7); }
+  return vec3(.5);
 }
 void main() {
-  vec2 S = uRes / uDpr, css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr, cell = floor(css / uCell), lc = (css - cell * uCell) / uCell;
-  vec3 rp = ray(css, S), vc, vn; float tv = iVox(uCam, rp, vc, vn), idp, tw = world(uCam, rp, idp);
-  if (tv > 0.0 && (tw < 0.0 || tv < tw)) { vec3 Pv = uCam + rp * tv; gl_FragColor = vec4(vc * (0.45 + 0.75 * max(dot(vn, normalize(LIGHT - Pv)), 0.0)), 1.0); return; }
-  vec4 s = shade(uCam, ray((cell + 0.5) * uCell, S));
-  float idx = floor(clamp(s.a, 0.0, 0.999) * 10.0), m = texture2D(uGlyph, vec2((idx + lc.x) / 10.0, lc.y)).r;
-  gl_FragColor = vec4(mix(vec3(0.02, 0.012, 0.016), s.rgb / max(max(s.r, max(s.g, s.b)), 0.15) * (0.45 + 0.8 * s.a), m), 1.0);
+  vec2 ndc = gl_FragCoord.xy / uRes * 2. - 1.;
+  vec3 rd = normalize(uFwd * 1.5 + uRight * ndc.x * uRes.x / uRes.y + uUp * ndc.y), ro = uCam;
+  float t = .05, m = -1.; vec3 glow = vec3(0);
+  vec3 jetA = uP + vec3(0, .86 * uSq, 0) - uF * .28, jetB = jetA - vec3(0, .55, 0);
+  for (int i = 0; i < 140; i++) { vec3 p = ro + rd * t; vec2 h = map(p);
+    if (uJet > 0.) { float fd = sdCap(p, jetA, jetB, .02); glow += vec3(1., .55, .15) * .004 / (.002 + fd * fd) * uJet; }   // jetpack flame
+    if (h.x < .001 * t) { m = h.y; break; } t += h.x * .9; if (t > 90.) break; }
+  vec3 col;
+  if (m < 0.) col = sky(rd);
+  else {
+    vec3 p = ro + rd * t, n = normal(p), emit; float spec;
+    vec3 alb = albedo(m, p, n, spec, emit);
+    float sh = softShadow(p + n * .01, KEY), occ = ao(p, n);
+    vec3 Lr = uE - p; float dr = length(Lr); Lr /= dr;
+    float dif = max(dot(n, KEY), 0.) * sh, difR = max(dot(n, Lr), 0.) * 9. / (dr * dr + 2.) * (m >= 3. && m <= 5. ? .2 : 1.);
+    vec3 hv = normalize(KEY - rd); float sp = pow(max(dot(n, hv), 0.), 60.) * sh;
+    float fr = pow(1. - max(dot(n, -rd), 0.), 4.);
+    col = alb * (vec3(.6, .66, .9) * dif * .95 + vec3(1., .18, .12) * difR * 1.4 + vec3(.03, .03, .05) * occ) + vec3(.8, .85, 1.) * sp * spec + fr * vec3(.15, .1, .2) * occ + emit;
+    col = mix(col, sky(rd) * .4, 1. - exp(-t * .03));   // fog
+  }
+  col += glow; col = col / (1. + col) * 1.15; o = vec4(pow(col, vec3(1. / 2.2)), 1.);
+}`;
+const POST = `#version 300 es
+precision highp float;
+uniform sampler2D tScene, tFont; uniform vec2 uRes, uCell; uniform float uGlyph; out vec4 o;
+void main() {   // Curse of Stillness's ASCII overlay: one glyph per cell, picked by the cell's brightness, laid over the render
+  vec2 fc = gl_FragCoord.xy; vec3 c = texture(tScene, fc / uRes).rgb;
+  if (uGlyph > 0.) { vec2 cell = floor(fc / uCell); vec3 cs = texture(tScene, (cell + .5) * uCell / uRes).rgb;
+    float gi = floor(clamp(dot(cs, vec3(.3, .59, .11)), 0., .999) * 10.); vec2 l = fract(fc / uCell); l.y = 1. - l.y;
+    c *= 1. + texture(tFont, vec2((gi + l.x) / 10., l.y)).r * uGlyph - uGlyph * .35; }
+  o = vec4(c, 1.);
 }`;
 const cv = document.getElementById('gl'), hud = document.getElementById('hud'), V = FC.fit(hud);
-const gl = cv.getContext('webgl', { antialias: false });
-if (!gl) { V.g.fillStyle = '#000'; V.g.fillRect(0, 0, V.W, V.H); txt(V.g, 'this scene needs WebGL', V.W / 2, V.H / 2, BONE, 14, 'center'); return; }
-const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-const ap = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
-const U = {}; 'LIGHT uRes uCell uDpr uT uER uOpen uHit uFace uVox uTear uCam uTgt uEye uG uP uPR uPage uPageN uSpr uGlyph'.split(' ').forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
-function tex(unit, src, nearest) { gl.activeTexture(gl.TEXTURE0 + unit); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  const f = nearest ? gl.NEAREST : gl.LINEAR; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
-// glyph atlas for the ASCII world
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false });
+if (!gl) { txt(V.g, 'this scene needs WebGL2', V.W / 2, V.H / 2, BONE, 14, 'center'); return; }
+function prog(fs) { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; }
+const SC = prog(SCENE), PO = prog(POST);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const mkTex = (w, h, src) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)); return t; };
 const at = document.createElement('canvas'); at.width = 320; at.height = 56; { const x = at.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 320, 56); x.fillStyle = '#fff'; x.font = 'bold 45px Menlo,monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; ' .:-=+*#%@'.split('').forEach((c, i) => x.fillText(c, i * 32 + 16, 28)); }
-tex(1, at, false);
-// the director's sprite, redrawn each frame (pose, blink, beret) and uploaded as the voxel colours
-const sp = document.createElement('canvas'); sp.width = 48; sp.height = 56; const sg = sp.getContext('2d'); const sprTex = tex(0, sp, true);
+const fontTex = mkTex(0, 0, at);
+let fbo = gl.createFramebuffer(), sceneTex = null, fw = 0, fh = 0, RS = 0.75, msAvg = 16;   // render scale adapts to hold the frame rate, like Curse's
+const GLYPH = [0, 0.18, 0.6]; let glyph = 1;
 
 // ---------- the world ----------
-const EYE = [0, 5.2, 0], ER = 3.3, PAGE_R = 18, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
+const EYE = [0, 5.4, 0], ER = 3.2, PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
 const keys = {}; let S;
-function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, face: 1, flips: 0, held: false, holdT: 0, land: 0, out: false }, G: [0, 0, 1], cam: null, open: 0 }; }
+function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0 }; }
 reset();
-addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === ' ') e.preventDefault(); if (e.key.toLowerCase() === 'r') reset(); if (e.key === 'Escape') location.href = '../../preview/'; });
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (e.key === 'Escape') location.href = '../../preview/'; });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, k) => a.map((v) => v * k), len = (a) => Math.hypot(...a), nrm = (a) => mul(a, 1 / (len(a) || 1)), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const pos = (p) => [Math.cos(p.th) * p.r, p.y, Math.sin(p.th) * p.r];
 
 function update(dt) {
   S.t += dt; const p = S.p, intro = S.t < 3.2;
-  // the tear: you're flung off the page, out through the hole the god made
-  if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }
-  if (p.out && p.r > 12 && intro) p.r -= dt * 12;
-  if (!intro) {   // circle the god (A/D), step in and out (W/S)
-    const mv = (keys.d ? 1 : 0) - (keys.a ? 1 : 0); p.th -= mv * dt * 6 / p.r; if (mv) p.face = mv;
-    p.r = Math.max(5, Math.min(13, p.r + ((keys.s ? 1 : 0) - (keys.w ? 1 : 0)) * dt * 5));
-    // the same legs as on the page: tap jump, tap again to flip, a third time for the triple; hold for the jetpack
+  if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }   // flung out through the tear
+  if (p.out && p.r > 12 && intro) p.r -= dt * 10;
+  let mv = 0, io = 0;
+  if (!intro) {   // circle the god (A/D), step in and out (W/S); the same legs as on the page
+    mv = (keys.d ? 1 : 0) - (keys.a ? 1 : 0); io = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+    p.th -= mv * dt * 6.5 / p.r; p.r = Math.max(6.5, Math.min(15, p.r + io * dt * 5));
     const J = keys[' '], press = J && !p.held; p.held = J;
     if (press) { if (p.ground) { p.vy = 8.5; p.ground = false; } else if (p.flips < 2) { p.flips++; p.vy = p.flips === 2 ? 9.5 : 8.5; } }
-    p.holdT = J ? p.holdT + dt : 0; if (J && !p.ground && p.holdT > 0.18) p.vy += 34 * dt;
+    p.holdT = J ? p.holdT + dt : 0; p.jet = J && !p.ground && p.holdT > 0.18 ? 1 : 0; if (p.jet) p.vy += 34 * dt;
   }
   if (p.out) { const air = !p.ground, vy0 = p.vy; p.vy -= 22 * dt; p.y += p.vy * dt;
     if (p.y <= 0) { p.y = 0; p.vy = 0; if (air) { p.ground = true; p.flips = 0; if (vy0 < -6) { p.land = 0.2; sfx('thump'); } } } else p.ground = false; }
-  p.land -= dt;
-  // the god's eye rolls to follow you
-  const me = add(pos(p), [0, 0.8, 0]), eye = [EYE[0], EYE[1] + Math.sin(S.t * 0.8) * 0.3, EYE[2]];
+  p.land -= dt; p.run += (((mv || io) && p.ground ? 1 : 0) - p.run) * Math.min(1, dt * 10); p.ph += dt * 11 * p.run;
+  // the god's eye rolls to follow you; it blinks
+  const me = add(pos(p), [0, 1.5, 0]), eye = [EYE[0], EYE[1] + Math.sin(S.t * 0.8) * 0.25, EYE[2]];
   S.G = nrm(mix(S.G, nrm(sub(me, eye)), Math.min(1, dt * 4))); S.eye = eye;
-  S.open += ((S.t % 4.5 < 0.15 ? 0 : 1) - S.open) * Math.min(1, dt * 12);
-  // the camera: starts outside the page looking at it, then flies through the tear and settles behind you
-  const out = [Math.cos(p.th) * (p.r + 7.5), p.y * 0.6 + 3.4, Math.sin(p.th) * (p.r + 7.5)], look = mix(add(pos(p), [0, 1, 0]), eye, 0.45);
-  const A = [PAGE[0] + PAGEN[0] * 6, 4, PAGE[2] + PAGEN[2] * 6], k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
-  const want = { at: mix(A, out, e), to: mix(PAGE, look, e) };
-  S.cam = !S.cam || intro ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 6)), to: mix(S.cam.to, want.to, Math.min(1, dt * 6)) };
+  S.open += ((S.t % 5 < 0.18 ? 0 : 1) - S.open) * Math.min(1, dt * 14);
+  // the action camera: close behind your shoulder, locked onto the god (intro: outside the page, then through the tear)
+  const f = nrm([eye[0] - me[0], 0, eye[2] - me[2]]), right = [-f[2], 0, f[0]];
+  const follow = add(add(add(pos(p), mul(f, -4.6)), mul(right, 1.3)), [0, 2.1 + p.y * 0.5, 0]), look = mix(add(pos(p), [0, 1.4, 0]), eye, 0.45);
+  const A = add(PAGE, mul(PAGEN, 7)), k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
+  const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
+  S.cam = !S.cam || intro ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
+  S.f = f;
 }
-function render() {
-  const p = S.p, dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h);
-  sg.clearRect(0, 0, 48, 56); FC.sprite(sg, 24, 56, 1, !p.ground && p.out ? 'air' : (keys.a || keys.d) ? 'run' : 'stand', S.t, 4);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sprTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sp);
-  // the sprite's columns run along the direction you're circling, so you're seen side-on, as on the page
-  const tang = [-Math.sin(p.th), 0, Math.cos(p.th)], sq = p.land > 0 ? 1 - 0.25 * p.land / 0.2 : 1;
-  gl.uniform2f(U.uRes, w, h); gl.uniform2f(U.uCell, 7, 12); gl.uniform1f(U.uDpr, dpr); gl.uniform1f(U.uT, S.t);
-  gl.uniform1f(U.uER, ER); gl.uniform1f(U.uOpen, S.open); gl.uniform1f(U.uHit, 0); gl.uniform1f(U.uFace, -p.face); gl.uniform1f(U.uVox, 0.09 * sq);
-  gl.uniform1f(U.uTear, Math.min(2.4, Math.max(0, (S.t - 0.4) * 4)));
-  gl.uniform3fv(U.LIGHT, add(S.cam.at, [0, 7, 0])); gl.uniform3fv(U.uCam, S.cam.at); gl.uniform3fv(U.uTgt, S.cam.to); gl.uniform3fv(U.uEye, S.eye); gl.uniform3fv(U.uG, S.G);
-  gl.uniform3fv(U.uP, pos(p)); gl.uniform3fv(U.uPR, tang); gl.uniform3fv(U.uPage, PAGE); gl.uniform3fv(U.uPageN, PAGEN);
-  gl.uniform1i(U.uSpr, 0); gl.uniform1i(U.uGlyph, 1);
+function render(dt) {
+  const p = S.p, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  msAvg += (dt * 1000 - msAvg) * 0.05; if (msAvg > 22 && RS > 0.4) RS -= 0.01; else if (msAvg < 15 && RS < 1) RS += 0.005;
+  const w = Math.max(64, Math.round(W * RS)), h = Math.max(64, Math.round(H * RS));
+  if (w !== fw || h !== fh) { fw = w; fh = h; if (sceneTex) gl.deleteTexture(sceneTex); sceneTex = mkTex(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0); }
+  const fwd = nrm(sub(S.cam.to, S.cam.at)), rt = nrm(cross(fwd, [0, 1, 0])), up = cross(rt, fwd), u = SC.u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(SC.p);
+  gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, Math.min(2.6, Math.max(0, (S.t - 0.4) * 4)));
+  gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
+  gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, 0);
+  gl.uniform3fv(u.uCam, S.cam.at); gl.uniform3fv(u.uFwd, fwd); gl.uniform3fv(u.uRight, rt); gl.uniform3fv(u.uUp, up);
+  gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.f); gl.uniform3fv(u.uAim, nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
+  gl.uniform3fv(u.uPage, PAGE); gl.uniform3fv(u.uPageN, PAGEN);
+  const bc = FC.beret()[0].match(/\w\w/g).map((x) => parseInt(x, 16) / 255 * 0.8); gl.uniform3fv(u.uBeret, bc);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const { g, W, H } = V; g.clearRect(0, 0, W, H);
-  txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, 'test scene: no fight yet', W - 24, 26, '#777', 11, 'right');
-  if (S.t > 3.2) txt(g, 'A/D circle the god · W/S step in/out · SPACE jump, tap twice more = triple, hold = jetpack · R restart · ESC leave', W / 2, H - 22, SAND, 11, 'center');
-  if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', W / 2, H * 0.82, BONE, 18, 'center');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(PO.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.uniform1i(PO.u.tScene, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fontTex); gl.uniform1i(PO.u.tFont, 1);
+  gl.uniform2f(PO.u.uRes, W, H); gl.uniform2f(PO.u.uCell, 7 * dpr, 12 * dpr); gl.uniform1f(PO.u.uGlyph, GLYPH[glyph]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const { g } = V; g.clearRect(0, 0, V.W, V.H);
+  txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, `test scene: no fight yet · ASCII ${['off', 'subtle', 'strong'][glyph]} (G)`, V.W - 24, 26, '#888', 11, 'right');
+  if (S.t > 3.2) txt(g, 'A/D circle the god · W/S step in/out · SPACE jump, tap twice more = triple, hold = jetpack · G ASCII · R restart · ESC leave', V.W / 2, V.H - 22, SAND, 11, 'center');
+  if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
-(function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(loop); })(last);
+(function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(Math.min(dt, 0.033)); render(dt); requestAnimationFrame(loop); })(last);
 window.FINALE = { state: () => S };   // test hook
 })();
 </script>
