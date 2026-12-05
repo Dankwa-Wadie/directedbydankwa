@@ -56,15 +56,29 @@ vec2 god(vec3 p) {
   U(r, max(shell, -cut), 4.);
   vec3 m = p - vec3(uE.x, 0., uE.z);
   float flesh;
-  if (uForm > .5) {   // FINAL FORM: shrunk to a man's size, floating on its own psychic power; the eye is its head
-    vec3 h = uE - uG * uER * .3; float s = sin(uT * 1.7);
-    flesh = length(p - h) - uER * 1.45;   // the head round the eye
-    flesh = smin(flesh, sdCap(p, uE - vec3(0, .45, 0), uE - vec3(0, 1.05, 0), .17), .12);   // neck and torso
+  if (uForm > .5) {   // FINAL FORM: a man's size and build, red muscle, black cargo pants and boots, tentacles off its back; the eye is its face
+    vec3 fw = normalize(vec3(uG.x, 0., uG.z) + vec3(0., 0., 1e-4)), rg = vec3(fw.z, 0., -fw.x), dd = p - uE, q = vec3(dot(dd, rg), dd.y, dot(dd, fw));
+    float s = sin(uT * 1.7), sk, pn, rb = 1e9;
+    sk = sdEll(q - vec3(0, .03, -.07), vec3(.15, .19, .16));   // bald skull
+    sk = smin(sk, sdEll(q - vec3(0, -.12, -.01), vec3(.105, .09, .1)), .05);   // jaw
+    sk = smin(sk, sdCap(q, vec3(0, -.16, -.05), vec3(0, -.3, -.04), .075), .06);   // neck
+    sk = smin(sk, sdCap(q, vec3(-.16, -.3, -.05), vec3(.16, -.3, -.05), .07), .08);   // traps
+    sk = smin(sk, sdEll(q - vec3(0, -.52, 0), vec3(.26, .19, .14)), .08);   // chest
+    sk = smin(sk, min(sdEll(q - vec3(-.1, -.47, .07), vec3(.12, .09, .07)), sdEll(q - vec3(.1, -.47, .07), vec3(.12, .09, .07))), .04);   // pecs
+    sk = smin(sk, sdEll(q - vec3(0, -.8, 0), vec3(.17, .2, .11)), .08);   // abs, waist
+    pn = sdEll(q - vec3(0, -1., -.01), vec3(.2, .13, .13));   // the pants
     for (int i = 0; i < 2; i++) { float sx = i == 0 ? -1. : 1.;
-      vec3 sh = uE + vec3(sx * .22, -.55, 0), el = uE + vec3(sx * .48, -.3 + .05 * s * sx, .15), hd = uE + vec3(sx * .55, .05 + .1 * sin(uT * 2.3 + sx), .3);   // hands up, working
-      vec3 hp = uE + vec3(sx * .12, -1.05, 0), kn = uE + vec3(sx * .15, -1.45, .12 + .04 * s), ft = uE + vec3(sx * .13, -1.85, .02 + .06 * sin(uT * 1.4 + sx));   // legs hanging
-      flesh = smin(flesh, min(min(sdCap(p, sh, el, .055), sdCap(p, el, hd, .045)), min(sdCap(p, hp, kn, .08), sdCap(p, kn, ft, .065))), .08); }
-    flesh += (fbm(p.xz * 9. + p.y * 3.) - .5) * .03;
+      vec3 sh = vec3(sx * .3, -.4, -.02), el = vec3(sx * .39, -.66, .04 + .03 * s * sx), hd = vec3(sx * .36, -.9, .15 + .03 * sin(uT * 2.3 + sx));   // arms down, fists balled
+      sk = smin(sk, length(q - sh) - .11, .06); sk = smin(sk, min(sdCap(q, sh, el, .085), sdCap(q, el, hd, .07)), .05); sk = min(sk, length(q - hd) - .072);
+      rb = min(rb, sdCap(q, mix(el, hd, .72), mix(el, hd, .95), .079));   // wrist wraps
+      vec3 hp = vec3(sx * .11, -1.03, 0), kn = vec3(sx * .15, -1.42, .08 + .03 * s), ft = vec3(sx * .14, -1.78, .04 * sin(uT * 1.4 + sx));   // legs hanging
+      pn = smin(pn, sdCap(q, hp, kn, .1), .05); pn = min(pn, sdCap(q, kn, ft + vec3(0, .18, 0), .086)); pn = min(pn, length(q - kn - vec3(0, 0, .07)) - .065);   // cargo legs, knee pads
+      rb = min(rb, min(sdCap(q, ft + vec3(0, .22, 0), ft, .092), sdEll(q - ft - vec3(0, -.03, .07), vec3(.075, .05, .11)))); }   // boots
+    for (int i = 0; i < 8; i++) { float a = float(i) / 8. * 6.283 + .2, ph = uT * 1.3 + float(i) * 1.1;   // tentacles off the back, swaying and curling
+      vec3 b = vec3(cos(a) * .08, -.5 + sin(a) * .12, -.12), d1 = normalize(vec3(cos(a) * 1.2, sin(a) * .9 + .2, -.45)), sd = normalize(cross(d1, vec3(0, 0, 1)) + 1e-3);
+      vec3 p1 = b + d1 * .45, d2 = normalize(d1 + sd * .45 * sin(ph) + vec3(0, .15, .1)), p2 = p1 + d2 * .42, d3 = normalize(d2 + sd * 1.1 + vec3(0, .35 * cos(ph), 0)), p3 = p2 + d3 * .32, p4 = p3 + normalize(d3 + sd * 1.5) * .2;
+      sk = min(sk, min(min(sdCap(q, b, p1, .065), sdCap(q, p1, p2, .052)), min(sdCap(q, p2, p3, .038), sdCap(q, p3, p4, .022)))); }
+    U(r, max(sk, -(length(e) - uER * 1.02)), 7.); U(r, pn, 8.); U(r, rb, 9.); flesh = 1e9;
   } else {
     flesh = smin(sdEll(m + vec3(0, 1., 0), vec3(uER * 1.5, uER * 1.1, uER * 1.5)), sdCap(p, vec3(uE.x, 1., uE.z), uE - vec3(0, uER * .8, 0), uER * .45), 1.4);
     flesh += (fbm(vec2(atan(m.z, m.x) * 3., p.y * 2.)) - .5) * .25; }   // lumps
@@ -74,7 +88,7 @@ vec2 god(vec3 p) {
 float gDir;   // distance to the director at the last map() call, for his cartoon outline
 vec2 map(vec3 p) {
   vec2 r = director(p); gDir = r.x;
-  vec3 e = p - uE; float gb = uForm > .5 ? max(length(p.xz - uE.xz) - .9, abs(p.y - uE.y + .8) - 1.3) : length(e) - uER * 3.5;   // a bound round the god, cheap to test
+  vec3 e = p - uE; float gb = uForm > .5 ? max(length(p.xz - uE.xz) - 1.7, abs(p.y - uE.y + .6) - 1.55) : length(e) - uER * 3.5;   // a bound round the god, cheap to test
   if (gb < .3) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, gb, 0.);
   U(r, max(abs(p.y + .4) - .4, length(p.xz) - FLOOR_R), 1.);   // the stage
   if (uDome > 0. && !gSh) { float sh = -sdEll(p - vec3(0, -1., 0), vec3(FLOOR_R - .3, 12., FLOOR_R - .3)) + (fbm(p.xz * .35 + p.y * .4) - .5) * .9;   // final form: the flesh walls you in and closes overhead (left out of shadow rays, or it would black out the stage)
@@ -136,6 +150,9 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     float vein = pow(abs(sin(ang * 11. + sin(cg * 18.) * 1.2)), 50.) * smoothstep(.6, -.3, cg) + fbm(N.xy * 9.) * .25 * smoothstep(.5, -.5, cg);
     return mix(vec3(.88, .84, .78), vec3(.6, .05, .06), clamp(vein, 0., 1.)) + vec3(uHit); }
   if (m == 4.) { spec = .15; return vec3(.32, .07, .08) * (.7 + .4 * fbm(p.xz * 3. + p.y * 4.)); }   // eyelids: folded, flushed skin
+  if (m == 7.) { spec = .5; vec2 st = vec2(atan(p.z - uE.z, p.x - uE.x) * 4., p.y * 9.); return vec3(.6, .07, .06) * (.7 + .45 * fbm(st)) + vec3(.25, .02, .02) * smoothstep(.06, 0., abs(fbm(st * 1.7) - .5)); }   // red muscle, striated
+  if (m == 8.) { spec = .08; return vec3(.055, .055, .065) * (.8 + .4 * fbm(p.xz * 20. + p.y * 20.)); }   // black cargo pants
+  if (m == 9.) { spec = .15; return vec3(.09, .06, .06) + vec3(.35, .03, .03) * step(.5, fract(p.y * 9.)); }   // boots and wraps, red-banded
   if (m == 6.) {   // the flesh box: the same veined meat as the floor, pulsing
     vec2 q = vec2(atan(p.z, p.x) * 6., p.y * .5); float vein = smoothstep(.07, 0., abs(fbm(q) - .5));
     emit = vec3(.4, .03, .06) * vein * (.5 + .5 * sin(uT * 3. + p.y)); spec = .2;
@@ -573,7 +590,7 @@ function fight(dt) {
     if (h.k === 'wave') { h.r += dt * 8.5; if (!h.hit && Math.abs(Math.hypot(P[0] - h.c[0], P[2] - h.c[1]) - h.r) < 0.6 && p.y < 0.8) { h.hit = 1; hurtMe(25); } return h.r < 20; }
     return false; });
   // ---- the god on the move: it wanders, and from phase 2 it charges you ----
-  if (S.final) { S.formT += dt; S.flesh = Math.min(1, S.formT / 3); S.form = S.formT > 1.2 ? 1 : 0; ER = S.form ? 0.3 : 3.2; }
+  if (S.final) { S.formT += dt; S.flesh = Math.min(1, S.formT / 3); S.form = S.formT > 1.2 ? 1 : 0; ER = S.form ? 0.13 : 3.2; }
   if (S.final && S.formT > 3 && B.hp > 0 && S.php > 0 && !S.finish && B.daze <= 0 && B.stun <= 0) finalAttacks(dt, P);
   if (S.finish) finishStep(dt);
   if (S.squeeze) squeezeStep(dt);
