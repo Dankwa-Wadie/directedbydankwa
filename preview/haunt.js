@@ -53,17 +53,20 @@ const hv = document.getElementById('haunt');
 let H = null; const buildHaunt = () => { const [g, w, h] = fit(hv); H = { g, w, h }; };
 buildHaunt(); addEventListener('resize', () => { buildTitle(); buildHaunt(); });
 
-let eyeShown = false, last = performance.now(), eyeAfter = 15000, open = 0, grain = 0, blink = 1, nextBlink = 0;
-let px = innerWidth / 2, py = innerHeight / 2, gx = 0, gy = 0, moved = 0, finale = 0, finaleAt = 0;
+let eyeShown = false, last = performance.now(), open = 0, glow = 0, grain = 0, blink = 1, nextBlink = 0, rage = 0, rageUntil = 0;
+let px = innerWidth / 2, py = innerHeight / 2, gx = 0, gy = 0, finale = 0, finaleAt = 0;
 const eot = document.getElementById('eot');
-const wake = () => { if (open > 0.15) eyeAfter = Math.max(4000, eyeAfter * 0.6); last = performance.now(); moved = 0; };
-addEventListener('pointermove', (e) => { const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY;
-  moved += Math.hypot(dx, dy); if (open < 0.15 || moved > 40) wake(); });   // small twitches don't scare it off, it follows them
+const wake = () => { last = performance.now(); };
+addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; wake(); });
 ['scroll', 'keydown', 'pointerdown', 'touchstart', 'wheel'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
 
 // ---------- cursor trail: ASCII ash that drifts off the pointer, cooling from bone white to blood red ----------
 const tcv = document.getElementById('trail'); let TR = fit(tcv); addEventListener('resize', () => (TR = fit(tcv)));
 const ASH = '.:+*x%#@░▒▓', parts = []; let lastT = performance.now(), tx0 = null, ty0 = null;
+let mode = null, modeUntil = 0, spell = 0;   // an Easter egg can take over the trail for a while
+const ANSI = [[205,49,49],[13,188,121],[229,229,16],[36,114,200],[188,63,188],[17,168,205],[229,229,229],[241,76,76],[35,209,139],[245,245,67],[59,142,234],[214,112,214],[41,184,219]];
+const nextCh = () => { if (mode === 'dankwa') return 'DIRECTEDBYDANKWA'[spell++ % 16]; if (mode === 'apple') return '@';
+  if (mode === 'ansi') return '█▓▒░'[Math.floor(Math.random() * 4)]; const k = Math.random(); return ASH[Math.floor(k * k * ASH.length)]; };
 addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return;
   const x = e.clientX, y = e.clientY, d = tx0 === null ? 0 : Math.hypot(x - tx0, y - ty0);
@@ -71,7 +74,7 @@ addEventListener('pointermove', (e) => {
     if (parts.length > 320) parts.shift();
     const k = Math.random();
     parts.push({ x: x + (Math.random() - .5) * 8, y: y + (Math.random() - .5) * 8, vx: (Math.random() - .5) * 40 - (x - tx0) * .6, vy: (Math.random() - .5) * 40 - 25 - (y - ty0) * .6,
-      life: 0, max: .5 + Math.random() * .9, ch: ASH[Math.floor(k * k * ASH.length)], s: 10 + Math.random() * 6 });
+      life: 0, max: .5 + Math.random() * .9, ch: nextCh(), s: (mode === 'dankwa' ? 15 : 10) + Math.random() * 6, m: mode, c: ANSI[Math.floor(Math.random() * ANSI.length)] });
   }
   tx0 = x; ty0 = y;
 });
@@ -81,12 +84,54 @@ function drawTrail(now) {
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.life += dt; if (p.life > p.max) { parts.splice(i, 1); continue; }
     const k = p.life / p.max; p.vx *= .94; p.vy = p.vy * .94 - 18 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-    if (Math.random() < .04) p.ch = ASH[Math.floor(Math.random() * ASH.length)];   // flickers as it burns out
-    const r = Math.round(236 - 60 * k), gg = Math.round(230 - 200 * k), b = Math.round(220 - 185 * k);
-    g.fillStyle = `rgba(${r},${gg},${b},${(1 - k) ** 1.5 * .9})`; g.font = `${p.s * (1 - k * .4)}px Menlo,monospace`; g.fillText(p.ch, p.x, p.y);
+    if (!p.m && Math.random() < .04) p.ch = ASH[Math.floor(Math.random() * ASH.length)];   // flickers as it burns out
+    let r = Math.round(236 - 60 * k), gg = Math.round(230 - 200 * k), b = Math.round(220 - 185 * k);
+    if (p.m === 'dankwa') [r, gg, b] = [232, 205, 150];
+    if (p.m === 'apple') [r, gg, b] = [210, 40, 45];
+    if (p.m === 'ansi') [r, gg, b] = p.c;
+    if (p.m === 'shake') [r, gg, b] = [179, 38, 45];
+    const a = (1 - k) ** 1.5 * .9; g.font = `${p.s * (1 - k * .4)}px Menlo,monospace`;
+    g.fillStyle = `rgba(${r},${gg},${b},${a})`; g.fillText(p.ch, p.x, p.y);
+    if (p.m === 'apple') { g.fillStyle = `rgba(60,170,70,${a})`; g.fillText('`', p.x + 2, p.y - p.s * .6); }   // stem
   }
   g.textAlign = 'start';
+  if (mode && now > modeUntil) mode = null;
 }
+
+// ---------- Easter eggs ----------
+const toastEl = document.createElement('div'); toastEl.id = 'toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl);
+const found = new Set(JSON.parse(localStorage.getItem('eggs') || '[]')), TOTAL = 5;
+function egg(id, msg, m, ms = 8000) {
+  if (m) { mode = m; modeUntil = performance.now() + ms; }
+  found.add(id); localStorage.setItem('eggs', JSON.stringify([...found]));
+  let i = 0; const full = `${msg}   [${found.size}/${TOTAL} secrets]`; toastEl.textContent = ''; toastEl.classList.add('on');
+  clearInterval(toastEl.t); toastEl.t = setInterval(() => { toastEl.textContent = full.slice(0, ++i); if (i >= full.length) { clearInterval(toastEl.t); setTimeout(() => toastEl.classList.remove('on'), 3500); } }, 28);
+}
+// typed words and the Konami code
+let keys = '';
+const KONAMI = 'ArrowUpArrowUpArrowDownArrowDownArrowLeftArrowRightArrowLeftArrowRightba';
+addEventListener('keydown', (e) => {
+  if (/input|textarea/i.test(e.target.tagName)) return;
+  keys = (keys + (e.key.length === 1 ? e.key.toLowerCase() : e.key)).slice(-80);
+  if (keys.endsWith('dankwa')) egg('dankwa', '> the director is in the building.', 'dankwa');
+  else if (keys.endsWith('apple')) egg('apple', '> imagine the apple. now imagine twelve.', 'apple');
+  else if (keys.endsWith(KONAMI)) egg('konami', '> ANSI MODE // 16 colours, no regrets.', 'ansi', 12000);
+});
+// drawing a circle summons the eye; shaking the mouse makes it angry
+const pts = []; let flips = [], lastDx = 0;
+addEventListener('pointermove', (e) => {
+  const now = performance.now(); pts.push([e.clientX, e.clientY, now]); while (pts.length && now - pts[0][2] > 1400) pts.shift();
+  const dx = e.movementX || 0; if (Math.abs(dx) > 6) { if (Math.sign(dx) !== Math.sign(lastDx)) flips.push(now); lastDx = dx; }
+  flips = flips.filter((t) => now - t < 700);
+  if (flips.length >= 8 && mode !== 'shake') { flips = []; rageUntil = now + 2500; egg('shake', '> calm down. it can see you.', 'shake', 2500); return; }
+  if (pts.length > 25) {
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    let sweep = 0, rad = 0;
+    for (let i = 1; i < pts.length; i++) { let d = Math.atan2(pts[i][1] - cy, pts[i][0] - cx) - Math.atan2(pts[i - 1][1] - cy, pts[i - 1][0] - cx);
+      d = Math.atan2(Math.sin(d), Math.cos(d)); sweep += d; rad += Math.hypot(pts[i][0] - cx, pts[i][1] - cy); }
+    if (Math.abs(sweep) > Math.PI * 3.6 && rad / pts.length > 30) { pts.length = 0; rageUntil = now + 3500; egg('circle', '> you drew the circle. it answered.'); }
+  }
+});
 
 const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
 
@@ -94,11 +139,14 @@ function frame(now) {
   drawTitle(now);
   const idle = now - last, bottom = atBottom();
   const wantGrain = idle > 8000 ? 1 : 0;
-  let wantOpen = idle > (bottom && !finale ? 6000 : eyeAfter) ? 1 : 0;
-  if (finale && now - finaleAt > 3500) wantOpen = 0;   // its last look is brief
-  if (wantOpen && bottom && !finale) { finale = 1; finaleAt = now; eot.textContent = 'end of transmission. ▓ we never stopped recording.'; }
+  if (bottom && idle > 6000 && !finale) { finale = 1; finaleAt = now; eot.textContent = 'end of transmission. ▓ we never stopped recording.'; }
+  if (finale === 1 && now - finaleAt > 4000) finale = 2;          // after its last look it returns to centre
+  // always there: dim while you move so the text stays readable, brighter the longer you stay still
+  const wantGlow = idle < 350 ? 0.1 : idle < 15000 ? 0.32 : 0.5;
+  glow += (wantGlow - glow) * (wantGlow < glow ? 0.25 : 0.02);
+  rage += ((now < rageUntil ? 1 : 0) - rage) * 0.06;
   grain += (wantGrain - grain) * (wantGrain ? 0.01 : 0.1);
-  open += (wantOpen - open) * (wantOpen ? 0.012 : 0.35);       // opens slowly, snaps shut
+  open += (1 - open) * (now > 1800 ? 0.015 : 0);                  // opens once, after the title card
   if (open > 0.6 && now > nextBlink) { blink = 0; nextBlink = now + 4000 + Math.random() * 3000; }
   blink += (1 - blink) * 0.18;
   const { g, w, h } = H; g.clearRect(0, 0, w, h);
@@ -111,8 +159,8 @@ function frame(now) {
   }
   if (open > 0.01 && window.EyeGL) {
     const tx = (px / w - 0.5) * 2, ty = (py / h - 0.5) * 2; gx += (tx - gx) * 0.08; gy += (ty - gy) * 0.08;
-    const r = eot.getBoundingClientRect(), cy = finale ? r.top + r.height / 2 : h * 0.55;
-    EyeGL.draw(w / 2, cy, Math.min(w * 0.46, h * 1.1), open * blink, gx, gy, now / 1000, 0.62 * Math.min(1, open * 1.3));
+    const r = eot.getBoundingClientRect(), cy = finale === 1 ? r.top + r.height / 2 : h * 0.55;
+    EyeGL.draw(w / 2, cy, Math.min(w * 0.46, h * 1.1), open * blink, gx, gy, now / 1000, Math.max(glow, rage * 0.7) * open, rage);
     eyeShown = true;
   } else if (eyeShown && window.EyeGL) { EyeGL.clear(); eyeShown = false; }
   drawTrail(now);

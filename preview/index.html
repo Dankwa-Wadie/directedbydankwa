@@ -54,6 +54,13 @@ h1{margin-top:2px!important}
 .info{max-width:1100px;margin:0 auto;padding:10px 20px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 40px;position:relative;z-index:1}
 .info h2{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--sand);margin:24px 0 6px}
 .info h3{font-size:18px;margin:10px 0 0}.info p{margin:4px 0;color:var(--dim)}.info .when{font-size:14px}
+#imagine{position:absolute;right:20px;top:14px;width:390px;height:300px;z-index:4;pointer-events:none;opacity:0;transform:scale(.55) rotate(-6deg);transform-origin:20% 90%;transition:opacity .18s,transform .35s cubic-bezier(.2,1.6,.4,1);box-shadow:8px 8px 0 #000}
+#imagine.on{opacity:1;transform:scale(1) rotate(-2deg)}
+#imagine canvas{width:100%;height:100%;display:block}
+.imagine-word{border-bottom:1px dashed var(--sand);cursor:help}
+@media (max-width:900px){#imagine{position:relative;right:auto;top:auto;width:100%;height:280px;display:none;margin:12px 0}#imagine.on{display:block}}
+#toast{position:fixed;left:18px;bottom:18px;z-index:7;max-width:min(560px,calc(100% - 36px));font:13px Menlo,monospace;color:var(--sand);background:rgba(0,0,0,.85);border:1px solid var(--line);padding:9px 12px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-bottom:22px}
 @media (prefers-reduced-motion:reduce){video{display:none}}
@@ -183,9 +190,10 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   </div>
   <p>More: <a href="https://github.com/Dankwa-Wadie/KenauShorts">KenauShorts</a> (automated short-video studio) · <a href="https://github.com/Dankwa-Wadie/RGBMoCap-macOS-Linux">RGBMoCap</a> (video to 3D animation) · <a href="https://github.com/Dankwa-Wadie/NoobPainterSimulation">NoobPainterSimulation</a> · <a href="https://github.com/Dankwa-Wadie/3d_hallway">3d_hallway</a> (for fun: walk through my first portfolio idea)</p>
   <p class="mono" id="eot">░▒▓█ end of transmission █▓▒░</p>
-  <p style="font-size:13px">Eye inspired by <a href="https://www.tiktok.com/@exwote">@exwote</a>.</p>
+  <p style="font-size:13px">There are 5 secrets on this page. Some you type, some you draw. · Eye inspired by <a href="https://www.tiktok.com/@exwote">@exwote</a>.</p>
 </footer>
 <script src="eye-gl.js"></script>
 <script src="haunt.js"></script>
+<script src="imagine.js"></script>
 </body>
 </html>

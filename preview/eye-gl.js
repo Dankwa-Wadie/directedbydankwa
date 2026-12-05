@@ -8,7 +8,7 @@ const CHARS = " .`',:;~-=+*<>!?|/(){}#%&@$";
 
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const EYE = `precision highp float;
-uniform vec2 uCellPx,uCenter,uGaze;uniform float uR,uOpen,uTime;
+uniform vec2 uCellPx,uCenter,uGaze;uniform float uR,uOpen,uTime,uRage;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+17.;a*=.5;}return s;}
@@ -27,7 +27,7 @@ void main(){
       a=max(skin*.35+crease*.5,0.);
     } else {
       vec2 q=p-uGaze*vec2(.3,.16); q.y*=1.04; float d=length(q), ang=atan(q.y,q.x);
-      float ir=.29, pr=.1+.012*sin(uTime*.7);
+      float ir=.29, pr=(.1+.012*sin(uTime*.7))*(1.+.7*uRage);
       float sh=.92-.42*u*u;
       vec3 scl=vec3(.42,.39,.38)*sh*(.8+.35*fbm(p*45.));
       float v1=pow(1.-abs(fbm(p*5.+3.)*2.-1.),14.), v2=pow(1.-abs(fbm(p*13.+9.)*2.-1.),20.);
@@ -42,6 +42,7 @@ void main(){
         irc=mix(irc,irc*.35,crypt);
         irc=mix(irc,vec3(.78,.6,.42),exp(-pow((d-pr*1.75)/.03,2.))*.55);   // amber collarette
         irc*=mix(1.,.06,smoothstep(ir*.86,ir,d));                       // dark limbal ring
+        irc=mix(irc,vec3(.95,.12,.14)*(.4+.8*fib),uRage*.9);   // summoned: the iris floods red
         col=mix(col,irc,smoothstep(ir+.02,ir-.01,d));
         col=mix(col,vec3(.01),smoothstep(pr+.012,pr-.006,d));          // pupil
       }
@@ -102,11 +103,11 @@ function quad(p) { gl.useProgram(p); const l = gl.getAttribLocation(p, 'p'); gl.
 return {
   clear() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); },
   // cx, cy, R in css px from the top-left of the viewport; gaze in -1..1
-  draw(cx, cy, R, open, gx, gy, t, alpha) {
+  draw(cx, cy, R, open, gx, gy, t, alpha, rage = 0) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, cols, rows);
     gl.useProgram(pEye);
     gl.uniform2f(U(pEye, 'uCenter'), cx / CW, (innerHeight - cy) / CH); gl.uniform1f(U(pEye, 'uR'), R); gl.uniform2f(U(pEye, 'uCellPx'), CW, CH);
-    gl.uniform2f(U(pEye, 'uGaze'), gx, -gy); gl.uniform1f(U(pEye, 'uOpen'), open); gl.uniform1f(U(pEye, 'uTime'), t);
+    gl.uniform2f(U(pEye, 'uGaze'), gx, -gy); gl.uniform1f(U(pEye, 'uOpen'), open); gl.uniform1f(U(pEye, 'uTime'), t); gl.uniform1f(U(pEye, 'uRage'), rage);
     quad(pEye);
     this.clear();
     gl.useProgram(pAsc);
