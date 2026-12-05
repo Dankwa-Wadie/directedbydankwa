@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINAL CUT · Reel 2: The Projector</title><meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;cursor:none}
+#back{position:fixed;left:14px;bottom:10px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
+<canvas id="c" aria-label="FINAL CUT, reel 2: climb the projector before its light reaches you."></canvas>
+<a id="back" href="../../preview/">← back to the portfolio</a>
+<script src="../common.js"></script>
+<script>
+// FINAL CUT · REEL 2: THE PROJECTOR. Climb a giant spinning reel before the projector's light catches you.
+// Film-strip barriers slide across the shaft; the god drops burning slides and sweeps its gaze. Jetpack, ink, drawing and portals.
+(() => {
+const { ANSI, BONE, BLOOD, SAND, txt, bar, sfx } = FC;
+const cv = document.getElementById('c'), V = FC.fit(cv);
+if (FC.coarse()) { FC.txt(V.g, 'FINAL CUT needs a keyboard and mouse: open this on a computer.', V.W / 2, V.H / 2, SAND, 13, 'center'); return; }
+const TOP = 300, WH = 6400, BAR = 44, best = () => +localStorage.getItem('finalcut-r2-best') || 0;
+let S, keys = {}, mouse = { x: 0, y: 0, down: false }, last = performance.now();
+const colW = () => Math.min(V.W - 40, 860), left = () => (V.W - colW()) / 2;
+const mx = () => mouse.x - left(), my = () => mouse.y + S.cam;
+
+function reset() {
+  const take = (+localStorage.getItem('finalcut-r2-takes') || 0) + 1; localStorage.setItem('finalcut-r2-takes', take);
+  const W = colW(), bars = [];
+  for (let i = 0, y = WH - 360; y > TOP + 200; i++, y -= 300) bars.push({ y, ph: i * 1.7, sp: 0.6 + (i % 4) * 0.22, gap: 130 - Math.min(40, i * 2) });
+  S = { state: 'intro', t: 0, st: 0, take, cam: WH - V.H, W, bars, light: WH + 260, p: { x: W / 2, y: WH - 2, vx: 0, vy: 0, h: 40, face: 1, ground: true, hp: 100, hurt: 0, shield: 0, ink: 1, warp: 0 },
+    weapon: 0, cool: 0, shots: [], slides: [], nextSlide: 2, beam: null, nextBeam: 6, portals: [], mine: 0, drawn: [], stroke: null, parts: [], flash: 0, say: '', sayT: 0 };
+}
+reset();
+
+// barriers: two solid pieces either side of a sliding gap
+const barRects = () => S.bars.map((b) => { const c = S.W / 2 + Math.sin(S.t * b.sp + b.ph) * (S.W / 2 - b.gap / 2 - 10); return [{ x: 0, y: b.y, w: c - b.gap / 2, h: 18, bar: true }, { x: c + b.gap / 2, y: b.y, w: S.W - c - b.gap / 2, h: 18, bar: true }]; }).flat();
+const solids = () => barRects().concat(S.drawn);
+
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === 'escape') location.href = '../../preview/';
+  if (k === 'b') { S.say = 'BERET: ' + FC.cycleBeret().toUpperCase(); S.sayT = 1.2; }
+  if (k === 'r' && (S.state === 'lost' || S.state === 'clear')) reset();
+  if (k === 'enter' && S.state === 'clear') location.href = '../reel3/';
+  if (k === '1' || k === '2') S.weapon = +k - 1;
+  if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault(); });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') endStroke(); });
+cv.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; if (S.stroke) S.stroke.push([mx(), my()]); });
+cv.addEventListener('pointerdown', (e) => { mouse.down = true; if (S.state !== 'play') return; if (keys.shift) S.stroke = [[mx(), my()]]; else if (S.weapon === 1) placePortal(); });
+addEventListener('pointerup', () => { mouse.down = false; endStroke(); });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+function endStroke() { const s = S.stroke; S.stroke = null; if (!s) return; const r = FC.shape(s); if (!r) return; if (S.p.ink < r.cost) { say('OUT OF INK'); return; }
+  S.p.ink -= r.cost; if (r.k === 'shield') { S.p.shield = 5; FC.burst(S.parts, S.p.x, S.p.y - 20, 30, [ANSI.cyn, BONE], 'o○'); } else S.drawn.push(r.r); }
+function placePortal() { const i = S.mine; S.portals[i] = { x: mx(), y: my(), col: i ? ANSI.grn : ANSI.mag, link: i ? 0 : 1 }; S.mine ^= 1; sfx('warp'); }
+function say(t) { S.say = t; S.sayT = 1.2; }
+function hurt(d) { const p = S.p; if (p.hurt > 0 || S.state !== 'play') return; if (p.shield > 0) { p.shield = 0; say('SHIELD BROKE'); FC.burst(S.parts, p.x, p.y - 20, 25, [ANSI.cyn, BONE], 'o○'); return; }
+  p.hp -= d; p.hurt = 0.6; S.flash = 0.15; sfx('hurt'); if (p.hp <= 0) { S.state = 'lost'; S.st = 0; sfx('caught'); } }
+
+function update(dt) {
+  S.t += dt; S.st += dt; S.sayT -= dt; S.flash -= dt; S.cool -= dt;
+  const p = S.p;
+  if (S.state === 'intro') { if (S.st > 3) { S.state = 'play'; S.st = 0; } }
+  if (S.state === 'clear' || S.state === 'lost') { S.parts = FC.stepParts(S.parts, dt); return; }
+  // the light rises, faster the higher you are
+  if (S.state === 'play') S.light -= dt * (48 + (1 - p.y / WH) * 40);
+  if (p.y > S.light - 4) { hurt(25); }
+  if (S.state !== 'play') { S.parts = FC.stepParts(S.parts, dt); return; }
+  // move: run, jump, unlimited jetpack
+  const L = keys.a || keys.arrowleft, Rt = keys.d || keys.arrowright, J = keys.w || keys[' '] || keys.arrowup;
+  p.vx += ((Rt ? 1 : 0) - (L ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
+  if (J && p.ground) { p.vy = -560; p.ground = false; p.ready = false; } if (!J) p.ready = true;
+  p.jet = J && !p.ground && p.ready;
+  if (p.jet) { p.vy -= 2600 * dt; for (let i = 0; i < 2; i++) S.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 100, g: 0, life: 0.3, t: 0, ch: '░▒▓*'[i * 2], c: [ANSI.yel, ANSI.red][i] }); }
+  p.vy += 1700 * dt; p.vy = Math.max(-480, Math.min(900, p.vy));
+  const sol = solids(), hw = 10;
+  p.x += p.vx * dt;
+  for (const r of sol) if (p.x + hw > r.x && p.x - hw < r.x + r.w && p.y > r.y && p.y - p.h < r.y + r.h) p.x = p.x < r.x + r.w / 2 ? r.x - hw : r.x + r.w + hw;   // pushed by sliding barriers too
+  p.x = Math.max(hw, Math.min(S.W - hw, p.x));
+  const py0 = p.y; p.y += p.vy * dt; p.ground = false;
+  for (const r of sol) if (p.x + hw > r.x && p.x - hw < r.x + r.w) {
+    if (p.vy >= 0 && py0 <= r.y + 1 && p.y >= r.y) { p.y = r.y; p.vy = 0; p.ground = true; }
+    else if (p.vy < 0 && py0 - p.h >= r.y + r.h - 1 && p.y - p.h < r.y + r.h) { p.y = r.y + r.h + p.h; p.vy = 0; } }
+  if (p.y >= WH) { p.y = WH; p.vy = 0; p.ground = true; }
+  if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx); if (mouse.down) p.face = mx() >= p.x ? 1 : -1;
+  p.hurt -= dt; p.shield -= dt; p.warp -= dt; p.ink = Math.min(1, p.ink + dt * 0.1);
+  if (p.warp <= 0) for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && Math.hypot(p.x - po.x, p.y - 20 - po.y) < FC.PR) { p.x = q.x; p.y = q.y + 20; p.warp = 0.6; sfx('warp'); FC.burst(S.parts, q.x, q.y, 20, [q.col, BONE], '@%*.'); break; } }
+  S.cam += (Math.max(0, Math.min(WH + 60 - V.H, p.y - V.H * 0.6)) - S.cam) * Math.min(1, dt * 6);
+  if (p.y < TOP + 40) { S.state = 'clear'; S.st = 0; S.time = S.t; if (!best() || S.time < best()) localStorage.setItem('finalcut-r2-best', S.time.toFixed(1)); S.newBeret = FC.unlock('gold'); FC.progress(3); sfx('open'); }
+  // ink pen
+  if (mouse.down && !keys.shift && !S.stroke && S.weapon === 0 && S.cool <= 0) { const a = Math.atan2(my() - (p.y - 25), mx() - p.x); S.shots.push({ x: p.x, y: p.y - 25, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, life: 1 }); S.cool = 0.1; sfx('ink'); }
+  S.shots = S.shots.filter((s) => { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    for (const sl of S.slides) if (Math.abs(s.x - sl.x) < sl.w / 2 && Math.abs(s.y - sl.y) < sl.h / 2) { sl.hp--; FC.burst(S.parts, s.x, s.y, 3, [BONE], '.*'); return false; }
+    if (FC.firstHit(sol, s.x - s.vx * dt, s.y - s.vy * dt, s.x, s.y)[0]) return false; return s.life > 0; });
+  // the god drops burning slides from above
+  S.nextSlide -= dt;
+  if (S.nextSlide <= 0) { S.slides.push({ x: 40 + Math.random() * (S.W - 80), y: S.cam - 40, w: 44, h: 32, vy: 150 + Math.random() * 120, hp: 2 }); S.nextSlide = Math.max(0.45, 1.4 - (1 - p.y / WH) * 0.9); }
+  S.slides = S.slides.filter((sl) => { sl.y += sl.vy * dt;
+    if (sl.hp <= 0) { FC.burst(S.parts, sl.x, sl.y, 20, [ANSI.bred, ANSI.yel, BONE], '#*+.'); sfx('crack'); return false; }
+    if (Math.abs(sl.x - p.x) < sl.w / 2 + 8 && sl.y + sl.h / 2 > p.y - p.h && sl.y - sl.h / 2 < p.y) { hurt(15); FC.burst(S.parts, sl.x, sl.y, 15, [ANSI.bred], '#*'); return false; }
+    if (sol.some((r) => sl.x > r.x && sl.x < r.x + r.w && sl.y + sl.h / 2 > r.y && sl.y - sl.h / 2 < r.y + r.h)) { FC.burst(S.parts, sl.x, sl.y, 12, [ANSI.bred, BONE], '#*.'); return false; }
+    return sl.y < S.cam + V.H + 60; });
+  // the gaze: a warning line across the shaft, then a beam (it goes through your portals too)
+  S.nextBeam -= dt;
+  if (!S.beam && S.nextBeam <= 0) { S.beam = { t: 0, y: p.y - 20 + (Math.random() - 0.5) * 80, dir: Math.random() < 0.5 ? 1 : -1 }; S.nextBeam = 5 + Math.random() * 2; }
+  if (S.beam) { const b = S.beam; b.t += dt;
+    if (b.t > 1) { b.segs = FC.trace(sol, S.portals, b.dir > 0 ? 0 : S.W, b.y, b.dir > 0 ? 0 : Math.PI); for (const s of b.segs) if (FC.segDist(p.x, p.y - 20, s) < 18) hurt(25); }
+    if (b.t > 1.5) S.beam = null; }
+  S.drawn = S.drawn.filter((d) => (d.life -= dt) > 0);
+  S.parts = FC.stepParts(S.parts, dt);
+}
+
+function render() {
+  const { g, W, H } = V, p = S.p, L0 = left();
+  g.fillStyle = '#050403'; g.fillRect(0, 0, W, H);
+  // the giant reel turning behind the shaft
+  const rx = W / 2, ry = H / 2, RR = Math.min(W, H) * 0.62, a0 = S.t * 0.35 + S.cam * 0.002;
+  for (let k = 0; k < 160; k++) { const a = k / 160 * 6.283; txt(g, '#', rx + Math.cos(a) * RR, ry + Math.sin(a) * RR, '#1d1914', 12, 'center'); }
+  for (let s = 0; s < 6; s++) { const a = a0 + s * 1.047; for (let r = 30; r < RR; r += 14) txt(g, '=', rx + Math.cos(a) * r, ry + Math.sin(a) * r, '#191510', 12, 'center'); }
+  // the projected god, huge and faint at the top of the screen
+  FC.eye(g, W / 2, 110, 120, L0 + p.x, p.y - S.cam, 0.6 + (S.beam ? 0.4 : 0), S.beam ? 0.8 : 0.2, S.t, BLOOD); g.fillStyle = 'rgba(5,4,3,.55)'; g.fillRect(0, 40, W, 160);
+  g.save(); g.translate(L0, -S.cam);
+  g.fillStyle = '#0d0b09'; g.fillRect(0, S.cam, S.W, H); g.strokeStyle = '#2a241d'; g.strokeRect(0, S.cam - 2, S.W, H + 4);
+  // sprocket holes down both walls
+  for (let y = Math.floor(S.cam / 30) * 30; y < S.cam + H; y += 30) { g.fillStyle = '#211c16'; g.fillRect(-16, y, 10, 16); g.fillRect(S.W + 6, y, 10, 16); }
+  // the lens at the top
+  if (S.cam < TOP + 200) { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283 + S.t; txt(g, '@%*'[i % 3], S.W / 2 + Math.cos(a) * 90, TOP + Math.sin(a) * 30, ANSI.bcyn, 12, 'center'); } txt(g, 'THE LENS · out of the projector', S.W / 2, TOP - 44, ANSI.bcyn, 12, 'center'); }
+  barRects().forEach((r) => { if (r.y < S.cam - 30 || r.y > S.cam + H) return; g.fillStyle = '#2a241d'; g.fillRect(r.x, r.y, r.w, r.h); g.fillStyle = '#060504'; for (let x = r.x + 4; x < r.x + r.w - 6; x += 11) g.fillRect(x, r.y + 5, 6, 8); });
+  S.drawn.forEach((d) => FC.drawInk(g, d));
+  if (S.stroke) S.stroke.forEach(([x, y], i) => i % 2 || txt(g, '▒', x, y, ANSI.cyn, 12, 'center'));
+  S.portals.forEach((po) => po && FC.drawPortal(g, po, S.t, !!S.portals[po.link]));
+  S.slides.forEach((sl) => { g.strokeStyle = ANSI.bred; g.lineWidth = 2; g.strokeRect(sl.x - sl.w / 2, sl.y - sl.h / 2, sl.w, sl.h); txt(g, '◉', sl.x, sl.y, ANSI.bred, 16, 'center'); txt(g, '▼', sl.x, sl.y + sl.h / 2 + 8, 'rgba(241,76,76,.5)', 10, 'center'); });
+  if (S.beam && S.beam.t <= 1) { g.strokeStyle = `rgba(241,76,76,${Math.random() * 0.7})`; g.beginPath(); g.moveTo(0, S.beam.y); g.lineTo(S.W, S.beam.y); g.stroke(); }
+  if (S.beam && S.beam.segs) FC.beamSegs(g, S.beam.segs, [ANSI.bred, BLOOD], '█▓▒');
+  S.shots.forEach((s) => txt(g, '•', s.x, s.y, BONE, 14, 'center'));
+  if (S.state !== 'lost') { FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2);
+    if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.beginPath(); g.arc(p.x, p.y - 20, 30, 0, 7); g.stroke(); } }
+  FC.drawParts(g, S.parts);
+  if (S.sayT > 0) txt(g, S.say, p.x, p.y - 58, ANSI.byel, 12, 'center');
+  // the projector's light, rising
+  const ly = S.light; if (ly < S.cam + H + 40) { const grd = g.createLinearGradient(0, ly - 60, 0, ly + 40); grd.addColorStop(0, 'rgba(255,250,220,0)'); grd.addColorStop(1, 'rgba(255,250,220,.95)'); g.fillStyle = grd; g.fillRect(-L0, ly - 60, W, S.cam + H - ly + 60);
+    for (let x = -L0; x < W - L0; x += 9) txt(g, '░▒▓'[Math.floor(Math.random() * 3)], x, ly - 8 + Math.sin(x * 0.05 + S.t * 6) * 4, ANSI.byel, 13, 'center'); }
+  g.restore();
+  txt(g, '+', mouse.x, mouse.y, ANSI.bred, 16, 'center');
+  FC.grain(g, W, H);
+  if (S.flash > 0) { g.fillStyle = `rgba(179,38,45,${S.flash * 2})`; g.fillRect(0, 0, W, H); }
+  // HUD
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, BAR); g.fillRect(0, H - BAR, W, BAR);
+  txt(g, 'FINAL CUT · REEL 2: THE PROJECTOR', 18, BAR / 2, BLOOD, 12);
+  bar(g, W / 2 - 120, BAR / 2, 24, Math.max(0, Math.min(1, 1 - (p.y - TOP) / (WH - TOP))), ANSI.bcyn); txt(g, 'LENS', W / 2 + 120, BAR / 2, ANSI.bcyn, 11);
+  txt(g, `TAKE ${S.take} · ${(S.time || S.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 18, BAR / 2, SAND, 11, 'right');
+  const y = H - BAR / 2; ['1 INK', '2 PORTAL'].forEach((n, i) => txt(g, n, 200 + i * 90, y, S.weapon === i ? ANSI.byel : '#888', 12));
+  txt(g, '♥', 400, y, ANSI.bred, 13); bar(g, 414, y, 10, Math.max(0, p.hp) / 100, ANSI.bred); txt(g, 'INK', 520, y, '#888', 11); bar(g, 550, y, 8, p.ink, ANSI.cyn);
+  if (S.state === 'play' && S.st < 8) txt(g, 'climb to the lens before the light reaches you · W hold = jetpack · click ink · 2 portal gun · SHIFT+drag draw (line = platform/wall, circle = shield) · B beret', W / 2, BAR + 16, SAND, 11, 'center');
+  if (S.state === 'intro') { g.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - S.st / 3)})`; g.fillRect(0, BAR, W, H - 2 * BAR); txt(g, 'REEL 2 · THE PROJECTOR', W / 2, H * 0.45, BLOOD, 24, 'center'); txt(g, 'climb. the light is coming.', W / 2, H * 0.51, BONE, 13, 'center'); }
+  if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'the light caught you', BLOOD, '[R] another take   [ESC] back to the portfolio');
+  if (S.state === 'clear') FC.card(g, W, H, 'REEL 2 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, [S.newBeret ? 'unlocked: the gold beret (press B to wear it)' : 'press B to change beret', '[ENTER] REEL 3: THE TRUE FORM   [R] run it again   [ESC] back to the portfolio']);
+}
+(function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(loop); })(last);
+})();
+</script>
+</body></html>

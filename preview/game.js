@@ -326,7 +326,8 @@ const CREDITS = () => ['F I N A L   C U T', '', 'written and directed by', 'NANA
   'no websites were permanently harmed', '', 'thanks for watching', '', '▓ we never stopped recording ▓'];
 
 // ---------- the director: an ANSI half-block sprite (beret, coat, jetpack, scarf, aiming arm) ----------
-const PAL = { R: ANSI.red, r: BLOOD, K: '#0d0d0d', S: '#8a5a3c', s: '#6e4630', E: '#fff', C: '#2b2d3a', c: '#3d4152', W: BONE, M: '#7a7f8c', Y: ANSI.yel, B: '#151515' };
+const BER = { red: [ANSI.red, BLOOD], cyan: [ANSI.bcyn, ANSI.cyn], gold: [ANSI.byel, '#a89a1a'], bone: [BONE, '#9a9288'] }[localStorage.getItem('finalcut-beret')] || [ANSI.red, BLOOD];
+const PAL = { R: BER[0], r: BER[1], K: '#0d0d0d', S: '#8a5a3c', s: '#6e4630', E: '#fff', C: '#2b2d3a', c: '#3d4152', W: BONE, M: '#7a7f8c', Y: ANSI.yel, B: '#151515' };
 const HEAD = ['....RRRR....', '..RRRRRRRr..', '..rrSSSSSK..', '...SSSSEKS..', '...SSSSSSS..', '....sSSSs...'];
 const TORSO = ['.MMCCWWCC...', '.MYCCWWCcC..', '.MMCCWWCcC..', '.MMCCCCCC...', '...CCCCCC...'];
 const LEGS = { stand: ['...cc..cc...', '...cc..cc...', '...BB..BB...'], a: ['..cc....cc..', '.cc......cc.', '.BB......BB.'], b: ['....cccc....', '....cc.cc...', '....BB.BB...'], air: ['...cc..cc...', '..cc....cc..', '..BB....BB..'] };

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINAL CUT · Reel 3: The True Form</title><meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;cursor:none}
+#back{position:fixed;left:14px;bottom:52px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
+<canvas id="c" aria-label="FINAL CUT, reel 3: the boss fight against the fallen god's five eyes."></canvas>
+<a id="back" href="../../preview/">← back to the portfolio</a>
+<script src="../common.js"></script>
+<script>
+// FINAL CUT · REEL 3: THE TRUE FORM. The god opens all its eyes: Gaze, Tears, the Heart, the Watcher and Flash.
+// The Heart is shielded until the other four close. Their gazes and bolts travel through your portals, so turn them on each other.
+(() => {
+const { ANSI, BONE, BLOOD, SAND, txt, bar, sfx } = FC;
+const cv = document.getElementById('c'), V = FC.fit(cv);
+if (FC.coarse()) { txt(V.g, 'FINAL CUT needs a keyboard and mouse: open this on a computer.', V.W / 2, V.H / 2, SAND, 13, 'center'); return; }
+const BAR = 46, best = () => +localStorage.getItem('finalcut-r3-best') || 0;
+const NAMES = ['ink', 'reel', 'spot', 'flash', 'apple', 'portal'];
+let S, keys = {}, mouse = { x: 0, y: 0, down: false }, last = performance.now();
+
+function reset() {
+  const W = V.W, H = V.H, take = (+localStorage.getItem('finalcut-r3-takes') || 0) + 1; localStorage.setItem('finalcut-r3-takes', take);
+  const plat = (fx, fy, fw, label) => ({ x: W * fx, y: H * fy, w: W * fw, h: 14, label });
+  const mk = (k, fx, fy, R, hp) => ({ k, x: W * fx, y: H * fy, R, hp, max: hp, open: 0, stun: 0, cd: 2 + Math.random() * 2, hitT: 0, dead: false, charge: 0, blinkT: -1, wide: 0, nextBlink: 4 });
+  S = { state: 'intro', t: 0, st: 0, take, W, H, floor: H - BAR - 10,
+    plats: [plat(0.08, 0.66, 0.2, 'SELECTED WORK'), plat(0.4, 0.55, 0.2, 'TAKE 13'), plat(0.72, 0.66, 0.2, 'END OF TRANSMISSION'), plat(0.26, 0.44, 0.1, 'CUT'), plat(0.64, 0.44, 0.1, 'ACTION')],
+    eyes: [mk('gaze', 0.14, 0.25, 42, 220), mk('tears', 0.32, 0.17, 36, 220), mk('heart', 0.5, 0.21, 66, 650), mk('watcher', 0.68, 0.17, 36, 220), mk('flash', 0.86, 0.25, 42, 220)],
+    p: { x: W / 2, y: H - BAR - 10, vx: 0, vy: 0, h: 40, face: 1, ground: true, hp: 100, hurt: 0, shield: 0, ink: 1, warp: 0 },
+    weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity], shots: [], bolts: [], tears: [], beams: [], portals: [], mine: 0, drawn: [], stroke: null, parts: [], pickups: [],
+    flash: 0, blind: 0, shake: 0, slow: 1, say: '', sayT: 0, panel: null, rec: [], recT: 0 };
+}
+reset();
+const heart = () => S.eyes[2], sats = () => S.eyes.filter((e) => e.k !== 'heart' && !e.dead);
+const solids = () => S.plats.concat(S.drawn, [{ x: 0, y: S.floor, w: S.W, h: 40 }]);
+
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === 'escape') location.href = '../../preview/';
+  if (k === 'b') say('BERET: ' + FC.cycleBeret().toUpperCase());
+  if (k === 'r' && S.state === 'lost') reset();
+  if (/^[1-6]$/.test(k)) S.weapon = +k - 1;
+  if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault(); });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') endStroke(); });
+cv.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; if (S.stroke) S.stroke.push([mouse.x, mouse.y]); });
+cv.addEventListener('pointerdown', (e) => { mouse.down = true; if (S.state !== 'play') return;
+  if (e.button === 2) fire(1, true); else if (keys.shift) S.stroke = [[mouse.x, mouse.y]]; else if (S.weapon === 5) fire(5); });
+addEventListener('pointerup', () => { mouse.down = false; endStroke(); });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('wheel', (e) => { S.weapon = (S.weapon + (e.deltaY > 0 ? 1 : 5)) % 6; }, { passive: true });
+function endStroke() { const s = S.stroke; S.stroke = null; if (!s) return; const r = FC.shape(s); if (!r) return; if (S.p.ink < r.cost) return say('OUT OF INK');
+  S.p.ink -= r.cost; if (r.k === 'shield') { S.p.shield = 5; FC.burst(S.parts, S.p.x, S.p.y - 20, 30, [ANSI.cyn, BONE], 'o○'); } else S.drawn.push(r.r); }
+function say(t) { S.say = t; S.sayT = 1.3; }
+function panel(t) { S.panel = { text: t, t: 0 }; }
+function hurt(d) { const p = S.p; if (p.hurt > 0 || S.state !== 'play') return; if (p.shield > 0) { p.shield = 0; say('SHIELD BROKE'); FC.burst(S.parts, p.x, p.y - 20, 25, [ANSI.cyn, BONE], 'o○'); return; }
+  p.hp -= d; p.hurt = 0.6; S.shake = 0.2; sfx('hurt'); if (p.hp <= 0) { S.state = 'lost'; S.st = 0; sfx('caught'); } }
+
+// ---------- the eyes ----------
+function inEye(e, x, y) { const oy = e.R * 0.55 * Math.max(0.2, e.open); return !e.dead && ((x - e.x) / e.R) ** 2 + ((y - e.y) / oy) ** 2 < 1; }
+function dmg(e, d, how) {
+  if (e.dead || d <= 0) return;
+  if (e.k === 'heart' && sats().length) { if (e.hitT <= 0) say('THE HEART IS SHIELDED: CLOSE THE OTHER EYES'); e.hitT = 0.4; return; }
+  if (e.k === 'heart' && e.wide > 0) d *= 2.5;
+  e.hp -= d; e.hitT = 0.12; if (how === 'reflect' && !e.told) { e.told = true; panel('IT SEES ITSELF'); }
+  if (e.hp <= 0) { e.dead = true; e.hp = 0; sfx('boom'); S.shake = 0.5; FC.burst(S.parts, e.x, e.y, 160, [ANSI.bred, BLOOD, BONE, ANSI.yel], '@#%*+=-:.░▒▓'); S.beams = S.beams.filter((b) => b.src !== e);
+    if (e.k === 'heart') { S.state = 'dying'; S.st = 0; S.time = S.t; return; }
+    S.ammo[1] += 2; S.ammo[4] += 1; S.pickups.push({ x: e.x, y: e.y, vy: 0 }); panel(sats().length ? `${4 - sats().length} OF 4 CLOSED` : 'THE HEART IS OPEN');
+    if (!sats().length) sfx('open'); }
+}
+function think(e, dt) {
+  const p = S.p, heartPhase = !sats().length;
+  e.hitT -= dt; e.stun -= dt;
+  if (e.dead) return;
+  const want = S.state === 'intro' ? Math.min(1, S.st / 1.5) : e.stun > 0 ? 0 : (e.k === 'heart' && !heartPhase) ? 0.55 : 1;
+  if (e.blinkT >= 0) { e.blinkT += dt; e.open = e.blinkT < 0.15 ? 1 - e.blinkT / 0.15 : Math.min(1, (e.blinkT - 0.15) / 0.15); if (e.blinkT > 0.3) { e.blinkT = -1; e.wide = 1.8; sfx('thump'); } }
+  else e.open += (want - e.open) * Math.min(1, dt * 6);
+  e.wide -= dt;
+  if (S.state !== 'play' || e.stun > 0 || (e.k === 'heart' && !heartPhase)) return;
+  e.cd -= dt;
+  const k = e.k === 'heart' ? (Math.floor(S.t / 6) % 2 ? 'gaze' : 'tears') : e.k;   // the Heart borrows its eyes' attacks
+  if (e.k === 'heart') { e.nextBlink -= dt; if (e.nextBlink <= 0) { e.blinkT = 0; e.nextBlink = 3.5 + Math.random() * 2; } }
+  if (k === 'gaze' && e.cd <= 0 && !S.beams.some((b) => b.src === e)) { const a = Math.atan2(p.y - 20 - e.y, p.x - e.x), dir = Math.random() < 0.5 ? -1 : 1; S.beams.push({ src: e, t: 0, a0: a - 0.5 * dir, a1: a + 0.5 * dir }); e.cd = e.k === 'heart' ? 3.5 : 5; }
+  if (k === 'tears' && e.cd <= 0) { for (let i = 0; i < 5; i++) S.tears.push({ x: p.x + (Math.random() - 0.5) * 260, y: e.y + 20, vy: 80 + Math.random() * 80 }); e.cd = e.k === 'heart' ? 1.6 : 2.2; }
+  if (k === 'watcher') { e.watch = S.t % 4 < 2; const moving = Math.abs(p.vx) > 40 || p.jet;
+    if (e.watch && moving && e.cd <= 0) { const a = Math.atan2(p.y - 20 - e.y, p.x - e.x); S.bolts.push({ src: e, x: e.x, y: e.y, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, life: 4, warped: false }); e.cd = 0.5; } }
+  if (k === 'flash') { if (e.cd <= 0 && !e.charge) { e.charge = 1.3; sfx('charge'); say('FLASH IS CHARGING: TAKE COVER'); e.cd = 7; }
+    if (e.charge) { e.charge -= dt; if (e.charge <= 0) { e.charge = 0; S.flash = 0.35;
+      if (!FC.firstHit(solids(), e.x, e.y, p.x, p.y - 20)[0] && p.shield <= 0) { hurt(30); S.blind = 1; } else say('COVERED'); } } }
+}
+
+// ---------- your arsenal ----------
+const COOL = [0.09, 0.6, 0, 0.8, 1, 0.2];
+function fire(w = S.weapon, quick = false) {
+  const p = S.p, ox = p.x, oy = p.y - 25, a = Math.atan2(mouse.y - oy, mouse.x - ox);
+  if (S.cool > 0 && !quick) return; if (S.ammo[w] <= 0) return say(NAMES[w].toUpperCase() + ' EMPTY'); if (w === 2) return;
+  S.ammo[w]--; S.cool = COOL[w]; p.face = Math.cos(a) >= 0 ? 1 : -1;
+  if (w === 5) { const i = S.mine; S.portals[i] = { x: mouse.x, y: mouse.y, col: i ? ANSI.grn : ANSI.mag, link: i ? 0 : 1 }; S.mine ^= 1; sfx('warp'); return; }
+  sfx(w === 3 ? 'flash' : w === 0 ? 'ink' : 'creak');
+  if (w === 0) S.shots.push({ k: 'ink', x: ox, y: oy, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, g: 0, life: 1.2 });
+  if (w === 1) S.shots.push({ k: 'reel', x: ox, y: oy, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, g: 1100, life: 1.4 });
+  if (w === 4) S.shots.push({ k: 'apple', x: ox, y: oy, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760, g: 500, life: 2 });
+  if (w === 3) { S.flash = 0.25; S.eyes.forEach((e) => { if (!e.dead) { e.stun = 2.5; e.charge = 0; } }); S.beams = []; say('EVERY EYE IS BLINDED'); }
+}
+function explode(x, y, r, d) { sfx('boom'); S.shake = 0.3; FC.burst(S.parts, x, y, 60, [ANSI.yel, ANSI.byel, ANSI.red, ANSI.wht], '*+x#@%░▒▓'); S.eyes.forEach((e) => { if (Math.hypot(e.x - x, e.y - y) < r + e.R) dmg(e, d); }); if (Math.hypot(S.p.x - x, S.p.y - 20 - y) < r) hurt(12); }
+
+// ---------- update ----------
+function update(dt) {
+  S.t += dt; S.st += dt; S.sayT -= dt; S.flash -= dt; S.blind -= dt; S.shake -= dt; S.cool -= dt; if (S.panel) S.panel.t += dt;
+  const p = S.p;
+  if (S.state === 'intro' && S.st > 3) { S.state = 'play'; S.st = 0; }
+  S.eyes.forEach((e) => think(e, dt));
+  if (S.state === 'dying') { if (Math.random() < 0.3) FC.burst(S.parts, heart().x + (Math.random() - 0.5) * 200, heart().y + (Math.random() - 0.5) * 80, 10, [ANSI.bred, BONE], '╱╲┼*#'); S.shake = 0.15;
+    if (S.st > 3.2 && !S.saved) { S.saved = true; win(); } }
+  if (S.state !== 'play') { S.parts = FC.stepParts(S.parts, dt); return; }
+  // movement
+  const L = keys.a || keys.arrowleft, Rt = keys.d || keys.arrowright, J = keys.w || keys[' '] || keys.arrowup;
+  p.vx += ((Rt ? 1 : 0) - (L ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
+  if (J && p.ground) { p.vy = -560; p.ground = false; p.ready = false; } if (!J) p.ready = true;
+  p.jet = J && !p.ground && p.ready;
+  if (p.jet) { p.vy -= 2700 * dt; for (let i = 0; i < 2; i++) S.parts.push({ x: p.x - p.face * 13, y: p.y - 12, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 100, g: 0, life: 0.3, t: 0, ch: '░▓'[i], c: [ANSI.yel, ANSI.red][i] }); }
+  p.vy += 1700 * dt; p.vy = Math.max(-520, Math.min(900, p.vy));
+  const y0 = p.y; p.x = Math.max(10, Math.min(S.W - 10, p.x + p.vx * dt)); p.y += p.vy * dt; p.ground = false;
+  if (p.vy >= 0 && !keys.s) for (const s of solids()) if (p.x > s.x - 6 && p.x < s.x + s.w + 6 && y0 <= s.y + 1 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
+  if (p.y >= S.floor) { p.y = S.floor; p.vy = 0; p.ground = true; }
+  if (p.y - p.h < BAR) { p.y = BAR + p.h; p.vy = Math.max(0, p.vy); }
+  if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx); if (mouse.down && !keys.shift) p.face = mouse.x >= p.x ? 1 : -1;
+  p.hurt -= dt; p.shield -= dt; p.warp -= dt; p.ink = Math.min(1, p.ink + dt * 0.1);
+  if (p.warp <= 0) for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && Math.hypot(p.x - po.x, p.y - 20 - po.y) < FC.PR) { p.x = q.x; p.y = q.y + 20; p.warp = 0.6; sfx('warp'); FC.burst(S.parts, q.x, q.y, 20, [q.col, BONE], '@%*.'); break; } }
+  S.pickups = S.pickups.filter((k) => { k.vy += 300 * dt; k.y = Math.min(S.floor - 10, k.y + k.vy * dt); if (Math.hypot(k.x - p.x, k.y - p.y + 20) < 26) { p.hp = Math.min(100, p.hp + 30); sfx('pick'); say('+30'); return false; } return true; });
+  const sol = solids();
+  // the gazes: they travel through portals, and burn any eye they come back into (including their own)
+  S.beams = S.beams.filter((b) => { b.t += dt; const e = b.src; if (e.dead || e.stun > 0) return false;
+    b.segs = null;
+    if (b.t > 0.8) { const a = b.a0 + (b.a1 - b.a0) * Math.min(1, (b.t - 0.8) / 1.4); b.segs = FC.trace(sol, S.portals, e.x, e.y, a);
+      for (const s of b.segs) { if (FC.segDist(p.x, p.y - 20, s) < 16) hurt(18);
+        if (s.depth > 0) S.eyes.forEach((o) => { if (!o.dead && FC.segDist(o.x, o.y, s) < o.R * 0.7) { dmg(o, 170 * dt, 'reflect'); if (Math.random() < 0.3) FC.burst(S.parts, o.x, o.y, 3, [ANSI.byel, ANSI.bred], '*#'); } }); } }
+    return b.t < 2.2; });
+  S.tears = S.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 20)) < 22) { hurt(10); return false; } return !FC.firstHit(sol, t.x, t.y - 8, t.x, t.y + 8)[0]; });
+  S.bolts = S.bolts.filter((b) => { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    for (const po of S.portals) { const q = po && S.portals[po.link]; if (q && !b.warped && Math.hypot(b.x - po.x, b.y - po.y) < FC.PR) { b.x = q.x + Math.sign(b.vx) * 30; b.y = q.y + Math.sign(b.vy) * 30; b.warped = true; } }
+    if (Math.hypot(b.x - p.x, b.y - p.y + 20) < 14) { hurt(12); return false; }
+    for (const e of S.eyes) if ((b.warped || e !== b.src) && inEye(e, b.x, b.y)) { dmg(e, 45, b.warped ? 'reflect' : ''); FC.burst(S.parts, b.x, b.y, 10, [ANSI.mag, ANSI.bred], '*+'); return false; }
+    if (FC.firstHit(sol, b.x - b.vx * dt, b.y - b.vy * dt, b.x, b.y)[0]) return false; return b.life > 0; });
+  // your weapons
+  if (mouse.down && !keys.shift && !S.stroke && S.weapon !== 2 && S.weapon !== 5) fire();
+  S.spot = null;
+  if (mouse.down && !keys.shift && S.weapon === 2 && S.heat < 1) { const ox = p.x, oy = p.y - 25, segs = FC.trace(sol, S.portals, ox, oy, Math.atan2(mouse.y - oy, mouse.x - ox));
+    let hit = false; for (let i = 0; i < segs.length && !hit; i++) { const s = segs[i], L2 = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+      for (let k = 0; k < L2; k += 8) { const x = s.x0 + (s.x1 - s.x0) * k / L2, y = s.y0 + (s.y1 - s.y0) * k / L2, e = S.eyes.find((o) => inEye(o, x, y)); if (e) { dmg(e, 45 * dt); s.x1 = x; s.y1 = y; segs.length = i + 1; hit = true; break; } } }
+    S.spot = segs; S.heat += dt * 0.45; if (S.heat >= 1) say('OVERHEATED'); } else S.heat = Math.max(0, S.heat - dt * 0.35);
+  S.shots = S.shots.filter((s) => { s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    const e = S.eyes.find((o) => inEye(o, s.x, s.y));
+    if (e) { if (s.k === 'ink') { dmg(e, 3); FC.burst(S.parts, s.x, s.y, 3, [BONE], '.*'); } else if (s.k === 'apple') { dmg(e, 260); explode(s.x, s.y, 50, 0); panel(e.k === 'heart' && e.wide > 0 ? 'CUT!' : 'APPLE!'); } else explode(s.x, s.y, 80, 45); return false; }
+    if (FC.firstHit(sol, s.x - s.vx * dt, s.y - s.vy * dt, s.x, s.y)[0]) { if (s.k === 'ink') return false; if (s.k === 'apple') { explode(s.x, s.y, 50, 30); return false; } s.vy *= -0.4; s.vx *= 0.6; }
+    if (s.k === 'reel' && s.life <= 0) { explode(s.x, s.y, 80, 45); return false; }
+    return s.life > 0 && s.x > -50 && s.x < S.W + 50 && s.y < S.H + 50; });
+  S.drawn = S.drawn.filter((d) => (d.life -= dt) > 0);
+  S.parts = FC.stepParts(S.parts, dt);
+  // record the fight for the director's replay (10 frames a second)
+  S.recT -= dt; if (S.recT <= 0) { S.recT = 0.1;
+    S.rec.push([Math.round(p.x), Math.round(p.y), p.face, p.ground ? (Math.abs(p.vx) > 30 ? 1 : 0) : 2, S.eyes.map((e) => (e.dead ? 0 : 1 + Math.round(e.open * 8))).join(''),
+      S.beams.filter((b) => b.segs).flatMap((b) => b.segs.map((s) => [s.x0, s.y0, s.x1, s.y1].map(Math.round))), S.portals.filter(Boolean).map((po) => [Math.round(po.x), Math.round(po.y), po.col])]);
+    if (S.rec.length > 2400) S.rec.shift(); }
+}
+function win() {
+  try { sessionStorage.setItem('finalcut-replay', JSON.stringify({ W: S.W, H: S.H, plats: S.plats, eyes: S.eyes.map((e) => [e.x, e.y, e.R]), rec: S.rec, time: S.time })); } catch (e) { /* replay too big: the ending skips it */ }
+  if (!best() || S.time < best()) localStorage.setItem('finalcut-r3-best', S.time.toFixed(1));
+  FC.progress(4); location.href = '../end/';
+}
+
+// ---------- drawing ----------
+function render() {
+  const { g, W, H } = V, p = S.p;
+  g.save(); g.fillStyle = '#050304'; g.fillRect(0, 0, W, H);
+  if (S.shake > 0) g.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+  // the god's body: a dark mass of ASCII the eyes sit in
+  g.font = '12px Menlo,monospace'; g.textAlign = 'center';
+  for (let y = BAR + 6; y < H * 0.36; y += 12) for (let x = 6; x < W; x += 9) { const n = Math.sin(x * 0.05 + S.t) + Math.cos(y * 0.07 - S.t * 0.7); if (n > 0.6) { g.fillStyle = `rgba(120,30,34,${(n - 0.6) * 0.25})`; g.fillText('()[]{}/\\|'[Math.floor((x + y) / 9) % 9], x, y); } }
+  S.plats.forEach((q) => { g.fillStyle = '#211c18'; g.fillRect(q.x, q.y, q.w, q.h); txt(g, q.label, q.x + q.w / 2, q.y + 7, '#6b6157', 9, 'center'); });
+  g.fillStyle = '#16120f'; g.fillRect(0, S.floor, W, H - S.floor); for (let x = 4; x < W; x += 14) txt(g, '▀', x, S.floor + 4, '#2a241d', 12);
+  // eyes
+  S.eyes.forEach((e) => {
+    if (e.dead) { txt(g, '×', e.x, e.y, '#4a2a2a', e.R, 'center'); return; }
+    const col = e.k === 'watcher' && e.watch ? ANSI.mag : e.k === 'flash' && e.charge ? ANSI.byel : e.k === 'heart' && e.wide > 0 ? ANSI.byel : ANSI.bred;
+    FC.eye(g, e.x, e.y, e.R, p.x, p.y - 20, e.open, e.hitT > 0 ? 1 : e.charge ? 1 - e.charge / 1.3 : e.wide > 0 ? 0.8 : 0.3, S.t + e.x, e.hitT > 0 ? '#fff' : col);
+    if (e.k === 'heart' && sats().length) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + S.t; txt(g, '◇', e.x + Math.cos(a) * e.R * 1.25, e.y + Math.sin(a) * e.R * 0.8, '#6b6157', 12, 'center'); }
+    if (e.charge) { g.strokeStyle = `rgba(245,245,67,${0.6 - e.charge / 3})`; g.beginPath(); g.arc(e.x, e.y, e.R * (1 + e.charge), 0, 7); g.stroke(); }
+    bar(g, e.x - 30, e.y + e.R * 0.55 + 16, 8, e.hp / e.max, e.k === 'heart' ? ANSI.byel : ANSI.red);
+    txt(g, e.k.toUpperCase(), e.x, e.y + e.R * 0.55 + 30, '#6b6157', 9, 'center'); });
+  S.drawn.forEach((d) => FC.drawInk(g, d));
+  if (S.stroke) S.stroke.forEach(([x, y], i) => i % 2 || txt(g, '▒', x, y, ANSI.cyn, 12, 'center'));
+  S.portals.forEach((po) => po && FC.drawPortal(g, po, S.t, !!S.portals[po.link]));
+  S.beams.forEach((b) => { if (b.t <= 0.8) { g.strokeStyle = `rgba(241,76,76,${Math.random() * 0.6})`; g.beginPath(); g.moveTo(b.src.x, b.src.y); g.lineTo(b.src.x + Math.cos(b.a0) * 3000, b.src.y + Math.sin(b.a0) * 3000); g.stroke(); }
+    if (b.segs) FC.beamSegs(g, b.segs, b.src.k === 'heart' ? [ANSI.byel, ANSI.bred] : [ANSI.bred, BLOOD], '█▓▒'); });
+  S.tears.forEach((t) => txt(g, '|', t.x, t.y, ANSI.bred, 16, 'center'));
+  S.bolts.forEach((b) => txt(g, '◆', b.x, b.y, b.warped ? ANSI.grn : ANSI.mag, 14, 'center'));
+  if (S.spot) FC.beamSegs(g, S.spot, [ANSI.byel, ANSI.yel], '=', 8);
+  S.shots.forEach((s) => { if (s.k === 'ink') txt(g, '•', s.x, s.y, BONE, 14, 'center'); if (s.k === 'reel') txt(g, '◎', s.x, s.y, SAND, 18, 'center'); if (s.k === 'apple') { txt(g, '@', s.x, s.y, ANSI.bred, 20, 'center'); txt(g, '`', s.x + 3, s.y - 12, ANSI.grn, 16, 'center'); } });
+  S.pickups.forEach((k) => txt(g, '♥', k.x, k.y, ANSI.bred, 18, 'center'));
+  if (S.state !== 'lost') { FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2);
+    const a = Math.atan2(mouse.y - (p.y - 25), mouse.x - p.x); g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = '#3d4152'; g.fillRect(0, -2, 11, 4); g.fillStyle = [BONE, SAND, ANSI.byel, ANSI.wht, ANSI.bred, ANSI.mag][S.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
+    if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.beginPath(); g.arc(p.x, p.y - 20, 30, 0, 7); g.stroke(); } }
+  FC.drawParts(g, S.parts);
+  if (S.sayT > 0) txt(g, S.say, p.x, p.y - 60, ANSI.byel, 12, 'center');
+  g.restore();
+  txt(g, '+', mouse.x, mouse.y, ANSI.bred, 16, 'center');
+  FC.grain(g, W, H);
+  if (S.flash > 0) { g.fillStyle = `rgba(255,255,240,${S.flash * 2.5})`; g.fillRect(0, 0, W, H); }
+  if (S.blind > 0) { g.fillStyle = `rgba(255,255,240,${S.blind * 0.8})`; g.fillRect(0, 0, W, H); }
+  // HUD
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, BAR); g.fillRect(0, H - BAR, W, BAR);
+  txt(g, 'FINAL CUT · REEL 3: THE TRUE FORM', 18, BAR / 2, BLOOD, 12);
+  txt(g, sats().length ? `CLOSE THE FOUR EYES · ${4 - sats().length}/4` : 'THE HEART · hit it when its pupil turns gold', W / 2, BAR / 2, sats().length ? SAND : ANSI.byel, 12, 'center');
+  txt(g, `TAKE ${S.take} · ${(S.time || S.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 18, BAR / 2, SAND, 11, 'right');
+  FC.slots(g, 14, H - BAR + 5, NAMES, S.weapon, S.ammo, S.heat);
+  txt(g, '♥', 410, H - BAR / 2, ANSI.bred, 13); bar(g, 424, H - BAR / 2, 10, Math.max(0, p.hp) / 100, ANSI.bred); txt(g, 'INK', 530, H - BAR / 2, '#888', 11); bar(g, 560, H - BAR / 2, 8, p.ink, ANSI.cyn);
+  if (S.state === 'play' && S.st < 9) { txt(g, 'A/D run · W hold = jetpack · click shoot · right-click reel · 1-6 / wheel weapons · SHIFT+drag draw · B beret · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
+    txt(g, 'their gazes and the Watcher\'s bolts go through your portals: send them back into the eyes · the Watcher only fires while you move', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
+  if (S.state === 'intro') { txt(g, 'REEL 3 · THE TRUE FORM', W / 2, H * 0.62, BLOOD, 24, 'center'); txt(g, 'it opens every eye it has', W / 2, H * 0.68, BONE, 13, 'center'); }
+  if (S.panel && S.panel.t < 1.3) { const k = Math.min(1, S.panel.t * 6), w = 380 * k, h = 110 * k, cx = W / 2, cy = H * 0.6;
+    g.fillStyle = '#f3efe6'; g.fillRect(cx - w / 2, cy - h / 2, w, h); g.strokeStyle = '#111';
+    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(cx + Math.cos(a) * w * 0.25, cy + Math.sin(a) * h * 0.25); g.lineTo(cx + Math.cos(a) * w / 2, cy + Math.sin(a) * h / 2); g.stroke(); }
+    g.lineWidth = 4; g.strokeRect(cx - w / 2, cy - h / 2, w, h);
+    if (k >= 1) { g.font = '900 30px "Arial Black",Impact,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#fff'; g.strokeText(S.panel.text, cx, cy); g.fillStyle = '#111'; g.fillText(S.panel.text, cx, cy); } }
+  if (S.state === 'dying') { g.fillStyle = `rgba(0,0,0,${Math.min(0.9, S.st / 3)})`; g.fillRect(0, 0, W, H); txt(g, 'THE GOD CLOSES ITS EYES', W / 2, H / 2, BONE, 24, 'center'); }
+  if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'every eye was on you', BLOOD, '[R] another take   [ESC] back to the portfolio');
+}
+(function loop(now) { const dt = Math.min(0.033, (now - last) / 1000) * (S.state === 'dying' ? 0.4 : 1); last = now; update(dt); render(); requestAnimationFrame(loop); })(last);
+window.REEL3 = { kill: () => { S.eyes.forEach((e) => { if (e.k !== 'heart') e.hp = 1; }); S.eyes.forEach((e) => e.k !== 'heart' && dmg(e, 5)); heart().wide = 0; dmg(heart(), 9999); return true; } };   // test hook
+})();
+</script>
+</body></html>

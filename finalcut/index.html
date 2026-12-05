@@ -5,6 +5,7 @@
 #back{position:fixed;left:14px;bottom:10px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
 <canvas id="c" aria-label="FINAL CUT, reel 1: a stealth maze. Move with WASD; stand still and the eye cannot see you."></canvas>
 <a id="back" href="../preview/">← back to the portfolio</a>
+<script src="common.js"></script>
 <script>
 // FINAL CUT · REEL 1: THE CUTTING ROOM. Under the page, in the dark, the god's eye hunts you through a maze of film.
 // Its rule comes from Curse of Stillness: it only sees what moves. Find 3 frames of the film, then reach the projector.
@@ -56,7 +57,10 @@ function reset() {
     frames: picks.map(([x, y]) => { const [cx, cy] = ctr(x, y); return { x: cx, y: cy, got: false }; }), exit: (([x, y]) => ({ x, y }))(ctr(...far)), got: 0, beat: 0, flash: 0 };
 }
 reset();
-addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') location.href = '../preview/'; if (e.key.toLowerCase() === 'r' && (S.state === 'caught' || S.state === 'clear')) reset(); if (e.key.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') location.href = '../preview/'; if (e.key.toLowerCase() === 'r' && (S.state === 'caught' || S.state === 'clear')) reset();
+  if (e.key === 'Enter' && S.state === 'clear') location.href = 'reel2/';
+  if (e.key.toLowerCase() === 'b') { S.beretT = 1.2; S.beretName = FC.cycleBeret(); }
+  if ((e.key === '2' && FC.progress() >= 3) || (e.key === '3' && FC.progress() >= 4)) location.href = `reel${e.key}/`; if (e.key.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
 // line of sight through the maze
@@ -100,7 +104,7 @@ function update(dt) {
   S.frames.forEach((f) => { if (!f.got && Math.hypot(p.x - f.x, p.y - f.y) < 22) { f.got = true; S.got++; sfx(S.got === 3 ? 'open' : 'pick'); } });
   if (S.got === 3 && Math.hypot(p.x - S.exit.x, p.y - S.exit.y) < 24) {
     S.state = 'clear'; S.st = 0; S.time = S.t; if (!best() || S.time < best()) localStorage.setItem('finalcut-r1-best', S.time.toFixed(1));
-    localStorage.setItem('finalcut-reel', Math.max(2, +localStorage.getItem('finalcut-reel') || 0)); sfx('open'); }
+    FC.progress(2); S.newBeret = FC.unlock('cyan'); sfx('open'); }
 }
 
 // ---------- the director: the same pixel sprite as on the portfolio ----------
@@ -109,7 +113,7 @@ const HEAD = ['....RRRR....', '..RRRRRRRr..', '..rrSSSSSK..', '...SSSSEKS..', '.
 const TORSO = ['.MMCCWWCC...', '.MYCCWWCcC..', '.MMCCWWCcC..', '.MMCCCCCC...', '...CCCCCC...'];
 const LEGS = { stand: ['...cc..cc...', '...cc..cc...', '...BB..BB...'], a: ['..cc....cc..', '.cc......cc.', '.BB......BB.'], b: ['....cccc....', '....cc.cc...', '....BB.BB...'] };
 function sprite(x, y, face, moving) { const rows = HEAD.concat(TORSO, moving ? (Math.floor(S.t * 10) % 2 ? LEGS.a : LEGS.b) : LEGS.stand), P = 2.4;
-  rows.forEach((row, r) => { for (let c = 0; c < 12; c++) { const k = row[face > 0 ? c : 11 - c]; if (k === '.') continue; g.fillStyle = PAL[k]; g.fillRect(x - 14.4 + c * P, y - rows.length * P / 2 - 4 + r * P, P, P - 0.5); } }); }
+  rows.forEach((row, r) => { for (let c = 0; c < 12; c++) { const k = row[face > 0 ? c : 11 - c]; if (k === '.') continue; g.fillStyle = k === 'R' ? FC.beret()[0] : k === 'r' ? FC.beret()[1] : PAL[k]; g.fillRect(x - 14.4 + c * P, y - rows.length * P / 2 - 4 + r * P, P, P - 0.5); } }); }
 
 // ---------- drawing ----------
 function txt(s, x, y, c, size = 12, align = 'left') { g.font = `bold ${size}px Menlo,monospace`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); }
@@ -164,7 +168,9 @@ function render() {
     if (twist) txt('you fell through the footer.', W / 2, H * 0.4, SAND, 14, 'center');
     txt('REEL 1 · THE CUTTING ROOM', W / 2, H * 0.47, BLOOD, 24, 'center'); txt('it only sees what moves', W / 2, H * 0.53, BONE, 13, 'center'); }
   if (S.state === 'caught') card(`TAKE ${S.take + 1}`, 'it saw you move', BLOOD, '[R] another take   [ESC] back to the portfolio');
-  if (S.state === 'clear') card('REEL 1 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, 'REEL 2: THE PROJECTOR · in production   ·   [R] run it again   [ESC] back to the portfolio');
+  if (S.state === 'clear') card('REEL 1 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, (S.newBeret ? 'unlocked: the cyan beret (B to wear it)  ·  ' : '') + '[ENTER] REEL 2: THE PROJECTOR   [R] again   [ESC] portfolio');
+  if (S.beretT > 0) { S.beretT -= 0.016; txt('BERET: ' + S.beretName.toUpperCase(), W / 2, H - 60, ANSI.byel, 12, 'center'); }
+  if (S.state === 'intro' && FC.progress() >= 3) txt(`reels unlocked: press 2${FC.progress() >= 4 ? ' or 3' : ''} to jump ahead`, W / 2, H * 0.6, '#888', 11, 'center');
 }
 function card(title, sub, col, hint) { g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(0, H * 0.38, W, H * 0.24); txt(title, W / 2, H * 0.45, col, 30, 'center'); txt(sub, W / 2, H * 0.51, SAND, 13, 'center'); txt(hint, W / 2, H * 0.57, '#aaa', 12, 'center'); }
 
