@@ -3,7 +3,7 @@ window.EyeGL = (() => {
 const cv = document.getElementById('eye');
 const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true });
 if (!gl) return null;
-const CW = 5, CH = 8;   // css px per character: small cells are what make it read as a photo
+const CW = 6, CH = 10;   // css px per character: small cells are what make it read as a photo
 const CHARS = " .`',:;~-=+*<>!?|/(){}#%&@$";
 
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
