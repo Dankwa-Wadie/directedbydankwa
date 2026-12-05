@@ -199,7 +199,7 @@ function render() {
   S.shots.forEach((s) => { if (s.k === 'ink') txt(g, '•', s.x, s.y, BONE, 14, 'center'); if (s.k === 'reel') txt(g, '◎', s.x, s.y, SAND, 18, 'center'); if (s.k === 'apple') { txt(g, '@', s.x, s.y, ANSI.bred, 20, 'center'); txt(g, '`', s.x + 3, s.y - 12, ANSI.grn, 16, 'center'); } });
   S.pickups.forEach((k) => txt(g, '♥', k.x, k.y, ANSI.bred, 18, 'center'));
   if (S.state !== 'lost') { { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (p.land > 0) { const lk = p.land / 0.2; g.translate(p.x, p.y); g.scale(1 + 0.22 * lk, 1 - 0.22 * lk); g.translate(-p.x, -p.y); } if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } FC.sprite(g, p.x, p.y, p.face, !p.ground ? 'air' : Math.abs(p.vx) > 30 ? 'run' : 'stand', S.t, 3, p.hurt > 0 && Math.floor(p.hurt * 20) % 2); g.restore(); }
-    const a = Math.atan2(mouse.y - (p.y - 25), mouse.x - p.x); g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = '#3d4152'; g.fillRect(0, -2, 11, 4); g.fillStyle = [BONE, SAND, ANSI.byel, ANSI.wht, ANSI.bred, ANSI.mag][S.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
+    const a = Math.atan2(mouse.y - (p.y - 25), mouse.x - p.x); FC.gun(g, p.x + p.face * 2, p.y - 25, a, S.weapon);
     if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.beginPath(); g.arc(p.x, p.y - 20, 30, 0, 7); g.stroke(); } }
   FC.drawParts(g, S.parts);
   if (S.sayT > 0) txt(g, S.say, p.x, p.y - 60, ANSI.byel, 12, 'center');

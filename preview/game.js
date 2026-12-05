@@ -100,7 +100,8 @@ function onMove(e) { mouse.x = e.clientX; mouse.y = e.clientY; if (F && F.stroke
 function onDown(e) {
   mouse.down = true;
   if (!F || F.state !== 'fight') return;
-  if (e.button === 2) fire(1, true);   // right click: quick reel bomb
+  if (e.button === 2 && F.weapon === 6) rebuild();   // right click with the collector: build with rubble
+  else if (e.button === 2) fire(1, true);   // right click: quick reel bomb
   else if (keys.shift) F.stroke = [[mx(), my()]];
   else if (F.weapon === 5) fire(5);    // portals are placed one per click
 }
@@ -150,7 +151,11 @@ function explode(x, y, r, dmg) {
 }
 function damagePlat(p, d) {
   if (p.drawn || p.hp <= 0) return; p.hp -= d;
-  if (p.hp <= 0) { if (!p.line) p.el.style.visibility = 'hidden'; crumble(p); sfx('crack'); }   // a destroyed text line is blacked out in render()
+  if (p.hp <= 0) { if (!p.line && p.el) p.el.style.visibility = 'hidden'; crumble(p); sfx('crack'); }   // a destroyed text line is blacked out in render()
+}
+function rebuild() {   // spend 25 rubble: a ledge of packed ASCII where you point
+  if (F.load < 25) return say('NEED 25 RUBBLE');
+  F.load -= 25; const x = mx(), y = my(); F.plats.push({ x: x - 55, y, w: 110, h: 12, hp: 4, rub: true }); sfx('thump'); burst(x, y + 6, 25, [BONE, SAND], '#%@&');
 }
 function crumble(p) {   // the element turns to ANSI dust
   const n = Math.min(160, (p.w * p.h) / 180);
@@ -330,7 +335,7 @@ function death(dt) {
     F.plats.forEach((q) => { if (q.hp > 0) return;
       for (let i = 0; i < Math.min(80, q.w * q.h / 300); i++) { const tx = q.x + Math.random() * q.w, ty = q.y + Math.random() * q.h, x = tx + (Math.random() - 0.5) * 500, y = ty + (Math.random() - 0.5) * 500;
         F.parts.push({ x, y, vx: (tx - x) / 0.9, vy: (ty - y) / 0.9, g: 0, life: 0.9, t: 0, ch: '░▒▓.:*'[i % 6], c: [BONE, SAND, ANSI.bcyn][i % 3] }); } });
-    setTimeout(() => F && F.plats.forEach((q) => { if (q.hp <= 0) { q.hp = 3; q.el.style.visibility = ''; } }), 900);
+    setTimeout(() => F && F.plats.forEach((q) => { if (q.hp <= 0 && q.el) { q.hp = 3; q.el.style.visibility = ''; } }), 900);
   }
   if (k > 11 && !F.twist) { F.twist = k; sfx('thump'); }
   if (F.twist) { const z = k - F.twist; e.open = Math.min(1, z / 1.5); e.rage = 1; e.gx = Math.max(-1, Math.min(1, (F.p.x - e.x) / (W * 0.4))); e.gy = 0.9; F.shake = 0.12;
@@ -378,7 +383,8 @@ function render() {
   if (F.shake > 0) g.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
   g.translate(0, -F.cam); g.textBaseline = 'middle';
   // crumbled elements leave scorched outlines
-  F.plats.forEach((q) => { if (q.hp <= 0 && q.line) { g.fillStyle = '#060606'; g.fillRect(q.x - 1, q.y, q.w + 2, q.h); } if (q.hp <= 0) { g.strokeStyle = 'rgba(179,38,45,.25)'; g.setLineDash([3, 5]); g.strokeRect(q.x, q.y, q.w, q.h); g.setLineDash([]); } });
+  F.plats.forEach((q) => { if (q.hp > 0 && q.rub) for (let x = q.x; x < q.x + q.w; x += 7) txt('#%@&$▓'[Math.floor(x / 7) % 6], x + 3, q.y + 6, q.hp < 2 ? '#8a8378' : SAND, 12, 'center');
+    if (q.hp <= 0 && q.line) { g.fillStyle = '#060606'; g.fillRect(q.x - 1, q.y, q.w + 2, q.h); } if (q.hp <= 0) { g.strokeStyle = 'rgba(179,38,45,.25)'; g.setLineDash([3, 5]); g.strokeRect(q.x, q.y, q.w, q.h); g.setLineDash([]); } });
   // portals: rings of ANSI characters turning; a lone portal stays dim until its twin exists
   F.portals.forEach((po) => { if (!po) return; const live = !!F.portals[po.link]; g.globalAlpha = live ? 1 : 0.35;
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + F.t * 2.5; txt('@%#*+=-:'[(i + Math.floor(F.t * 8)) % 8], po.x + Math.cos(a) * 15, po.y + Math.sin(a) * PR, po.col, 12, 'center'); }
@@ -406,7 +412,7 @@ function render() {
     for (let i = p.scarf.length - 1; i > 0; i--) { g.fillStyle = i % 2 ? ANSI.red : BLOOD; const [x, y] = p.scarf[i], s = 5 - i * 0.4; g.fillRect(x - s / 2, y - s / 2, s, s); }
     { const fk = Math.max(0, p.flip || 0) / 0.35; g.save(); if (p.land > 0) { const lk = p.land / 0.2; g.translate(p.x, p.y); g.scale(1 + 0.22 * lk, 1 - 0.22 * lk); g.translate(-p.x, -p.y); } if (fk > 0) { g.translate(p.x, p.y - 21); g.rotate(p.face * (1 - fk) * 6.283); g.translate(-p.x, -(p.y - 21)); } sprite(p); g.restore(); }
     const a = Math.atan2(my() - (p.y - 25), mx() - p.x);   // arm and the gun in it, pointing at the cursor
-    g.save(); g.translate(p.x + p.face * 2, p.y - 25); g.rotate(a); g.fillStyle = PAL.c; g.fillRect(0, -2, 11, 4); g.fillStyle = PAL.S; g.fillRect(10, -2, 3, 4); g.fillStyle = GUNCOL[F.weapon]; g.fillRect(12, -3, 8, 4); g.restore();
+    FC.gun(g, p.x + p.face * 2, p.y - 25, a, F.weapon);
     if (p.shield > 0) { g.strokeStyle = ANSI.bcyn; g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 12); g.beginPath(); g.arc(p.x, p.y - 21, 30, 0, 7); g.stroke(); g.globalAlpha = 1; }
   }
   F.parts.forEach((q) => { g.globalAlpha = Math.max(0, 1 - q.t / q.life); txt(q.ch, q.x, q.y, q.c, 12, 'center'); }); g.globalAlpha = 1;
@@ -428,7 +434,7 @@ function render() {
   txt('INK', 594, y, '#888', 11); bar(624, y, 8, p.ink, ANSI.cyn);
   txt(`TAKE ${F.take} · ${(F.time || F.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
   if (F.state === 'fight' && F.stateT < 8) {
-    txt('A/D run · W jump, tap twice more = triple · hold W = jetpack · click shoot · 1-7 weapons · 7 collector: hold to vacuum rubble, release to throw · SHIFT+drag draw · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
+    txt('A/D run · W jump, tap twice more = triple · hold W = jetpack · click shoot · 1-7 weapons · 7 collector: hold = vacuum rubble, release = throw, right-click = build · SHIFT+drag draw · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
     txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);

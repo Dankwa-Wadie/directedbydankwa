@@ -110,6 +110,22 @@ function applyShape(r, p, parts) {
 }
 function dashStep(p, dt, parts) { if (!(p.dash > 0)) return; p.dash -= dt; p.vx = p.dashV[0]; p.vy = p.dashV[1];   // a dash: fast, straight, untouchable
   parts.push({ x: p.x, y: p.y - 20, vx: 0, vy: 0, g: 0, life: 0.25, t: 0, ch: '»', c: ANSI.bcyn }); if (p.dash <= 0) { p.vx *= 0.35; p.vy *= 0.35; } }
+// the weapon in the director's hand: each one its own pixel model (barrel points along +x, grip on the hand)
+const GUNS = [
+  ['....kkkkkkk...', '...kWWWWWWWkk.', '..kkWWWWWWWWYY', '..kkkkkkkkkkk.', '..kk..........', '..kk...C......', '..............'],   // ink: a fountain-pen pistol
+  ['...SSSS.......', '..SSkkSS......', '..SkSSkSgggggk', '..SkSSkSkkkkkk', '..SSkkSS......', '...kkSS.......', '...kk.........'],   // reel: a film-reel launcher
+  ['......gggg....', '.....ggggggY..', '....gggggggYY.', '..kkgggggggYYY', '....gggggggYY.', '.....ggggggY..', '..kk..........'],   // spot: a stage spotlight
+  ['......g.WWW...', '......gWYYYW..', '..kkkkkkWWWkk.', '..kMMMMMMMkCk.', '..kMMMMMMMkCC.', '..kkkkkkkkkk..', '..kk..........'],   // flash: a press camera and bulb
+  ['...........G..', '..........RRG.', '..bbbbbbbRRRR.', '..bWWWWWWRRRRR', '..bbbbbbbRRRR.', '..bb......RR..', '..bb..........'],   // apple: an apple cannon
+  ['..kWkWkWk.....', '..kkkkkkkk.MM.', '..kgggggggM..M', '..kgGGGGgM.G.M', '..kgggggggM..M', '..kk.......MM.', '..kk..........'],   // portal: a clapperboard portal gun
+  ['...........CCC', '..ggg.....CC..', '.gWWWgggggC...', '.gWWWgkkkkC...', '..ggg.....CC..', '..kk.......CCC', '..kk..........']];  // collector: a vacuum horn
+const GPAL = { k: '#1c1c1c', g: '#8a8a8a', W: BONE, S: SAND, Y: ANSI.byel, R: ANSI.bred, G: ANSI.grn, M: ANSI.mag, C: ANSI.bcyn, b: '#6e4630' };
+function gun(g, x, y, a, w) {
+  g.save(); g.translate(x, y); g.rotate(a); if (Math.cos(a) < 0) g.scale(1, -1);   // never upside down
+  g.fillStyle = PAL.c; g.fillRect(0, -2, 10, 4); g.fillStyle = PAL.S; g.fillRect(9, -2, 4, 4);   // sleeve and hand
+  GUNS[w].forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== '.') { g.fillStyle = GPAL[row[c]]; g.fillRect(8 + c * 2, -7 + r * 2, 2, 2); } });
+  g.restore();
+}
 function drawInk(g, d) { if (d.life < 1 && Math.floor(d.life * 10) % 2) return; g.font = 'bold 12px Menlo,monospace'; g.fillStyle = ANSI.bcyn; g.textAlign = 'left'; g.textBaseline = 'middle';
   if (d.net) { g.fillStyle = ANSI.mag; for (let y = d.y; y < d.y + d.h; y += 10) for (let x = d.x; x < d.x + d.w; x += 8) g.fillText(((x - d.x) / 8 + (y - d.y) / 10) % 2 < 1 ? '/' : '\\', x, y + 5); return; }
   if (d.w >= d.h) for (let x = d.x; x < d.x + d.w; x += 7) g.fillText('▓', x, d.y + 5); else for (let y = d.y; y < d.y + d.h; y += 11) g.fillText('▓', d.x + 2, y + 5); }
@@ -140,5 +156,5 @@ function slots(g, x0, y, names, sel, ammo, heat = 0) { names.forEach((n, i) => {
   txt(g, String(i + 1), x + 4, y + 8, i === sel ? ANSI.byel : '#777', 10); if (am !== Infinity) txt(g, String(am), x + 54, y + 29, BONE, 10, 'right');
   if (n === 'spot' && heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, y + 33, 54 * Math.min(1, heat), 2); } }); }
 const coarse = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-return { ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep };
+return { ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
 })();
