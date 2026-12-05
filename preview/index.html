@@ -17,7 +17,8 @@ a{color:var(--sea)}
 .mono{font-family:Menlo,Consolas,monospace}
 header{max-width:1100px;margin:0 auto;padding:28px 20px 8px}
 #title{width:100%;height:clamp(190px,30vw,330px);display:block}
-#haunt{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#haunt,#eye,#trail{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#trail{z-index:5}
 header,main,footer{position:relative;z-index:1;text-shadow:0 0 6px #000,0 0 12px #000}
 article{position:relative}
 .take{position:absolute;z-index:2;left:0;right:0;top:0;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font:bold 15px Menlo,monospace;color:var(--blood);letter-spacing:.12em;text-align:center;padding:0 12px;background:rgba(0,0,0,.55);opacity:0;pointer-events:none}
@@ -49,6 +50,8 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 </head>
 <body>
 <canvas id="haunt" aria-hidden="true"></canvas>
+<canvas id="eye" aria-hidden="true"></canvas>
+<canvas id="trail" aria-hidden="true"></canvas>
 <header>
   <canvas id="title" role="img" aria-label="DIRECTED BY DANKWA in flickering ASCII film grain, under a clapperboard"></canvas>
   <h1>Creative director who ships software <span>by directing AI agents.</span></h1>
@@ -155,6 +158,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   <p class="mono" id="eot">░▒▓█ end of transmission █▓▒░</p>
   <p style="font-size:13px">Eye inspired by <a href="https://www.tiktok.com/@exwote">@exwote</a>.</p>
 </footer>
+<script src="eye-gl.js"></script>
 <script src="haunt.js"></script>
 </body>
 </html>

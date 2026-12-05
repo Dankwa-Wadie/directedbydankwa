@@ -53,7 +53,7 @@ const hv = document.getElementById('haunt');
 let H = null; const buildHaunt = () => { const [g, w, h] = fit(hv); H = { g, w, h }; };
 buildHaunt(); addEventListener('resize', () => { buildTitle(); buildHaunt(); });
 
-let last = performance.now(), eyeAfter = 15000, open = 0, grain = 0, blink = 1, nextBlink = 0;
+let eyeShown = false, last = performance.now(), eyeAfter = 15000, open = 0, grain = 0, blink = 1, nextBlink = 0;
 let px = innerWidth / 2, py = innerHeight / 2, gx = 0, gy = 0, moved = 0, finale = 0, finaleAt = 0;
 const eot = document.getElementById('eot');
 const wake = () => { if (open > 0.15) eyeAfter = Math.max(4000, eyeAfter * 0.6); last = performance.now(); moved = 0; };
@@ -61,42 +61,34 @@ addEventListener('pointermove', (e) => { const dx = e.clientX - px, dy = e.clien
   moved += Math.hypot(dx, dy); if (open < 0.15 || moved > 40) wake(); });   // small twitches don't scare it off, it follows them
 ['scroll', 'keydown', 'pointerdown', 'touchstart', 'wheel'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
 
-const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
-
-function eye(g, cx, cy, R, op, now) {
-  const cw = 6, ch = 10, t = now / 1000, ic = [gx * 0.3, gy * 0.16], irisR = 0.3, pupilR = 0.11 + 0.015 * Math.sin(t * 0.7);
-  g.font = `${ch}px Menlo,monospace`; g.textBaseline = 'top';
-  const c0 = Math.floor((cx - R) / cw), c1 = Math.ceil((cx + R) / cw), r0 = Math.floor((cy - R * 0.55) / ch), r1 = Math.ceil((cy + R * 0.55) / ch);
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    const u = (c * cw + cw / 2 - cx) / R, v = (r * ch + ch / 2 - cy) / R;
-    if (Math.abs(u) >= 1) continue;
-    const lid = 0.5 * (1 - u * u) ** 0.85, top = -lid * op * (1 - 0.08 * u), bot = lid * 0.8 * op;
-    if (v < top || v > bot) {   // skin around the opening: faint folds so the socket reads in the dark
-      const fold = Math.exp(-(((v - (-lid * 1.25)) / 0.03) ** 2)) * (1 - Math.abs(u)) * 0.35;
-      if (fold > 0.05) { g.fillStyle = `rgba(160,150,140,${fold * open})`; g.fillText(RAMP[2], c * cw, r * ch); }
-      continue;
-    }
-    const du = u - ic[0], dv = (v - ic[1]) * 1.05, d = Math.hypot(du, dv), a = Math.atan2(dv, du);
-    let L, rgb;
-    if (d < pupilR) { L = 0.02; rgb = [20, 20, 20]; }
-    else if (d < irisR) {   // pale, milky iris: radial fibres, a bright collarette, dark limbus
-      const fib = 0.5 + 0.5 * Math.sin(a * 64 + noise(a * 6 + 9, d * 18) * 4);
-      L = 0.45 + 0.45 * fib + 0.2 * Math.exp(-(((d - pupilR * 1.7) / 0.03) ** 2));
-      L *= 1 - 0.75 * cl((d - irisR * 0.82) / (irisR * 0.18));
-      rgb = [176, 192, 200];
-    } else {                // sclera with veins creeping in from the corners
-      L = 0.8 - 0.35 * u * u;
-      const vein = (1 - Math.abs(noise(u * 7, v * 7) * 2 - 1)) ** 9 * cl((Math.abs(u) - 0.25) * 2);
-      rgb = vein > 0.25 ? [179, 38, 45] : [222, 214, 204]; if (vein > 0.25) L = 0.55;
-    }
-    L *= 0.45 + 0.55 * cl((v - top) / 0.09);                 // the upper lid's shadow
-    if (Math.hypot(du + 0.07, dv + 0.07) < 0.035) { L = 1; rgb = [255, 255, 255]; }   // wet catchlight
-    L = cl(L) ** 0.7 * 0.6 * Math.min(1, open * 1.15) * (0.85 + 0.15 * hash(c, r + Math.floor(t * 10)));
-    if (L < 0.04) continue;
-    g.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${L})`;
-    g.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(L * RAMP.length))], c * cw, r * ch);
+// ---------- cursor trail: ASCII ash that drifts off the pointer, cooling from bone white to blood red ----------
+const tcv = document.getElementById('trail'); let TR = fit(tcv); addEventListener('resize', () => (TR = fit(tcv)));
+const ASH = '.:+*x%#@░▒▓', parts = []; let lastT = performance.now(), tx0 = null, ty0 = null;
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  const x = e.clientX, y = e.clientY, d = tx0 === null ? 0 : Math.hypot(x - tx0, y - ty0);
+  for (let i = 0; i < Math.min(8, d / 6); i++) {
+    if (parts.length > 320) parts.shift();
+    const k = Math.random();
+    parts.push({ x: x + (Math.random() - .5) * 8, y: y + (Math.random() - .5) * 8, vx: (Math.random() - .5) * 40 - (x - tx0) * .6, vy: (Math.random() - .5) * 40 - 25 - (y - ty0) * .6,
+      life: 0, max: .5 + Math.random() * .9, ch: ASH[Math.floor(k * k * ASH.length)], s: 10 + Math.random() * 6 });
   }
+  tx0 = x; ty0 = y;
+});
+function drawTrail(now) {
+  const [g, w, h] = TR, dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  g.clearRect(0, 0, w, h); g.textBaseline = 'middle'; g.textAlign = 'center';
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life += dt; if (p.life > p.max) { parts.splice(i, 1); continue; }
+    const k = p.life / p.max; p.vx *= .94; p.vy = p.vy * .94 - 18 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (Math.random() < .04) p.ch = ASH[Math.floor(Math.random() * ASH.length)];   // flickers as it burns out
+    const r = Math.round(236 - 60 * k), gg = Math.round(230 - 200 * k), b = Math.round(220 - 185 * k);
+    g.fillStyle = `rgba(${r},${gg},${b},${(1 - k) ** 1.5 * .9})`; g.font = `${p.s * (1 - k * .4)}px Menlo,monospace`; g.fillText(p.ch, p.x, p.y);
+  }
+  g.textAlign = 'start';
 }
+
+const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
 
 function frame(now) {
   drawTitle(now);
@@ -117,11 +109,13 @@ function frame(now) {
       g.fillStyle = `rgba(200,190,180,${0.25 * grain * Math.random()})`; g.fillText(RAMP[1 + Math.floor(Math.random() * 4)], x, y); }
     if (Math.random() < 0.04 * grain) { g.fillStyle = `rgba(220,210,200,${0.15 * grain})`; g.fillRect(Math.random() * w, 0, 1, h); }
   }
-  if (open > 0.01) {
+  if (open > 0.01 && window.EyeGL) {
     const tx = (px / w - 0.5) * 2, ty = (py / h - 0.5) * 2; gx += (tx - gx) * 0.08; gy += (ty - gy) * 0.08;
     const r = eot.getBoundingClientRect(), cy = finale ? r.top + r.height / 2 : h * 0.55;
-    eye(g, w / 2, cy, Math.min(w * 0.46, h * 1.1), open * blink, now);
-  }
+    EyeGL.draw(w / 2, cy, Math.min(w * 0.46, h * 1.1), open * blink, gx, gy, now / 1000, 0.62 * Math.min(1, open * 1.3));
+    eyeShown = true;
+  } else if (eyeShown && window.EyeGL) { EyeGL.clear(); eyeShown = false; }
+  drawTrail(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
