@@ -161,19 +161,23 @@ def join_baked(objs, final_name, origin=(0, 0, z0)):
     return ob
 
 _te = bake_eval_part(bpy.data.objects['tm_eye'], '_te')
-# Bisect crisp vertical pupil slit (+/-0.016m) into _te so the eye slit renders visibly in boss.glb
+# Subdivide front-center eye mesh and carve a pointed vertical cat-slit pupil into _te for boss.glb
 _te_bm = bmesh.new()
 _te_bm.from_mesh(_te.data)
-for _x_cut in (-0.016, 0.016):
-    _geom = _te_bm.verts[:] + _te_bm.edges[:] + _te_bm.faces[:]
-    bmesh.ops.bisect_plane(_te_bm, geom=_geom, plane_co=(_x_cut, 0.0, 0.0), plane_no=(1.0, 0.0, 0.0))
-_te_bm.faces.ensure_lookup_table()
 _ys = [v.co.y for v in _te_bm.verts]
+_zs = [v.co.z for v in _te_bm.verts]
 _y_mid = (min(_ys) + max(_ys)) * 0.5 + 0.015
+_z_mid = (min(_zs) + max(_zs)) * 0.5
+_cut_edges = [e for e in _te_bm.edges if any(abs(v.co.x) < 0.030 and v.co.y < _y_mid for v in e.verts)]
+if _cut_edges:
+    bmesh.ops.subdivide_edges(_te_bm, edges=_cut_edges, cuts=2, use_grid_fill=True)
+_te_bm.faces.ensure_lookup_table()
 _te.data.materials.append(M_SLIT)
 for _f in _te_bm.faces:
     _fc = _f.calc_center_median()
-    if abs(_fc.x) < 0.016 and _fc.y < _y_mid:
+    _t = min(1.0, abs(_fc.z - _z_mid) / 0.052)
+    _hw = 0.022 * max(0.0, 1.0 - (_t ** 1.65))
+    if abs(_fc.x) < _hw and _fc.y < _y_mid:
         _f.material_index = 1
     else:
         _f.material_index = 0
