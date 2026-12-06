@@ -27,7 +27,7 @@ const SCENE = `#version 300 es
 precision highp float;
 uniform vec2 uRes; uniform float uT, uER, uOpen, uTear, uPh, uRun, uAir, uJet, uSq, uBlink, uHit;
 uniform vec3 uCam, uFwd, uRight, uUp, uE, uG, uP, uF, uAim, uPage, uPageN, uBeret, uClipP, uClipN;
-uniform float uReach, uClipOn, uForm, uFlesh, uDome; uniform vec4 uSpk[6]; uniform vec4 uTg[3]; uniform float uTgH[3], uTgM; uniform vec4 uCo; uniform float uTgB; uniform vec3 uCoU;   // root reach 0..1; spikes: x, z, height, radius
+uniform float uReach, uClipOn, uForm, uFlesh, uDome, uHasBoss; uniform vec4 uSpk[12]; uniform vec4 uTg[3]; uniform float uTgH[3], uTgM; uniform vec4 uCo; uniform float uTgB; uniform vec3 uCoU;   // root reach 0..1; spikes: x, z, height, radius
 out vec4 o;
 const vec3 KEY = normalize(vec3(.35, .8, .45));
 const float FLOOR_R = 20.; const vec2 NF = vec2(.05, 120.);
@@ -56,7 +56,8 @@ vec2 god(vec3 p) {
   U(r, max(shell, -cut), 4.);
   vec3 m = p - vec3(uE.x, 0., uE.z);
   float flesh;
-  if (uForm > .5) {   // FINAL FORM: a man's size and build, red muscle, black cargo pants and boots, tentacles off its back; the eye is its face
+  if (uForm > .5) {   // FINAL FORM: rendered via boss.glb cel-shaded mesh when loaded (keep shadow capsule & fallback SDF)
+    if (uHasBoss > .5) return gSh ? vec2(sdCap(p, uE - vec3(0, 1.85, 0), uE - vec3(0, .1, 0), .34), 7.) : vec2(1e9, 0.);
     vec3 fw = normalize(vec3(uG.x, 0., uG.z) + vec3(0., 0., 1e-4)), rg = vec3(fw.z, 0., -fw.x), dd = p - uE, q = vec3(dot(dd, rg), dd.y, dot(dd, fw));
     float s = sin(uT * 1.7), sk, pn, rb = 1e9;
     sk = sdEll(q - vec3(0, .03, -.07), vec3(.15, .19, .16));   // bald skull
@@ -90,7 +91,7 @@ vec2 god(vec3 p) {
 float gDir;   // distance to the director at the last map() call, for his cartoon outline
 vec2 map(vec3 p) {
   vec2 r = director(p); gDir = r.x;
-  vec3 e = p - uE; float gb = uForm > .5 ? max(length(p.xz - uE.xz) - 1.7, abs(p.y - uE.y + .6) - 1.55) : length(e) - uER * 3.5;   // a bound round the god, cheap to test
+  vec3 e = p - uE; float gb = uForm > .5 ? (uHasBoss > .5 && !gSh ? 1e9 : max(length(p.xz - uE.xz) - 1.7, abs(p.y - uE.y + .6) - 1.55)) : length(e) - uER * 3.5;   // a bound round the god, cheap to test
   if (gb < .3) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, gb, 0.);
   U(r, max(abs(p.y + .4) - .4, length(p.xz) - FLOOR_R), 1.);   // the stage
   if (uDome > 0. && !gSh) { float sh = -sdEll(p - vec3(0, -1., 0), vec3(FLOOR_R - .3, 12., FLOOR_R - .3)) + (fbm(p.xz * .35 + p.y * .4) - .5) * .9;   // final form: the flesh walls you in and closes overhead (left out of shadow rays, or it would black out the stage)
@@ -111,7 +112,7 @@ vec2 map(vec3 p) {
   if (uCo.w > 0.) { vec3 q = p - uCo.xyz, e1 = normalize(cross(uCoU, vec3(.31, .2, .93))), e2 = cross(uCoU, e1); float h = dot(q, uCoU), r = length(q - uCoU * h), th = atan(dot(q, e2), dot(q, e1));   // the coil round the ankle
     float dh = mod(h - th / 6.283 * .12 + .06, .12) - .06; rt = min(rt, .6 * max(length(vec2(r - .14, dh)) - .055, abs(h - .17 * uCo.w + .05) - .17 * uCo.w)); }
   // and the spikes it drives up through the floor, anywhere
-  for (int i = 0; i < 6; i++) { vec4 s = uSpk[i]; if (s.z > .02) rt = min(rt, sdRoundCone(p - vec3(s.x, -.3, s.y), s.w, .04, s.z + .3)); }
+  for (int i = 0; i < 12; i++) { vec4 s = uSpk[i]; if (s.z > .02) rt = min(rt, sdRoundCone(p - vec3(s.x, -.3, s.y), s.w, .045, s.z + .3)); }
   U(r, rt, 5.);
   return r;
 }
@@ -159,7 +160,7 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     vec2 q = vec2(atan(p.z, p.x) * 6., p.y * .5); float vein = smoothstep(.07, 0., abs(fbm(q) - .5));
     emit = vec3(.4, .03, .06) * vein * (.5 + .5 * sin(uT * 3. + p.y)); spec = .2;
     return vec3(.24, .04, .05) * (.7 + .6 * fbm(q * 2. + uT * .05)) + vec3(.45, .04, .07) * vein; }
-  if (m == 5.) { spec = .25; return vec3(.18, .03, .04) * (.8 + .4 * vnoise(vec2(p.y * 8., atan(p.z, p.x) * 6.))); }   // tendrils
+  if (m == 5.) { spec = .28; float pv = smoothstep(.12, 0., abs(fbm(vec2(p.y * 2.5, atan(p.z, p.x) * 4.)) - .5)); emit = vec3(.55, .04, .06) * pv * (uForm > .5 ? 1. : .35); return vec3(.24, .035, .045) * (.8 + .4 * vnoise(vec2(p.y * 8., atan(p.z, p.x) * 6.))) + vec3(.35, .03, .04) * pv; }   // tendrils & ground spikes
   return vec3(.5);
 }
 void main() {
@@ -261,6 +262,52 @@ const loadGLB = (url, names) => fetch(url).then((r) => r.arrayBuffer()).then((bu
 loadGLB('director.glb', PARTS).then((m) => (MESH = m));
 const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
+const BOSS_PARTS = ['torso', 'armsCrossed', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
+let BOSS = null;
+loadGLB('boss.glb', BOSS_PARTS).then((m) => (BOSS = m));
+// Boss posing helper: transforms Black/Red-Veined Tentacle Man (hands-by-side floating stance OR two-bone IK neck-grab arms!)
+function poseBoss(p, f, opts = {}) {
+  const sq = opts.scale || 1.0, pitch = opts.pitch || 0, roll = opts.roll || 0;
+  const rotM = M4.mul(M4.Rx(pitch), M4.Rz(roll));
+  const B = M4.mul(M4.T(p[0], p[1], p[2]), M4.mul([f[2], 0, -f[0], 0, 0, sq, 0, 0, f[0], 0, f[2], 0, 0, 0, 0, 1], rotM));
+  const out = {};
+  for (const k of BOSS_PARTS) out[k] = B;
+  if (!BOSS) return out;
+  const piv = BOSS.piv, shL1 = 0.34, shL2 = 0.31;
+  if (opts.reachW) {
+    // World -> boss local matrix inverse (rigid rotation+scale transpose)
+    const bx = [B[0], B[1], B[2]], by = [B[4], B[5], B[6]], bz = [B[8], B[9], B[10]], bt = [B[12], B[13], B[14]];
+    const v = sub(opts.reachW, bt), invS = 1 / (sq * sq);
+    const tg = [dot(v, bx) * invS, dot(v, by) * invS, dot(v, bz) * invS];
+    [['R', -1], ['L', 1]].forEach(([s, sx]) => {
+      const sh = piv['upperArm' + s] || [sx * 0.308, 1.85, 0.05];
+      const aimT = add(tg, [sx * 0.085, 0, 0.02]);
+      const pole = [sx * 0.65, -0.35, -0.45];
+      const [el, wr] = ik(sh, aimT, shL1, shL2, pole);
+      const fd = nrm(sub(wr, el)), uR = M4.fromTo([0, -1, 0], nrm(sub(el, sh))), fR = M4.fromTo([0, -1, 0], fd);
+      out['upperArm' + s] = M4.mul(B, M4.mul(M4.T(...sh), uR));
+      out['foreArm' + s] = M4.mul(B, M4.mul(M4.T(...el), fR));
+      out['hand' + s] = M4.mul(B, M4.mul(M4.T(...wr), M4.mul(fR, M4.mul(M4.Rx(0.22), M4.Ry(-sx * 0.28)))));
+    });
+  } else if (!opts.crossed) {
+    // Hands by side floating pose: shoulders flared cleanly, slight natural elbow bend forward, wrists angled gently inward
+    const sway = opts.sway || 0;
+    [['R', -1], ['L', 1]].forEach(([s, sx]) => {
+      const sh = piv['upperArm' + s] || [sx * 0.308, 1.85, 0.05];
+      const uRot = M4.mul(M4.Rz(sx * (0.19 + 0.03 * sway)), M4.Rx(-0.06 + 0.04 * sx * sway));
+      const uM = M4.mul(M4.T(...sh), uRot);
+      const el = v3(uM, [0, -shL1, 0]);
+      const fRot = M4.mul(uRot, M4.mul(M4.Rx(-0.24 + 0.03 * sway), M4.Rz(-sx * 0.08)));
+      const fM = M4.mul(M4.T(...el), fRot);
+      const wr = v3(fM, [0, -shL2, 0]);
+      const hM = M4.mul(M4.T(...wr), M4.mul(fRot, M4.mul(M4.Rx(-0.12), M4.Rz(-sx * 0.06))));
+      out['upperArm' + s] = M4.mul(B, uM);
+      out['foreArm' + s] = M4.mul(B, fM);
+      out['hand' + s] = M4.mul(B, hM);
+    });
+  }
+  return out;
+}
 // column-major 4x4s: just enough to hinge the parts
 const M4 = { T: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
   Rx: (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
@@ -297,7 +344,8 @@ function pose(p, f, aimW, sq, t, wpn) {   // the model faces +Z, up +Y, his righ
   if (cy > 0) { const cdir = H.left ? nrm([0.4 + sw * 0.05, -0.45, 0.8]) : nrm([0, -0.9, 0.42 + sw * 0.5]), cpos = H.left ? [-0.1 + sw * 0.03, 1.0 + bob, 0.24] : [-0.3, 0.93 + bob, 0.1 + sw * 0.14];
     const ca = nrm(mix(a, cdir, cy)); a.splice(0, 3, ...ca); go = mix(go, cpos, cy); }
   const fl = p.flail || 0, flR = [Math.sin(t * 13) * 0.6 * fl, 0, Math.cos(t * 11) * 0.6 * fl], flL = [Math.cos(t * 12) * 0.6 * fl, 0, Math.sin(t * 14 + 1) * 0.6 * fl];   // hanging: arms fall with gravity and flail
-  if (p.gm) { go = add(shR, mul(nrm(add(p.gm, flR)), 0.5)); a.splice(0, 3, ...nrm(add(p.gm, [0, 0, 0.4]))); }
+  if (p.gm && !p.neckHold) { go = add(shR, mul(nrm(add(p.gm, flR)), 0.5)); a.splice(0, 3, ...nrm(add(p.gm, [0, 0, 0.4]))); }
+  if (p.neckHold) { go = [0.09, 1.38, 0.16]; a.splice(0, 3, 0, 0.2, 0.98); }   // clutching at the clone's hands around your neck
   const toM = (q) => { const v = sub(q, [B[12], B[13], B[14]]); return [v[0] * B[0] + v[1] * B[1] + v[2] * B[2], v[0] * B[4] + v[1] * B[5] + v[2] * B[6], v[0] * B[8] + v[1] * B[9] + v[2] * B[10]]; };   // world -> his model space
   const pw = p.push || 0, pR = pw ? toM(p.pushW[0]) : null, pL = pw ? toM(p.pushW[1]) : null, pick = (m, s) => len(sub(m, s));
   let hR = pR, hL = pL; if (pw && pick(pR, shR) > pick(pL, shR)) { hR = pL; hL = pR; }   // each hand to the floor on its own side
@@ -309,15 +357,18 @@ function pose(p, f, aimW, sq, t, wpn) {   // the model faces +Z, up +Y, his righ
     const [el, wr] = ik(sh, tg, l1, l2, pole), ru = nrm(dv('foreArm' + s, 'upperArm' + s)), rf = nrm(dv('hand' + s, 'foreArm' + s)), Rf = M4.fromTo(rf, nrm(sub(wr, el)));
     out['upperArm' + s] = W(M4.mul(M4.T(...sh), M4.fromTo(ru, nrm(sub(el, sh))))); out['foreArm' + s] = W(M4.mul(M4.T(...el), Rf)); out['hand' + s] = W(M4.mul(M4.T(...wr), Rf));
   };
-  reach('R', shR, v3(G, [0, 0.05, -0.03]), [-0.7, -1, -0.4]);   // right hand on the grip
-  if (pw) reach('L', shL, mix(v3(chestM, add(dv('upperArmL', 'chest'), [0.05, -0.55, 0.1])), hL, pw), [0.7, -1, 0.6]);
-  else if (p.gm) reach('L', shL, add(shL, mul(nrm(add(p.gm, flL)), 0.6)), [0.7, -1, -0.4]);
-  else if (H.left) reach('L', shL, v3(G, add(H.left, [0, 0.05, 0])), [0.7, -1, -0.4]);   // left hand on the gun
-  else { const u = M4.mul(M4.mul(chestM, d('upperArmL', 'chest')), M4.mul(M4.Rx(-sw * 0.5 - 0.1), M4.Rz(0.18 + air * 0.6))), fa = M4.mul(M4.mul(u, d('foreArmL', 'upperArmL')), M4.Rx(-0.5));
-    out.upperArmL = W(u); out.foreArmL = W(fa); out.handL = W(M4.mul(fa, d('handL', 'foreArmL'))); }
+  if (p.neckHold) { reach('R', shR, [-0.11, 1.36 + 0.03 * Math.sin(t * 14), 0.12], [-0.8, -0.4, 0.6]); reach('L', shL, [0.11, 1.36 + 0.03 * Math.cos(t * 15), 0.12], [0.8, -0.4, 0.6]); }
+  else {
+    reach('R', shR, v3(G, [0, 0.05, -0.03]), [-0.7, -1, -0.4]);   // right hand on the grip
+    if (pw) reach('L', shL, mix(v3(chestM, add(dv('upperArmL', 'chest'), [0.05, -0.55, 0.1])), hL, pw), [0.7, -1, 0.6]);
+    else if (p.gm) reach('L', shL, add(shL, mul(nrm(add(p.gm, flL)), 0.6)), [0.7, -1, -0.4]);
+    else if (H.left) reach('L', shL, v3(G, add(H.left, [0, 0.05, 0])), [0.7, -1, -0.4]);   // left hand on the gun
+    else { const u = M4.mul(M4.mul(chestM, d('upperArmL', 'chest')), M4.mul(M4.Rx(-sw * 0.5 - 0.1), M4.Rz(0.18 + air * 0.6))), fa = M4.mul(M4.mul(u, d('foreArmL', 'upperArmL')), M4.Rx(-0.5));
+      out.upperArmL = W(u); out.foreArmL = W(fa); out.handL = W(M4.mul(fa, d('handL', 'foreArmL'))); }
+  }
   [['R', -1], ['L', 1]].forEach(([s, k]) => {
-    const cr = p.crouch || 0, free = p.gm && s === 'L' ? 1 : 0;   // the get-up crouch; the leg it isn't holding kicks
-    const th = M4.mul(M4.mul(hipsM, at('thigh' + s)), M4.mul(M4.Rx(free ? -0.9 + 0.5 * Math.sin(t * 9) * (p.flail || 0) : cr ? -1.5 * cr : air ? -0.7 : sw * 0.6 * k - 0.08), M4.Rz(k * 0.06)));
+    const cr = p.crouch || 0, free = p.gm && (p.neckHold || s === 'L') ? 1 : 0;   // the get-up crouch; suspended legs kick!
+    const th = M4.mul(M4.mul(hipsM, at('thigh' + s)), M4.mul(M4.Rx(free ? -0.45 + 0.55 * Math.sin(t * 10 + (s === 'R' ? 0 : 2.6)) * (p.flail || 0) : cr ? -1.5 * cr : air ? -0.7 : sw * 0.6 * k - 0.08), M4.Rz(k * 0.06)));
     if (p.feetW) { const hm = v3(hipsM, piv['thigh' + s]), fm = toM(add(p.feetW, mul([X[0], 0, X[2]], 0)));   // feet planted: two-bone IK in his side plane, knees forward
       const Lt = len(dv('shin' + s, 'thigh' + s)), Ls = piv['shin' + s][1] - 0.02, vy = fm[1] - hm[1], vz = fm[2] - hm[2], Dd = Math.min(Lt + Ls - 1e-3, Math.max(0.05, Math.hypot(vy, vz)));
       const ph = Math.atan2(-vz, -vy), al = Math.acos(Math.max(-1, Math.min(1, (Lt * Lt + Dd * Dd - Ls * Ls) / (2 * Lt * Dd)))), kn = Math.PI - Math.acos(Math.max(-1, Math.min(1, (Lt * Lt + Ls * Ls - Dd * Dd) / (2 * Lt * Ls))));
@@ -349,9 +400,11 @@ const FLAME = (() => { const P = [], N = [], C = [], I = [], X = [], U = [], seg
 const FINAL_HP = 700, BOSS_HP = 1200, JET_CEIL = 5.5;   // a couple of minutes of fighting: the pupil (x3) and the dazzle (x2) are what bring it down
 let ER = 3.2; const EYE = [0, 5.4, 0], PAGE_R = 17, PAGE_A = Math.PI / 2, PAGE = [Math.cos(PAGE_A) * PAGE_R, 4, Math.sin(PAGE_A) * PAGE_R], PAGEN = [Math.cos(PAGE_A), 0, Math.sin(PAGE_A)];
 const keys = {}; let S;
+const FORCE_FINAL = new URLSearchParams(location.search).get('final') === '1';
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: false, cy: Math.PI, cp: 0.12, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1], target: [0, 5, 0],
   finish: null, final: 0, formT: 0, form: 0, flesh: 0, grab: null, boss: { stun: 0, hp: BOSS_HP, phase: 1, orbT: 3, lasT: 6, waveT: 8, spkT: 5, laser: null, glare: 0, daze: 0, dazeCD: 0, reach: 0, guard: 0, guardT: 6, gdir: [0, 0, 1], nodes: null }, spikes: [], eyeP: [0, 0], eyeTo: [0, 0], moveT: 5, lunge: 0, lungeWarn: 0, reels: 6, picks: [], pickT: 8, arenaR: 18.9, php: 100, ihit: 0, shots: [], haz: [], fx: [], booms: [], splats: [], pops: [], portals: [null, null], portalNext: 0, ptCool: 0,
-  cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, dash: 3, fightT: 0, diff0: null, win: 0, dead: 0 }; ER = 3.2; S.squeeze = null; S.held = null; if (S.p) S.p.heldM = null; S.tgs = []; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0; }
+  cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, dash: 3, fightT: 0, diff0: null, win: 0, dead: 0 }; ER = 3.2; S.squeeze = null; S.held = null; S.cgrab = null; if (S.p) { S.p.heldM = null; S.p.neckHold = 0; } S.tgs = []; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0;
+  if (FORCE_FINAL) { S.t = 3.3; S.p.out = true; S.p.r = 12; S.p.y = 0; S.p.ground = true; S.lock = true; S.eye = [...EYE]; S.final = 1; S.formT = 2.6; S.boss.hp = FINAL_HP; S.boss.orbT = S.boss.lasT = S.boss.waveT = S.boss.spkT = S.boss.guardT = 1e9; S.boss.fspk = 1.2; S.boss.forb = 2.5; S.boss.fgrab = 3.2; } }
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
 addEventListener('mousemove', (e) => { if (document.pointerLockElement) { S.cy -= e.movementX * 0.0026; S.cp = Math.max(-0.45, Math.min(0.75, S.cp - e.movementY * 0.0022)); } else if (e.buttons) mdx += e.movementX; });
@@ -415,18 +468,128 @@ const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) re
 // the finishing cut: three prompts. miss one and it tears itself back together
 const FIN = [{ k: 'f', txt: 'CLAP THE SLATE!  press F / click', win: 1.3 }, { k: ' ', txt: 'HOLD IT SHUT!  mash SPACE', mash: 1, win: 3.2 }, { k: 'f', txt: 'FINAL CUT!  press F in the zone', zone: 1, win: 2.4 }];
 function startFinal() {   // it isn't over: the flesh floods the stage and the god stands up
-  const B = S.boss; S.final = 1; S.formT = 0; B.hp = FINAL_HP; B.stun = 0; B.daze = 0; B.guard = 0; B.nodes = []; B.laser = null; S.arenaR = 18.9; S.spikes = []; S.haz = []; S.lunge = 0;
-  B.orbT = B.lasT = B.waveT = B.spkT = B.guardT = 1e9; B.fspk = 1.2; B.forb = 2.5; B.fgrab = 4; sfx('boom'); S.shake = 1.4;
+  const B = S.boss; S.final = 1; S.formT = 0; B.hp = FINAL_HP; B.stun = 0; B.daze = 0; B.guard = 0; B.nodes = []; B.laser = null; S.arenaR = 18.9; S.spikes = []; S.haz = []; S.lunge = 0; S.tgs = []; S.held = null; S.cgrab = null;
+  B.orbT = B.lasT = B.waveT = B.spkT = B.guardT = 1e9; B.fspk = 1.2; B.forb = 2.5; B.fgrab = 3.2; sfx('boom'); S.shake = 1.4;
   S.pops.push({ p: add(S.eye, [0, ER + 1.2, 0]), v: 0, txt: "IT ISN'T OVER · FINAL FORM", t: 0 }); }
-function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; a psychic grab; homing orbs
+const NECK_PIV = [0, 1.38, 0];
+function startCloneGrab(P) {
+  const dir = nrm([P[0] - S.eyeP[0], 0, P[2] - S.eyeP[1]]), sd = [-dir[2], 0, dir[0]];
+  const fy = Math.max(0.7, (S.eye[1] || 3.0) - 2.155);
+  const clones = [-1, 1].map((s, i) => ({
+    p: [S.eyeP[0] + sd[0] * s * 1.45, fy + 0.15, S.eyeP[1] + sd[2] * s * 1.45],
+    f: [...dir], pitch: -0.08, roll: -s * 0.12, side: s, main: i === 0, scale: 1.08, gone: false,
+  }));
+  S.cgrab = { ph: 'fly', t: 0, clones, slamRing: null };
+  S.pops.push({ p: add(S.eye, [0, 0.8, 0]), v: 0, txt: 'DODGE! CLONE NECK-GRAB', t: 0 });
+  sfx('open');
+}
+function cloneGrabStep(dt, P, p) {
+  const G = S.cgrab; if (!G) return;
+  G.t += dt;
+  const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  if (G.ph === 'fly') {
+    for (const C of G.clones) {
+      if (C.gone) continue;
+      // Flank clone curves gracefully alongside lead clone, then both converge cleanly at player's neck
+      const flankOff = C.main ? 0 : C.side * Math.max(0, 1.4 - G.t * 1.15);
+      const sdP = nrm([-(P[2] - C.p[2]), 0, P[0] - C.p[0]]);
+      const tgt = [P[0] + sdP[0] * flankOff, Math.max(0.55, p.y + 0.18), P[2] + sdP[2] * flankOff];
+      const v = sub(tgt, C.p), dist = len(v) || 1e-4, dXZ = nrm([v[0], 0, v[2]]);
+      C.f = nrm(mix(C.f, dXZ, Math.min(1, dt * 10)));
+      if (G.t < 0.25) {
+        // Brief crossed-arms hover surge before rocketing in
+        const u = G.t / 0.25; C.p[1] += dt * 0.9; C.pitch = -0.15 * u; C.reaching = false;
+      } else {
+        const sp = 16.5 + 4.5 * Math.min(1, (G.t - 0.25) / 0.6);
+        const stepV = mul(nrm(v), sp * dt);
+        C.p = add(C.p, stepV);
+        C.pitch = -0.48; C.roll = C.side * 0.14 * Math.sin(G.t * 9); C.reaching = true;
+        C.reachW = add(pos(p), [0, NECK_PIV[1], 0]);
+        if (Math.random() < 0.7) spark(add(C.p, [0, 1.1, 0]), [2.8, 0.25, 0.45], 1, 3.5, 0.35, 0.06);
+        const hd = Math.hypot(P[0] - C.p[0], P[2] - C.p[2]), dy = Math.abs((p.y + 0.18) - C.p[1]);
+        if (hd < 1.25 && dy < 1.75 && p.roll <= 0 && S.ihit <= 0 && !S.finish) {
+          // Caught by the neck! Start choke -> arena slam cutscene
+          G.ph = 'choke'; G.t = 0; G.cut = 1; G.caughtAt = [...pos(p)];
+          S.spikes = []; S.haz = [];
+          const dir = nrm([C.f[0], 0, C.f[2]]), side = nrm(cross(dir, [0, 1, 0]));
+          const gr = Math.hypot(G.caughtAt[0] + dir[0] * 1.8, G.caughtAt[2] + dir[2] * 1.8), gk = gr > 17.5 ? 17.5 / gr : 1;
+          G.d = dir; G.side = side; G.C0 = [...C.p];
+          G.slamPt = [(G.caughtAt[0] + dir[0] * 1.8) * gk, 0.12, (G.caughtAt[2] + dir[2] * 1.8) * gk];
+          G.grabber = C; G.clones.forEach((o) => { if (o !== C) { o.gone = true; spark(add(o.p, [0, 1.2, 0]), [2.6, 0.2, 0.4], 16, 6, 0.5); } });
+          C.roll = 0; C.f = [...dir]; sfx('crack'); hurtMe(10); S.shake = 0.5;
+          spark(add(G.caughtAt, [0, NECK_PIV[1], 0]), [3.2, 0.4, 0.3], 22, 7, 0.5);
+          return;
+        }
+      }
+    }
+    if (G.t > 1.45) {
+      G.clones.forEach((C) => spark(add(C.p, [0, 1.2, 0]), [2.4, 0.25, 0.5], 18, 6, 0.5));
+      S.cgrab = null; stunBoss(2.2, 'CLONES DODGED');
+    }
+    return;
+  }
+  const C = G.grabber, t = G.t;
+  const dummyD = { d: [G.d[0], G.d[2]], side: G.side };
+  if (G.ph === 'choke') {
+    const k = sm(t / 0.85);
+    // Player lifted by the neck from ground up to y=2.15m while clone levitates and locks hands around neck
+    const nk = [G.caughtAt[0] + G.d[0] * 0.25 * k, NECK_PIV[1] + 1.85 * k, G.caughtAt[2] + G.d[2] * 0.25 * k];
+    const psi = 0.18 * Math.sin(t * 9.5) - 0.15 * k;
+    C.p = [nk[0] - G.d[0] * (0.62 - 0.08 * k), Math.max(0.5, nk[1] - 1.72), nk[2] - G.d[2] * (0.62 - 0.08 * k)];
+    C.pitch = -0.18 + 0.34 * k; C.f = [...G.d]; C.reaching = true; C.reachW = nk;
+    p.heldM = heldM(nk, psi, dummyD, NECK_PIV); p.gm = dummyD.gm; p.flail = 1; p.neckHold = 1; p.crouch = 0;
+    G.neckW = nk; S.ihit = Math.max(S.ihit, 0.1);
+    if (Math.random() < 0.35) spark(nk, [3, 0.3, 0.35], 1, 3, 0.3, 0.05);
+    if (t >= 0.90) { G.ph = 'slam'; G.t = 0; G.nkPeak = [...nk]; G.cPeak = [...C.p]; sfx('open'); }
+  } else if (G.ph === 'slam') {
+    const k = Math.min(1, t / 0.34), e = k * k;
+    const slamNeck = [G.slamPt[0], 0.13, G.slamPt[2]];
+    const nk = add(add(mul(G.nkPeak, 1 - e), mul(slamNeck, e)), [0, Math.sin(Math.PI * e) * 0.55, 0]);
+    const psi = -0.15 + (Math.PI * 0.5 + 0.15) * e;
+    C.p = mix(G.cPeak, [slamNeck[0] - G.d[0] * 0.55, 0.45, slamNeck[2] - G.d[2] * 0.55], e);
+    C.pitch = 0.16 - 1.12 * e; C.reaching = true; C.reachW = nk;
+    p.heldM = heldM(nk, psi, dummyD, NECK_PIV); p.gm = dummyD.gm; p.flail = 0.4; p.neckHold = 1; S.ihit = Math.max(S.ihit, 0.1);
+    if (k >= 1 && !G.hit) {
+      G.hit = 1; S.ihit = 0; hurtMe(35); S.shake = 1.35; sfx('boom'); sfx('crack');
+      G.slamRing = { p: [G.slamPt[0], 0.05, G.slamPt[2]], t: 0 };
+      spark([G.slamPt[0], 0.18, G.slamPt[2]], [3.4, 0.6, 0.4], 44, 12, 0.95, 0.1);
+      spark([G.slamPt[0], 0.12, G.slamPt[2]], [1.5, 1.3, 1.2], 28, 6, 1.2, 0.06);
+      G.ph = 'up'; G.t = 0;
+    }
+  } else if (G.ph === 'up') {
+    if (t < 0.45) {
+      // Bounce flat on the arena floor; clone dissolves upward into crimson sparks
+      const nk = [G.slamPt[0], 0.13, G.slamPt[2]];
+      const psi = 0.5 * Math.PI + (t < 0.15 ? 0.12 * Math.sin(t * 36) : 0);
+      C.p[1] += dt * 1.4; C.scale = Math.max(0.05, 0.96 * (1 - t / 0.45)); C.pitch = -0.35; C.reaching = false;
+      if (Math.random() < 0.7) spark(add(C.p, [0, 1.0, 0]), [2.5, 0.2, 0.35], 2, 5, 0.45);
+      p.heldM = heldM(nk, psi, dummyD, NECK_PIV); p.gm = dummyD.gm; p.flail = Math.max(0, 0.3 - t); p.neckHold = 1;
+    } else {
+      C.gone = true; p.neckHold = 0;
+      const k = Math.min(1, (t - 0.45) / 0.8), sm2 = (a, b) => { const x = Math.max(0, Math.min(1, (k - a) / (b - a))); return x * x * (3 - 2 * x); };
+      const dd = [G.d[0], 0, G.d[2]];
+      // Convert neck point back cleanly to hip-centered get-up (`0.95m` pelvis height along feet->head)
+      const hipBase = add([G.slamPt[0], 0.08, G.slamPt[2]], mul(dd, -0.45));
+      const a1 = sm2(0, 0.4), a2 = sm2(0.35, 0.6), a3 = sm2(0.55, 1), H0 = add(hipBase, mul(dd, 0.86)), feet = add(H0, mul(dd, -0.86 + 0.48 * a2));
+      const psi = a3 > 0 ? 2 * Math.PI - 0.45 * (1 - a3) : 2.5 * Math.PI - (Math.PI / 2 - 0.45) * a1 - 0.9 * a2;
+      const hp = add(add(H0, mul(dd, -0.38 * a3)), [0, 0.12 * a1 + (0.95 - 0.12 * a1) * a3, 0]);
+      const HIP = [0, 0.95, 0]; p.heldM = heldM(hp, psi, dummyD, HIP); p.feetW = feet; p.crouch = 0; p.flail = 0; p.gm = null; G.feet = [hp[0], 0, hp[2]];
+      const hb = add([hp[0], 0.03, hp[2]], mul(dd, 0.3)); p.push = (1 - sm2(0.55, 0.8)) * a1; p.pushW = [add(hb, mul(G.side, -0.28)), add(hb, mul(G.side, 0.28))];
+    }
+    const fp = G.feet || G.slamPt; p.th = Math.atan2(fp[2], fp[0]); p.r = Math.min(18.5, Math.hypot(fp[0], fp[2])); p.y = 0; p.vy = 0; p.ground = true; p.roll = 0; p.run = 0;
+    if (t > 1.25) { S.camCut = 1; S.cgrab = null; p.feetW = null; p.heldM = null; p.gm = null; p.crouch = 0; p.push = 0; p.flail = 0; p.neckHold = 0; }
+  }
+  if (G && G.slamRing) G.slamRing.t += dt;
+}
+function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; flying clone neck-grab & slam; homing orbs
   const B = S.boss, p = S.p;
-  if ((B.fspk -= dt * S.ramp) <= 0) { B.fspk = B.hp < FINAL_HP * 0.5 ? 0.75 : 0.95; const n = B.hp < FINAL_HP * 0.5 ? 3 : 2;
-    for (let i = 0; i < n; i++) { const at = i === 0 ? add(P, mul(S.face, p.run * 2.2)) : i === 1 ? P : add(P, [(Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10]); S.spikes.push({ x: at[0], z: at[2], t: 0, h: 0, H: 5.5, hit: 0, w: 0.45 }); } sfx('creak'); }
-  if ((B.forb -= dt * S.ramp) <= 0) { B.forb = 1.7; const pu = add(S.eye, mul(S.G, ER)); for (let i = 0; i < 3; i++) { const d = nrm(add(sub(P, pu), [(i - 1) * 2.2, 0, (1 - i) * 1.4])); S.haz.push({ k: 'orb', p: [...pu], v: mul(d, 10), t: 0, psy: 1 }); } sfx('charge'); }
-  if (!S.grab && (B.fgrab -= dt * S.ramp) <= 0) { B.fgrab = 6.5; S.grab = { x: P[0], z: P[2], t: 0 }; sfx('open'); }
-  if (S.grab) { const G = S.grab; G.t += dt;
-    if (G.t >= 0.5 && !G.done) { G.done = 1; if (Math.hypot(P[0] - G.x, P[2] - G.z) < 1.7 && p.roll <= 0) { hurtMe(25); p.vy = 15; p.ground = false; S.shake = 0.6; spark(P, [2.5, 0.8, 4], 20, 8); } else if (p.roll > 0) stunBoss(3, 'YOU SLIPPED ITS GRIP'); }
-    if (G.t > 0.9) S.grab = null; } }
+  if (!S.cgrab) {
+    if ((B.fspk -= dt * S.ramp) <= 0) { B.fspk = B.hp < FINAL_HP * 0.5 ? 0.75 : 0.95; const n = B.hp < FINAL_HP * 0.5 ? 3 : 2;
+      for (let i = 0; i < n; i++) { const at = i === 0 ? add(P, mul(S.face, p.run * 2.2)) : i === 1 ? P : add(P, [(Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10]); S.spikes.push({ x: at[0], z: at[2], t: 0, h: 0, H: 5.5, hit: 0, w: 0.55 }); } sfx('creak'); }
+    if ((B.forb -= dt * S.ramp) <= 0) { B.forb = 1.7; const pu = add(S.eye, mul(S.G, ER)); for (let i = 0; i < 3; i++) { const d = nrm(add(sub(P, pu), [(i - 1) * 2.2, 0, (1 - i) * 1.4])); S.haz.push({ k: 'orb', p: [...pu], v: mul(d, 10), t: 0, psy: 1 }); } sfx('charge'); }
+    if (!S.held && (B.fgrab -= dt * S.ramp) <= 0) { B.fgrab = 6.5; startCloneGrab(P); }
+  }
+  if (S.cgrab) cloneGrabStep(dt, P, p); }
 // the god and your portals. drifting, it goes round them. charging, it hits one: with the other open it's squeezed in
 // and pushed out the far side, dazed; with only one open there's nowhere to go, so it smashes the portal and stops
 function portalBump() {
@@ -467,7 +630,7 @@ function tgTip(T) { if (T.ph === 'warn') { const k = Math.min(1, T.t / 0.4), c =
   return [T.a[0] + T.d[0] * T.L, T.ph === 'hold' ? 0.4 + 3 * Math.min(1, T.t / 0.5) : 0.35, T.a[1] + T.d[1] * T.L]; }
 function tentacle(dt) {
   const B = S.boss, p = S.p, P = pos(p); S.tgs = S.tgs || [];
-  if (!S.tgs.length && !((S.final && S.formT < 4) || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
+  if (!S.tgs.length && !((S.final && S.formT < 4) || S.cgrab || S.held || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
     if (S.final) { B.tgT = 6; const n = B.hp < FINAL_HP * 0.5 ? 3 : 2, G2 = nrm([S.G[0], 0, S.G[2]]), a = [S.eye[0] - G2[0] * 0.15, S.eye[2] - G2[2] * 0.15], sd = [-(P[2] - a[1]), P[0] - a[0]], sl = Math.hypot(sd[0], sd[1]) || 1;   // final form: its back tentacles lash
       for (let k = 0; k < n; k++) { const off = [0, 3, -3][k], ang = Math.atan2(P[2] + sd[1] / sl * off - a[1], P[0] + sd[0] / sl * off - a[0]);
         S.tgs.push({ ph: 'warn', t: -k * 0.15, i: [1, 3, 6][k], ang, a, by: S.eye[1] - 0.5, off, d: [Math.cos(ang), Math.sin(ang)], L: 1.5, L0: 1.5 }); }
@@ -650,7 +813,7 @@ function fight(dt) {
   }
   for (const s of S.spikes) {   // 0.9s of warning (a crack glowing on the floor), a burst up, a hold, back down
     s.t += dt; const w = s.w || 0.9, k = s.t < w ? 0 : s.t < w + 0.15 ? (s.t - w) / 0.15 : s.t < w + 0.95 ? 1 : Math.max(0, 1 - (s.t - w - 0.95) / 0.3); s.h = s.H * k;
-    if (s.t > w && s.t < w + 0.2 && !s.hit && Math.hypot(P[0] - s.x, P[2] - s.z) < 1.0 && p.y < s.h) { s.hit = 1; hurtMe(30); p.vy = 7; }
+    if (s.t > w && s.t < w + 0.25 && !s.hit && s.h > 0.6 && (!S.cgrab || S.cgrab.ph === 'fly') && Math.hypot(P[0] - s.x, P[2] - s.z) < 0.78 && p.y < s.h) { s.hit = 1; hurtMe(30); p.vy = 7; }
     if (s.t > w && s.t < w + 0.05) { spark([s.x, 0.1, s.z], [0.5, 0.08, 0.1], 10, 6, 0.6, 0.1); S.shake = Math.max(S.shake, 0.2); } }
   S.spikes = S.spikes.filter((s) => s.t < (s.w || 0.9) + 1.3 && !S.win);
   if (S.php <= 0) { p.down = Math.min(1, (S.t - S.dead) / 1.1); p.jet = 0; p.run = 0; p.carry = 0; }
@@ -680,15 +843,17 @@ function drawFight(mu, one) {
   for (const f of S.fx) { const r = f.s * (1 - f.t / f.life); draw(SPH, orient(f.p, [0, 0, 1], [r, r, r]), f.tint); }
   for (const s of S.splats) draw(DISC, orient(s.p, [0, 1, 0], [s.r, s.r, 1]), [0.1, 0.45, 0.55]);
   const B = S.boss;
-  if (S.form) for (let i = 0; i < 3; i++) { const c = add(S.eye, [0, -0.9 - i * 0.45, 0]), r = 0.75 + i * 0.25; draw(RING, M4.mul(orient(c, [Math.sin(S.t + i) * 0.25, 1, Math.cos(S.t * 0.7 + i) * 0.25], [r, r, 0.5]), M4.Rz(S.t * (1 + i * 0.5))), [2.2, 0.6, 3.8].map((v) => v * (0.6 + 0.4 * Math.sin(S.t * 4 + i)))); }   // it holds itself up with its mind
-  if (S.grab && S.grab.t < 0.6) { const k = 1 - S.grab.t / 0.6; draw(RING, orient([S.grab.x, 0.06, S.grab.z], [0, 1, 0], [1.7 + k, 1.7 + k, 1]), [2.6, 0.7, 4]); draw(DISC, orient([S.grab.x, 0.03, S.grab.z], [0, 1, 0], [1.7, 1.7, 1]), [0.5, 0.15, 0.8]); }   // the psychic grab closing on you
+  if (S.form) for (let i = 0; i < 3; i++) { const c = add(S.eye, [0, -1.6 - i * 0.35, 0]), r = 0.72 + i * 0.24; draw(RING, M4.mul(orient(c, [Math.sin(S.t + i) * 0.25, 1, Math.cos(S.t * 0.7 + i) * 0.25], [r, r, 0.5]), M4.Rz(S.t * (1 + i * 0.5))), [2.2, 0.4, 3.6].map((v) => v * (0.6 + 0.4 * Math.sin(S.t * 4 + i)))); }   // psychic rings holding the final form aloft
+  if (S.grab && S.grab.t < 0.6) { const k = 1 - S.grab.t / 0.6; draw(RING, orient([S.grab.x, 0.06, S.grab.z], [0, 1, 0], [1.7 + k, 1.7 + k, 1]), [2.6, 0.7, 4]); draw(DISC, orient([S.grab.x, 0.03, S.grab.z], [0, 1, 0], [1.7, 1.7, 1]), [0.5, 0.15, 0.8]); }
+  if (S.cgrab && S.cgrab.ph === 'fly') { for (const C of S.cgrab.clones) if (!C.gone) draw(RING, orient([C.p[0], 0.06, C.p[2]], [0, 1, 0], [0.95, 0.95, 1]), [3.2, 0.4, 2.2]); }
+  if (S.cgrab && S.cgrab.slamRing && S.cgrab.slamRing.t < 0.55) { const R = S.cgrab.slamRing, k = R.t / 0.55, sz = 0.8 + k * 4.5, fade = 1 - k; draw(RING, orient(R.p, [0, 1, 0], [sz, sz, 1.6]), [3.8 * fade, 0.55 * fade, 0.35 * fade]); }
   if (S.lungeWarn > 0) draw(DISC, orient([S.eyeP[0], 0.03, S.eyeP[1]], [0, 1, 0], [ER * 1.6, ER * 1.6, 1]), [3 + Math.sin(S.t * 30), 0.3, 0.25]);   // it's about to charge
   for (const T of S.tgs || []) if (T.ph !== 'back' && T.ph !== 'hold' && T.t >= 0) { const k = T.ph === 'stuck' ? 0.55 + 0.15 * Math.sin(S.t * 10) : 0.35; draw(SPH, orient(tgTip(T), [0, 0, 1], [k, k, k]), [4, 1.2, 0.5]); }
   if (B.nodes) for (const n of B.nodes) if (n.hp > 0 && !(S.tgs || []).some((T) => T.i === n.i)) { const q = nodePos(n), k = 1 + 0.12 * Math.sin(S.t * 6 + n.i); draw(SPH, orient(q, [0, 0, 1], [0.5 * k, 0.5 * k, 0.5 * k]), [4, 2.2, 0.5]); }
   if (B.guard > 0) { const q = add(S.eye, mul(B.gdir, ER * 1.12)); draw(RING, orient(q, B.gdir, [ER * 0.75, ER * 0.75, 1]), [2.6, 2.6, 2.8]); }   // a ward ring over its front while it guards
   if (S.arenaR < 18.85) for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, h = 2.4 + 0.8 * Math.sin(i * 2.3); draw(CONE, orient([Math.cos(a) * S.arenaR, -0.1, Math.sin(a) * S.arenaR], [0, 1, 0], [0.55, 0.55, h]), [0.35, 0.05, 0.07]); }
   if (GUNS) for (const k of S.picks) { const ks = Math.min(1, (k.t || 0) / 0.35) * (k.gone !== undefined ? 1 - k.gone / 0.35 : 1), sz = 1.6 * ks * (1 + 0.25 * Math.sin(Math.PI * Math.min(1, (k.gone ?? k.t ?? 1) / 0.35))); tint([1, 1, 1]); one(M4.mul(M4.mul(M4.T(k.p[0], k.p[1] + 0.15 * Math.sin(S.t * 3), k.p[2]), M4.Ry(S.t * 2 + (k.gone ?? 0) * 20)), [sz, 0, 0, 0, 0, sz, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1]), GUNS.vao, ...GUNS.range.reelWheel); draw(DISC, orient([k.p[0], 0.02, k.p[2]], [0, 1, 0], [0.8 * ks, 0.8 * ks, 1]), [3.6, 1.6, 0.4]); }
-  for (const s of S.spikes) if (s.t < (s.w || 0.9)) { const k = 0.6 + 0.4 * Math.sin(s.t * 30); draw(DISC, orient([s.x, 0.02, s.z], [0, 1, 0], [1.0 * k, 1.0 * k, 1]), [3, 0.3, 0.25]); }
+  for (const s of S.spikes) { if (s.t < (s.w || 0.9)) { const k = 0.6 + 0.4 * Math.sin(s.t * 30); draw(DISC, orient([s.x, 0.02, s.z], [0, 1, 0], [1.0 * k, 1.0 * k, 1]), [3, 0.3, 0.25]); draw(RING, orient([s.x, 0.03, s.z], [0, 1, 0], [0.9, 0.9, 1]), [3.5, 0.45, 0.35]); } else if (s.h > 0.1) { draw(RING, orient([s.x, 0.03, s.z], [0, 1, 0], [0.85, 0.85, 1]), [3.2, 0.4, 0.3]); } }
   if (WPN[S.wpn] === 'portal' && pose.gun && S.php > 0 && !S.win) { const mz = v3(pose.gun, MUZ.portal), T = portalTarget(mz, nrm(sub(S.target, mz))), n = nrm([mz[0] - T.p[0], 0, mz[2] - T.p[2]]);   // where it would open
     draw(RING, orient(T.p, n, [1.15, 1.7, 0.6]), [0.9, 0.35, 1.1].map((c) => c * (0.7 + 0.3 * Math.sin(S.t * 6)))); }
   S.portals.forEach((q, i) => { if (!q) return; const open = Math.min(1, q.t * 4), both = S.portals[0] && S.portals[1], c = i ? [1.6, 1.4, 4] : [3.6, 1, 3.6];   // A magenta, B violet
@@ -739,12 +904,13 @@ function update(dt) {
     follow = sub(piv, mul(cd, 4.2)); follow[1] = Math.max(0.4, follow[1]); look = add(piv, mul(cd, 10)); }
   if (S.php <= 0) { const k = Math.min(1, (S.t - S.dead) / 1.5); follow = add(follow, add(mul(f, -2.2 * k), [0, 2.6 * k, 0])); look = mix(look, pos(p), 0.6 * k); }
   if (S.held) { const D = S.held, mid = add(mix(mix(D.P0, D.H, 0.5), D.ank, 0.4), [0, 0.1, 0]); follow = add(add(mid, mul(D.side, 5.8)), [0, 0.5, 0]); look = mid; }   // cutscene: side on
+  if (S.cgrab && S.cgrab.ph !== 'fly') { const G = S.cgrab, C = G.grabber, mid = mix(C.p, G.neckW || G.slamPt, 0.5); follow = add(add(add(mid, mul(G.side, 3.6)), mul(G.d, 1.35)), [0, 0.72, 0]); look = add(mid, [0, 0.62, 0]); }   // neck-grab -> arena slam cutscene: closer 3/4 side-front so hands, thumbs & eye slit read cleanly
   if (S.final) { const fr = Math.hypot(follow[0], follow[2]); if (fr > 16.8) { follow[0] *= 16.8 / fr; follow[2] *= 16.8 / fr; } follow[1] = Math.min(follow[1], 9); }   // keep the camera inside the flesh box   // the camera pulls up and back to watch him go down
   const A = add(PAGE, mul(PAGEN, 7)), k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
   const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
   if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
-  if ((S.held && S.held.cut) || S.camCut) { if (S.held) S.held.cut = 0; S.camCut = 0; S.cam = want; }   // a hard cut in
-  S.cam = !S.cam || intro || S.held ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
+  if ((S.held && S.held.cut) || (S.cgrab && S.cgrab.cut) || S.camCut) { if (S.held) S.held.cut = 0; if (S.cgrab) S.cgrab.cut = 0; S.camCut = 0; S.cam = want; }   // a hard cut in
+  S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
   S.f = f; if (S.shake > 0) { S.shake -= dt; S.cam.at = add(S.cam.at, [(Math.random() - 0.5) * S.shake * 0.4, (Math.random() - 0.5) * S.shake * 0.4, 0]); }
   // he aims at the god when he faces it, otherwise straight ahead; held at the ready, never at the sky
   // the target: locked on, the god's pupil; free, whatever is under the crosshair (the eye, the floor, or far away)
@@ -765,10 +931,10 @@ function render(dt) {
   const fwd = nrm(sub(S.cam.to, S.cam.at)), rt = nrm(cross(fwd, [0, 1, 0])), up = cross(rt, fwd), u = SC.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(SC.p);
   gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, S.t < 3.2 ? Math.min(2.6, Math.max(0, (S.t - 0.4) * 4)) : 2.6 + (S.t - 3.2) * 5);   // after you're through, the tear eats the page
-  gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); { const A = new Float32Array(12), H = new Float32Array(3); let mask = 0; (S.tgs || []).slice(0, 3).forEach((T, k) => { const b = tgTip(T); A.set([T.a[0], T.a[1], b[0], b[2]], k * 4); H[k] = b[1] + 0.001; if (T.i >= 0) mask += 2 ** T.i; });
+  gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); gl.uniform1f(u.uHasBoss, BOSS ? 1 : 0); { const A = new Float32Array(12), H = new Float32Array(3); let mask = 0; (S.tgs || []).slice(0, 3).forEach((T, k) => { const b = tgTip(T); A.set([T.a[0], T.a[1], b[0], b[2]], k * 4); H[k] = b[1] + 0.001; if (T.i >= 0) mask += 2 ** T.i; });
     gl.uniform4fv(u['uTg[0]'], A); gl.uniform1fv(u['uTgH[0]'], H); gl.uniform1f(u.uTgM, mask); gl.uniform1f(u.uTgB, S.final ? S.eye[1] - 0.5 : 0.5); }
   if (S.held && S.held.coil > 0) { const D = S.held, Y = add(mul([0, 1, 0], Math.cos(D.psi)), mul([D.d[0], 0, D.d[1]], Math.sin(D.psi))); gl.uniform4f(u.uCo, D.ank[0], D.ank[1], D.ank[2], D.coil); gl.uniform3fv(u.uCoU, Y); } else gl.uniform4f(u.uCo, 0, 0, 0, 0); gl.uniform1f(u.uDome, S.final ? Math.min(1, Math.max(0, (S.formT - 1.5) / 2.5)) : 0); gl.uniform1f(u.uClipOn, 0);
-  { const sp = new Float32Array(24); S.spikes.slice(0, 6).forEach((s, i) => sp.set([s.x, s.z, s.h, 0.55], i * 4)); gl.uniform4fv(u['uSpk[0]'], sp); }
+  { const sp = new Float32Array(48); S.spikes.filter((s) => s.h > 0.02).sort((a, b) => b.h - a.h).slice(0, 12).forEach((s, i) => sp.set([s.x, s.z, s.h, 0.72], i * 4)); gl.uniform4fv(u['uSpk[0]'], sp); }
   gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
   gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, S.hit || 0);
   gl.uniform3fv(u.uCam, S.cam.at); gl.uniform3fv(u.uFwd, fwd); gl.uniform3fv(u.uRight, rt); gl.uniform3fv(u.uUp, up);
@@ -800,6 +966,31 @@ function render(dt) {
       if (wname === 'reel') one(M4.mul(M4.mul(pose.gun, M4.T(...GUNS.piv.reelWheel)), M4.Rx(S.reelA)), GUNS.vao, ...GUNS.range.reelWheel);
     }
     drawFight(mu, one);
+    if (BOSS && (S.form > 0.5 || S.cgrab)) {
+      const drawBossInst = (bp, bf, opts, tCol) => {
+        const mats = poseBoss(bp, bf, opts);
+        const all = new Float32Array(16 * 42);
+        BOSS_PARTS.forEach((kn, i) => all.set(mats[kn], i * 16));
+        gl.bindVertexArray(BOSS.vao);
+        gl.uniformMatrix4fv(mu['uM[0]'], false, all);
+        gl.uniform3f(mu.uTint, tCol[0], tCol[1], tCol[2]);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, BOSS.tex); gl.uniform1i(mu.uTex, 0);
+        const keep = ['torso', ...(opts.reachW ? ['upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'] : ['armsCrossed']), opts.attack ? 'tentAttack' : 'tentNormal'];
+        for (const kn of keep) { const rg = BOSS.range[kn]; if (rg) gl.drawElements(gl.TRIANGLES, rg[1], gl.UNSIGNED_INT, rg[0] * 4); }
+      };
+      if (S.form > 0.5) {
+        const fwB = nrm([S.G[0], 0, S.G[2]]);
+        const bScale = 1.22;
+        const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale);
+        const isAtt = !!(S.cgrab || S.boss.hp < FINAL_HP * 0.85 || (S.tgs && S.tgs.length));
+        const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : [1, 1, 1];
+        drawBossInst([S.eye[0], feetY, S.eye[2]], fwB, { scale: bScale, crossed: true, pitch: -0.10, roll: 0.04 * Math.sin(S.t * 1.4), attack: isAtt }, bTint);
+      }
+      if (S.cgrab) for (const C of S.cgrab.clones) if (!C.gone) {
+        drawBossInst(C.p, C.f, { scale: C.scale, pitch: C.pitch, roll: C.roll, reachW: C.reaching ? (C.reachW || add(C.p, [C.f[0] * 0.7, 1.4, C.f[2] * 0.7])) : null, attack: true }, [1.15, 0.9, 0.95]);
+      }
+      gl.uniform3f(mu.uTint, 1, 1, 1);
+    }
     if (p.jet) for (const nz of NOZ) {   // jetpack flames out of both nozzles, flickering
       const L = 0.45 + 0.15 * Math.sin(S.t * 47 + nz[0] * 9) + 0.08 * Math.sin(S.t * 23);
       one(M4.mul(M4.mul(pose.chest, M4.T(...sub(nz, MESH.piv.chest))), [1, 0, 0, 0, 0, L, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), FLAME.vao, 0, FLAME.n);
@@ -813,7 +1004,7 @@ function render(dt) {
   gl.uniform2f(PO.u.uRes, W, H); gl.uniform2f(PO.u.uCell, 7 * dpr, 12 * dpr); gl.uniform1f(PO.u.uGlyph, GLYPH[glyph]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   const { g } = V; g.clearRect(0, 0, V.W, V.H);
-  if (S.held) { const k = Math.min(1, S.held.t / 0.15, Math.max(0, (2.6 - S.held.t) / 0.25)), hb = V.H * 0.12 * k; g.fillStyle = '#000'; g.fillRect(0, 0, V.W, hb); g.fillRect(0, V.H - hb, V.W, hb); }
+  if (S.held || (S.cgrab && S.cgrab.ph !== 'fly')) { const k = S.held ? Math.min(1, S.held.t / 0.15, Math.max(0, (2.6 - S.held.t) / 0.25)) : Math.min(1, (S.cgrab.ph === 'up' ? Math.max(0, (1.25 - S.cgrab.t) / 0.25) : 1)), hb = V.H * 0.12 * k; g.fillStyle = '#000'; g.fillRect(0, 0, V.W, hb); g.fillRect(0, V.H - hb, V.W, hb); }
   if (CFG.fps) txt(g, `${Math.round(1000 / msAvg)} fps · render ${Math.round(RS * 100)}%`, V.W - 24, 78, '#7f7', 11, 'right');
   txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, `ASCII ${['off', 'subtle', 'strong'][glyph]} (G)`, V.W - 24, 26, '#888', 11, 'right');
   if (S.t > 3.2) {
@@ -835,7 +1026,7 @@ function render(dt) {
     for (const q of S.pops) { const s = proj(q.p); if (s) txt(g, q.txt || (q.crit ? `${Math.round(q.v)}!` : `${Math.round(q.v)}`), s[0], s[1] - q.t * 40, q.txt ? '#ffd86a' : q.crit ? '#ff5a4a' : BONE, q.crit || q.txt ? 16 : 12, 'center'); }
     if (!document.pointerLockElement && !S.win && S.php > 0 && !S.paused && !S.finish) txt(g, 'CLICK TO START · mouse locks to the camera · ESC pauses', V.W / 2, V.H / 2 + 60, '#888', 12, 'center');
     if (B.stun > 0) txt(g, `STUNNED ${B.stun.toFixed(1)}s · HIT IT NOW`, V.W / 2, 124, '#ffd86a', 14, 'center');
-    const danger = S.php > 0 && !S.finish && ((S.lungeWarn > 0) || (B.laser && B.laser.t < 1.1) || (S.grab && S.grab.t < 0.5) || (S.tgs || []).some((T) => T.ph === 'warn' || T.ph === 'lunge') || S.spikes.some((s) => s.t < (s.w || 0.9) && Math.hypot(s.x - pos(p)[0], s.z - pos(p)[2]) < 1.6));
+    const danger = S.php > 0 && !S.finish && ((S.lungeWarn > 0) || (B.laser && B.laser.t < 1.1) || (S.grab && S.grab.t < 0.5) || (S.cgrab && S.cgrab.ph === 'fly') || (S.tgs || []).some((T) => T.ph === 'warn' || T.ph === 'lunge') || S.spikes.some((s) => s.t < (s.w || 0.9) && Math.hypot(s.x - pos(p)[0], s.z - pos(p)[2]) < 1.6));
     if (danger && Math.sin(S.t * 22) > -0.3) txt(g, 'DODGE!', V.W / 2, V.H * 0.62, '#ff5a4a', 26, 'center');   // like the Ben 10 dodge prompt
     if (S.finish) { const F = S.finish, st = FIN[F.step], cx = V.W / 2, cy2 = V.H * 0.66;
       txt(g, `FINISH IT · ${F.step + 1}/3`, cx, cy2 - 54, '#888', 12, 'center'); txt(g, st.txt, cx, cy2 - 24, BONE, 20, 'center');
@@ -850,7 +1041,7 @@ function render(dt) {
 }
 let last = performance.now();
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused) update(Math.min(dt, 0.033)); render(S.paused ? 0 : dt); requestAnimationFrame(loop); })(last);
-window.FINALE = { state: () => S, mesh: () => MESH, pose, guns: () => GUNS, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
+window.FINALE = { state: () => S, mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
 })();
 </script>
 </body></html>
