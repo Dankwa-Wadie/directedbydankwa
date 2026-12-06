@@ -267,7 +267,7 @@ const loadGLB = (url, names) => fetch(url).then((r) => r.arrayBuffer()).then((bu
 loadGLB('director.glb', PARTS).then((m) => (MESH = m));
 const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
-const BOSS_PARTS = ['torso', 'armsCrossed', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
+const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
 let BOSS = null;
 loadGLB('boss.glb', BOSS_PARTS).then((m) => (BOSS = m));
 // Boss posing helper: transforms Black/Red-Veined Tentacle Man (hands-by-side floating stance OR two-bone IK neck-grab arms!)
@@ -474,7 +474,7 @@ const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) re
 const FIN = [{ k: 'f', txt: 'CLAP THE SLATE!  press F / click', win: 1.3 }, { k: ' ', txt: 'HOLD IT SHUT!  mash SPACE', mash: 1, win: 3.2 }, { k: 'f', txt: 'FINAL CUT!  press F in the zone', zone: 1, win: 2.4 }];
 function startFinal() {   // it isn't over: the flesh floods the stage and the god stands up
   const B = S.boss; S.final = 1; S.formT = 0; B.hp = FINAL_HP; B.stun = 0; B.daze = 0; B.guard = 0; B.nodes = []; B.laser = null; S.arenaR = 18.9; S.spikes = []; S.haz = []; S.lunge = 0; S.tgs = []; S.held = null; S.cgrab = null;
-  B.orbT = B.lasT = B.waveT = B.spkT = B.guardT = 1e9; B.fspk = 1.2; B.forb = 2.5; B.fgrab = 3.2; sfx('boom'); S.shake = 1.4;
+  B.orbT = B.lasT = B.waveT = B.spkT = B.guardT = 1e9; B.fspk = 1.2; B.forb = 2.5; B.fgrab = 3.2; B.invT = 5.0; B.invis = 0; sfx('boom'); S.shake = 1.4;
   S.pops.push({ p: add(S.eye, [0, ER + 1.2, 0]), v: 0, txt: "IT ISN'T OVER · FINAL FORM", t: 0 }); }
 const NECK_PIV = [0, 1.38, 0];
 function startCloneGrab(P) {
@@ -586,9 +586,16 @@ function cloneGrabStep(dt, P, p) {
   }
   if (G && G.slamRing) G.slamRing.t += dt;
 }
-function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; flying clone neck-grab & slam; homing orbs
+function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; flying clone neck-grab & slam; homing orbs; invisible cloak phase
   const B = S.boss, p = S.p;
+  if (B.stun > 0) B.invis = 0;
+  if (B.invis > 0) B.invis = Math.max(0, B.invis - dt);
   if (!S.cgrab) {
+    if (B.invis <= 0 && (B.invT = (B.invT == null ? 5.0 : B.invT) - dt * S.ramp) <= 0) {
+      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 3.6;
+      sfx('warp'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'INVISIBLE MODE', t: 0 });
+      spark(S.eye, [2.6, 0.25, 0.35], 24, 7, 0.6);
+    }
     if ((B.fspk -= dt * S.ramp) <= 0) { B.fspk = B.hp < FINAL_HP * 0.5 ? 0.75 : 0.95; const n = B.hp < FINAL_HP * 0.5 ? 3 : 2;
       for (let i = 0; i < n; i++) { const at = i === 0 ? add(P, mul(S.face, p.run * 2.2)) : i === 1 ? P : add(P, [(Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10]); S.spikes.push({ x: at[0], z: at[2], t: 0, h: 0, H: 5.5, hit: 0, w: 0.55 }); } sfx('creak'); }
     if ((B.forb -= dt * S.ramp) <= 0) { B.forb = 1.7; const pu = add(S.eye, mul(S.G, ER)); for (let i = 0; i < 3; i++) { const d = nrm(add(sub(P, pu), [(i - 1) * 2.2, 0, (1 - i) * 1.4])); S.haz.push({ k: 'orb', p: [...pu], v: mul(d, 10), t: 0, psy: 1 }); } sfx('charge'); }
@@ -983,7 +990,8 @@ function render(dt) {
         gl.uniformMatrix4fv(mu['uM[0]'], false, all);
         gl.uniform3f(mu.uTint, tCol[0], tCol[1], tCol[2]);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, BOSS.tex); gl.uniform1i(mu.uTex, 0);
-        const keep = ['torso', ...(opts.reachW ? ['upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'] : ['armsCrossed']), opts.attack ? 'tentAttack' : 'tentNormal'];
+        const armsKeep = opts.reachW ? ['upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'] : (opts.invis ? ['armsGhost'] : ['armsCrossed', 'armsGhost']);
+        const keep = [...(opts.invis ? ['torsoGhost'] : ['torso', 'torsoGhost']), ...armsKeep, opts.attack ? 'tentAttack' : 'tentNormal'];
         for (const kn of keep) { const rg = BOSS.range[kn]; if (rg) gl.drawElements(gl.TRIANGLES, rg[1], gl.UNSIGNED_INT, rg[0] * 4); }
       };
       if (S.form > 0.5) {
@@ -991,8 +999,9 @@ function render(dt) {
         const bScale = 1.22;
         const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale);
         const isAtt = !!(S.cgrab || S.boss.hp < FINAL_HP * 0.85 || (S.tgs && S.tgs.length));
-        const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : [1, 1, 1];
-        drawBossInst([S.eye[0], feetY, S.eye[2]], fwB, { scale: bScale, crossed: true, pitch: -0.10, roll: 0.04 * Math.sin(S.t * 1.4), attack: isAtt }, bTint);
+        const isInv = S.boss.invis > 0;
+        const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
+        drawBossInst([S.eye[0], feetY, S.eye[2]], fwB, { scale: bScale, crossed: true, invis: isInv, pitch: -0.10, roll: 0.04 * Math.sin(S.t * 1.4), attack: isAtt }, bTint);
       }
       if (S.cgrab) for (const C of S.cgrab.clones) if (!C.gone) {
         drawBossInst(C.p, C.f, { scale: C.scale, pitch: C.pitch, roll: C.roll, reachW: C.reaching ? (C.reachW || add(C.p, [C.f[0] * 0.7, 1.4, C.f[2] * 0.7])) : null, attack: true }, [1.15, 0.9, 0.95]);
@@ -1026,6 +1035,7 @@ function render(dt) {
     if (wn === 'reel') txt(g, `REELS ${S.reels}/8${S.reels ? '' : ' · EMPTY: find a reel on the floor'}`, 260, V.H - 58, S.reels ? '#ffb347' : '#ff5a3c', 12);
     if (B.nodes) { const k = B.nodes.filter((n) => n.hp > 0).length; if (k) txt(g, `ROOT NODES LEFT ${k}`, V.W / 2, 92, '#ffb347', 12, 'center'); }
     if (B.guard > 0) txt(g, 'GUARDING: hit it from the side', V.W / 2, 108, '#ccc', 12, 'center');
+    if (B.invis > 0) txt(g, 'INVISIBLE MODE · FOLLOW THE EYE & VEINS', V.W / 2, 108, '#ff7a7a', 12, 'center');
     if (wn === 'spot') bar(260, V.H - 64, 120, S.heat, S.over > 0 ? '#ff5a3c' : '#ffd86a', S.over > 0 ? 'OVERHEATED' : 'HEAT');
     if (wn === 'portal') txt(g, `PORTALS ${S.portals[0] ? 'A' : '-'} ${S.portals[1] ? 'B' : '-'} · next: ${'AB'[S.portalNext]} · orbs that enter one fly out of the other at the god`, 260, V.H - 58, '#e9a6ff', 11);
     txt(g, `TARGET ${S.lock ? 'LOCKED' : 'FREE'} (right click / L)`, V.W - 24, 46, S.lock ? '#ff8a7a' : '#888', 11, 'right');

@@ -54,12 +54,17 @@ bpy.context.view_layer.update()
 deps = bpy.context.evaluated_depsgraph_get()
 
 def eval_to_world_mesh(obj):
-    eo = obj.evaluated_get(deps)
+    orig_hv = obj.hide_viewport
+    obj.hide_viewport = False
+    bpy.context.view_layer.update()
+    d_cur = bpy.context.evaluated_depsgraph_get()
+    eo = obj.evaluated_get(d_cur)
     me = eo.to_mesh()
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.transform(obj.matrix_world)
     eo.to_mesh_clear()
+    obj.hide_viewport = orig_hv
     return bm
 
 bm_tmp = eval_to_world_mesh(bpy.data.objects['tm_claws'])
@@ -78,6 +83,8 @@ for s in ('R', 'L'):
             arm_group_names.add(f"finger{fi}-{fj}.{s}")
 
 def bake_eval_part(obj, name, filter_mode=None, origin=(0, 0, z0), decimate_ratio=None, drop_subsurf=False):
+    orig_hv = obj.hide_viewport
+    obj.hide_viewport = False
     disabled = []
     if drop_subsurf:
         for m in obj.modifiers:
@@ -145,6 +152,7 @@ def bake_eval_part(obj, name, filter_mode=None, origin=(0, 0, z0), decimate_rati
     eo.to_mesh_clear()
     for m in disabled:
         m.show_viewport = True
+    obj.hide_viewport = orig_hv
     return new_obj
 
 def join_baked(objs, final_name, origin=(0, 0, z0)):
@@ -188,17 +196,21 @@ _te.data.update()
 
 torso_parts = [
     bake_eval_part(bpy.data.objects['tm_body'], '_tb', filter_mode='torso_only'),
-    bake_eval_part(bpy.data.objects['tm_body_veins'], '_tbv', filter_mode='torso_only'),
-    _te,
     bake_eval_part(bpy.data.objects['tm_pants'], '_tp'),
-    bake_eval_part(bpy.data.objects['tm_veins'], '_tpv'),
     bake_eval_part(bpy.data.objects['tm_belt'], '_tbl'),
     bake_eval_part(bpy.data.objects['tm_gear'], '_tg'),
     bake_eval_part(bpy.data.objects['tm_pockets'], '_tpk'),
+]
+torso_ghost_parts = [
+    bake_eval_part(bpy.data.objects['tm_body_veins'], '_tbv', filter_mode='torso_only'),
+    _te,
+    bake_eval_part(bpy.data.objects['tm_veins'], '_tpv'),
     bake_eval_part(bpy.data.objects['tm_claws'], '_tcl'),
 ]
 crossed_parts = [
     bake_eval_part(bpy.data.objects['tm_body'], '_ca', filter_mode='arms_only'),
+]
+crossed_ghost_parts = [
     bake_eval_part(bpy.data.objects['tm_body_veins'], '_cav', filter_mode='arms_only'),
     bake_eval_part(bpy.data.objects['tm_wraps'], '_cw'),
 ]
@@ -218,7 +230,9 @@ sc.frame_set(1)
 bpy.context.view_layer.update()
 
 obj_torso = join_baked(torso_parts, 'torso', origin=(0, 0, z0))
+obj_torso_ghost = join_baked(torso_ghost_parts, 'torsoGhost', origin=(0, 0, z0))
 obj_crossed = join_baked(crossed_parts, 'armsCrossed', origin=(0, 0, z0))
+obj_crossed_ghost = join_baked(crossed_ghost_parts, 'armsGhost', origin=(0, 0, z0))
 obj_tnorm = join_baked(tent_norm_parts, 'tentNormal', origin=(0, 0, z0))
 obj_tatt = join_baked(tent_att_parts, 'tentAttack', origin=(0, 0, z0))
 
@@ -365,7 +379,7 @@ def make_thumb(bm, sx):
     ], 0.0042, 0.0020)
     return verts, claw, vein
 
-exported_objs = [obj_torso, obj_crossed, obj_tnorm, obj_tatt]
+exported_objs = [obj_torso, obj_torso_ghost, obj_crossed, obj_crossed_ghost, obj_tnorm, obj_tatt]
 
 for s, sx in (('R', -1.0), ('L', 1.0)):
     sh_piv = (sx * SH_X, SH_Y, SH_Z)
