@@ -190,19 +190,24 @@ void main() {
   float z = m < 0. ? 1e4 : t * dot(rd, uFwd); gl_FragDepth = m < 0. ? 1. : clamp(((NF.x + NF.y) / (NF.y - NF.x) - 2. * NF.x * NF.y / ((NF.y - NF.x) * z)) * .5 + .5, 0., 1.);   // depth, so the mesh pass can sit inside the scene
 }`;
 const MVS = `#version 300 es
-in vec3 aP, aN, aC; in float aI; in vec2 aU; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW;
+in vec3 aP, aN, aC; in float aI; in vec2 aU; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW, vL;
 void main() { mat4 M = uM[int(aI + .5)]; vec3 w = (M * vec4(aP, 1.)).xyz, n = normalize(mat3(M) * aN); vec3 v = w - uCam; float z = dot(v, uFwd);
   w += n * uLine * (.006 + z * .0012) + normalize(v) * uLine * .03; v = w - uCam; z = dot(v, uFwd);   // the shell sits a touch behind him, so it shows only at his silhouette   // the outline pass pushes a black shell out along the normals
-  vN = n; vC = aC; vW = w; vU = aU; const float N = .05, F = 120.;
+  vN = n; vC = aC; vW = w; vL = aP; vU = aU; const float N = .05, F = 120.;
   gl_Position = vec4(dot(v, uRight) * 1.5 / uAsp, dot(v, uUp) * 1.5, (F + N) / (F - N) * z - 2. * F * N / (F - N), z); }`;
 const MFS = `#version 300 es
-precision highp float; in vec3 vN, vC, vW; in vec2 vU; uniform sampler2D uTex, uPV; uniform vec3 uTint; uniform float uPortal; uniform vec2 uVRes; uniform vec3 uCam, uE; uniform float uLine; out vec4 o;
+precision highp float; in vec3 vN, vC, vW, vL; in vec2 vU; uniform sampler2D uTex, uPV; uniform vec3 uTint; uniform float uPortal, uBossBlink; uniform vec2 uVRes; uniform vec3 uCam, uE; uniform float uLine; out vec4 o;
 void main() { if (uLine > 0.) { o = vec4(vec3(.01), 1.); return; }
   if (uPortal > 0.) { o = vec4(texture(uPV, gl_FragCoord.xy / uVRes).rgb * .9 + min(uTint, vec3(1)) * .08, 1.); return; }   // a window to the other portal
   vec3 rd = normalize(vW - uCam), n = faceforward(normalize(vN), rd, normalize(vN)), K = normalize(vec3(.35, .8, .45)); float d = max(dot(n, K), 0.);
   d = d > .5 ? 1. : d > .12 ? .62 : .32;   // cel bands, like the concept art
   vec3 Lr = uE - vW; float dr = length(Lr), red = max(dot(n, Lr / dr), 0.) * 3. / (dr * dr * .1 + 2.);
   vec3 alb = uTint * vC * (vU.x < 0. ? vec3(1) : pow(texture(uTex, vU).rgb, vec3(2.2)));   // the Meshy model's painted colour; the hands are flat glove and skin
+  if (uBossBlink > 0. && vL.z > .02 && abs(vL.x) < .086 && abs(vL.y - 2.1527) < .060) {
+    float op = 0.058 * (1. - clamp(uBossBlink, 0., 1.));
+    float lid = smoothstep(op - .003, op + .003, abs(vL.y - 2.1527));
+    alb = mix(alb, uTint * vec3(.024, .024, .030), lid);
+  }
   vec3 col = min(alb, vec3(1)) * (vec3(.75, .78, .95) * d * 1.1 + vec3(1., .3, .25) * red + vec3(.9, .85, .8) * .45 * max(dot(n, -rd), 0.) + .06);
   col += vec3(.8, .85, 1.) * step(.92, pow(max(dot(n, normalize(K - rd)), 0.), 8.)) * .12;
   col *= smoothstep(.12, .28, dot(n, -rd));
@@ -954,7 +959,7 @@ function render(dt) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); }
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
   if (MESH) {   // the director, depth-tested against the marched scene, cel-shaded with a rim outline
-    const mu = ME.u, wname = WPN[S.wpn]; gl.useProgram(ME.p); gl.uniform3f(mu.uTint, 1, 1, 1); gl.bindVertexArray(MESH.vao);
+    const mu = ME.u, wname = WPN[S.wpn]; gl.useProgram(ME.p); gl.uniform3f(mu.uTint, 1, 1, 1); gl.uniform1f(mu.uBossBlink, 0); gl.bindVertexArray(MESH.vao);
     gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(p.down > 0 ? pose(p, S.face, nrm([-S.face[0] * 0.3, -1, -S.face[2] * 0.3]), 1, S.t, 'ink') : pose(p, S.face, S.aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1, S.t, wname)));
     gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, MESH.tex); gl.uniform1i(mu.uTex, 0);
     gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);   // no culling: decimation flipped a few faces, so the shader turns normals to the camera
@@ -967,6 +972,9 @@ function render(dt) {
     }
     drawFight(mu, one);
     if (BOSS && (S.form > 0.5 || S.cgrab)) {
+      const bkT = S.t % 3.2, wantB = S.bossBlinkOverride != null ? S.bossBlinkOverride : (bkT < 0.22 ? Math.sin((bkT / 0.22) * Math.PI) : (S.boss.stun > 0 || S.boss.daze > 0 ? 0.42 : S.hit > 0 ? 0.65 * Math.min(1, S.hit * 3) : 0));
+      S.bossBlink = (S.bossBlink || 0) + (wantB - (S.bossBlink || 0)) * Math.min(1, dt * 28);
+      gl.uniform1f(mu.uBossBlink, S.bossBlink);
       const drawBossInst = (bp, bf, opts, tCol) => {
         const mats = poseBoss(bp, bf, opts);
         const all = new Float32Array(16 * 42);
