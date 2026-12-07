@@ -622,7 +622,9 @@ function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no war
   const B = S.boss, p = S.p;
   if (B.stun > 0) B.invis = 0;
   if (B.invis > 0) B.invis = Math.max(0, B.invis - dt);
-  if (!S.cgrab) {
+  const busy = S.cgrab || S.punch || S.held || (S.tgs && S.tgs.length);
+  if (B.rest > 0) B.rest -= dt; else if ((B.rnd = (B.rnd || 0) + dt * S.ramp) > 7 && !busy) { B.rnd = 0; B.rest = B.hp < FINAL_HP * 0.5 ? 3.5 : 4.5; }   // attack rounds with a breather between
+  if (!S.cgrab && !(B.rest > 0)) {
     if (B.invis <= 0 && (B.invT = (B.invT == null ? 5.0 : B.invT) - dt * S.ramp) <= 0) {
       B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 3.6;
       sfx('warp'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'INVISIBLE MODE', t: 0 });
@@ -691,7 +693,7 @@ function tgTip(T) { if (T.ph === 'warn') { const k = Math.min(1, T.t / 0.4), c =
   return [T.a[0] + T.d[0] * T.L, T.ph === 'hold' ? 0.4 + 3 * Math.min(1, T.t / 0.5) : 0.35, T.a[1] + T.d[1] * T.L]; }
 function tentacle(dt) {
   const B = S.boss, p = S.p, P = pos(p); S.tgs = S.tgs || [];
-  if (!S.tgs.length && !((S.final && S.formT < 4) || S.cgrab || S.held || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
+  if (!S.tgs.length && !((S.final && (S.formT < 4 || B.rest > 0)) || S.cgrab || S.held || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
     if (S.final) { B.tgT = 6; const n = B.hp < FINAL_HP * 0.5 ? 3 : 2, G2 = nrm([S.G[0], 0, S.G[2]]), a = [S.eye[0] - G2[0] * 0.15, S.eye[2] - G2[2] * 0.15], sd = [-(P[2] - a[1]), P[0] - a[0]], sl = Math.hypot(sd[0], sd[1]) || 1;   // final form: its back tentacles lash
       for (let k = 0; k < n; k++) { const off = [0, 3, -3][k], ang = Math.atan2(P[2] + sd[1] / sl * off - a[1], P[0] + sd[0] / sl * off - a[0]);
         S.tgs.push({ ph: 'warn', t: -k * 0.15, i: [1, 3, 6][k], ang, a, by: S.eye[1] - 0.5, off, d: [Math.cos(ang), Math.sin(ang)], L: 1.5, L0: 1.5 }); }
@@ -1048,7 +1050,7 @@ function render(dt) {
         const fwB = nrm([S.G[0], 0, S.G[2]]);
         const bScale = 1.22;
         const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale);
-        const B = S.boss, soon = (t) => t != null && t < 1.2, isAtt = !!(S.cgrab || S.punch || (S.tgs && S.tgs.length) || soon(B.fgrab) || soon(B.fpunch) || soon(B.tgT) || soon(B.fspk) || soon(B.forb) || S.spikes.some((k) => k.h > 0.1 || k.t < (k.w || 0.9)) || S.haz.length);   // Float_Move_Attack while attacking or about to; Float_Move_Normal otherwise
+        const B = S.boss, soon = (t) => !(B.rest > 0.6) && t != null && t < 1.2, isAtt = !!(S.cgrab || S.punch || (S.tgs && S.tgs.length) || soon(B.fgrab) || soon(B.fpunch) || soon(B.tgT) || soon(B.fspk) || soon(B.forb) || S.spikes.some((k) => k.h > 0.1 || k.t < (k.w || 0.9)) || S.haz.length);   // Float_Move_Attack while attacking or about to; Float_Move_Normal otherwise
         const isInv = S.boss.invis > 0;
         S.bAtk = S.bAtk == null ? +isAtt : S.bAtk + (+isAtt - S.bAtk) * Math.min(1, dt * 2.5);   // tentacles ease between calm and attack
         const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
