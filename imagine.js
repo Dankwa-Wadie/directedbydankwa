@@ -1,12 +1,12 @@
-// "Imagination mode": hover the creative-director line and a manga panel bursts open, full of spinning ASCII apples.
+// "Imagination mode": click (or tap) "creative director" and a manga panel bursts open, full of spinning ASCII apples. Click again, anywhere else, or Escape to close.
 (() => {
-const trigger = document.querySelector('.role'), lede = document.querySelector('.lede');
-if (!trigger) return;
+const role = document.querySelector('.role');
+if (!role || !/creative director/i.test(role.innerHTML)) return;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const panel = document.createElement('div'); panel.id = 'imagine'; panel.setAttribute('aria-hidden', 'true');
-const cv = document.createElement('canvas'); panel.appendChild(cv); trigger.closest('header').appendChild(panel);
-const word = document.createElement('span'); word.className = 'imagine-word'; word.textContent = 'Creative director';
-trigger.innerHTML = trigger.innerHTML.replace('Creative director', word.outerHTML);
+const cv = document.createElement('canvas'); panel.appendChild(cv); role.after(panel);   // right under the words you tap (on wide screens it floats top-right of the header)
+role.innerHTML = role.innerHTML.replace(/creative director/i, (m) => `<button type="button" class="imagine-word" aria-expanded="false" title="What's he imagining?">${m} 💭</button>`);
+const trigger = role.querySelector('.imagine-word');
 const INK = '#111', RED = '#b8222a', PAPER = '#f3efe6', RAMP = ' .:-=+*#%@';
 const CAPTION = "He's imagining the whole project before he builds it.";
 let g, W, H, t0 = 0, raf = 0, shown = false;
@@ -93,11 +93,8 @@ function show() { if (shown) return; shown = true; panel.style.transition = 'non
     if (window.DustSettle > 0 && k < 1.5) revT = requestAnimationFrame(grow); else { cv.style.opacity = ''; window.DustSettle = 0; panel.style.transition = ''; t0 = performance.now(); raf = requestAnimationFrame(draw); } })(ts); }
 function hide() { cancelAnimationFrame(revT); cv.style.opacity = ''; window.DustSettle = 0; if (shown && window.Dust) { panel.style.transition = 'none'; Dust(cv, cv.getBoundingClientRect()); setTimeout(() => (panel.style.transition = ''), 50); }
   shown = false; panel.classList.remove('on'); cancelAnimationFrame(raf); }
-let timer;
-[trigger, lede].forEach((el) => {
-  el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') timer = setTimeout(show, 250); });
-  el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { clearTimeout(timer); hide(); } });
-});
-trigger.addEventListener('click', () => (shown ? hide() : show()));   // tap on phones
+trigger.addEventListener('click', (e) => { e.stopPropagation(); shown ? hide() : show(); trigger.setAttribute('aria-expanded', shown); });
+addEventListener('click', (e) => { if (shown && !panel.contains(e.target)) { hide(); trigger.setAttribute('aria-expanded', false); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown) { hide(); trigger.setAttribute('aria-expanded', false); } });
 window.Imagine = { show, hide };
 })();
