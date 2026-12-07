@@ -665,7 +665,7 @@ function cloneGrabStep(dt, P, p) {
       const hb = add([hp[0], 0.03, hp[2]], mul(dd, 0.3)); p.push = (1 - sm2(0.55, 0.8)) * a1; p.pushW = [add(hb, mul(G.side, -0.28)), add(hb, mul(G.side, 0.28))];
     }
     const fp = G.feet || G.slamPt; p.th = Math.atan2(fp[2], fp[0]); p.r = Math.min(18.5, Math.hypot(fp[0], fp[2])); p.y = 0; p.vy = 0; p.ground = true; p.roll = 0; p.run = 0;
-    if (t > 2.6) { S.camCut = 1; S.cgrab = null; p.feetW = null; p.heldM = null; p.gm = null; p.crouch = 0; p.push = 0; p.flail = 0; p.neckHold = 0; }
+    if (t > 2.6) { S.cgrab = null; p.feetW = null; p.heldM = null; p.gm = null; p.crouch = 0; p.push = 0; p.flail = 0; p.neckHold = 0; }
   }
   if (G && G.slamRing) G.slamRing.t += dt;
 }
@@ -1076,7 +1076,7 @@ function update(dt) {
   const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
   if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
   if ((S.held && S.held.cut) || (S.cgrab && S.cgrab.cut) || S.camCut) { if (S.held) S.held.cut = 0; if (S.cgrab) S.cgrab.cut = 0; S.camCut = 0; S.cam = want; }   // a hard cut in
-  S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
+  S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly' && S.cgrab.ph !== 'up') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
   if (S.final && S.formT > 2) {   // the flesh dome walls you in: the camera stays inside it - it drops lower and slides in behind you, never out past the wall
     const c = [...S.cam.at], me = pos(p), ym = (x, z) => domeY(x, z, 0.84);
     if (ym(c[0], c[2]) < 0.8) { let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ym(c[0] + (me[0] - c[0]) * m, c[2] + (me[2] - c[2]) * m) < 0.8) lo = m; else hi = m; } c[0] += (me[0] - c[0]) * hi; c[2] += (me[2] - c[2]) * hi; }
