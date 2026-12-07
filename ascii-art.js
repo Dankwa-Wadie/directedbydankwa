@@ -16,8 +16,9 @@ function blockText(text) {
 document.querySelectorAll('[data-ansi], .info h2').forEach((el) => {
   const [art, cols] = blockText((el.dataset.ansi || el.textContent).toUpperCase());
   const pre = document.createElement('pre'); pre.className = 'ansi-title'; pre.setAttribute('aria-hidden', 'true'); pre.textContent = art;
-  pre.style.fontSize = `min(7px, calc((100vw - 48px) / ${cols} / 0.6))`;
   el.classList.add('has-ansi'); el.prepend(pre);
+  const fit = () => { pre.style.fontSize = Math.min(7, (el.clientWidth - 8) / cols / 0.61) + 'px'; };   // its own box: info columns are narrower than the screen
+  fit(); addEventListener('resize', fit);
 });
 
 // ---------- 3. a film camera in the footer: reels spin, REC blinks, film runs out of the lens ----------

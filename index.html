@@ -12,6 +12,7 @@
 <style>
 :root{--bg:#060606;--card:#101010;--line:#222;--text:#ece6dc;--dim:#9b958c;--sand:#d8c9b0;--sea:#c9b7a0;--blood:#b3262d}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}   /* iOS must not inflate the 7px block-title glyphs */
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--sea)}
 .mono{font-family:Menlo,Consolas,monospace}
@@ -34,6 +35,12 @@ main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-colu
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 article video,article .shots{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
 article video{object-fit:contain}
+#topnav{position:fixed;top:12px;right:14px;z-index:20;display:flex;gap:4px;background:rgba(8,7,8,.82);backdrop-filter:blur(6px);border:1px solid #2a2724;border-radius:999px;padding:4px}
+#topnav a{color:var(--text);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px}#topnav a:hover{background:#221f1c}
+#topnav a[href="#about"]{background:var(--text);color:#0a0908}
+@media (max-width:600px){#topnav{top:auto;bottom:12px;right:50%;transform:translateX(50%)}#topnav a{font-size:13px;padding:6px 10px}}
+#about-body .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+#about-body .grid div{border:1px solid #2a2724;border-radius:10px;padding:14px 16px;background:#0d0c0b}#about-body h3{margin:0 0 4px;font-size:16px}#about-body .grid p{margin:0;color:#b9b2a7;font-size:15px}
 .beat{display:flex;gap:12px;align-items:center;margin-top:12px}.beat img{width:76px;height:76px;border-radius:6px;flex:none}.beat>div{flex:1;min-width:0}.beat p{margin:0 0 4px}.beat audio{width:100%}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
 .shots{display:flex;gap:4px;overflow:hidden}.shots img{width:50%;height:100%;object-fit:cover;object-position:top}
 .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
@@ -86,6 +93,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <canvas id="haunt" aria-hidden="true"></canvas>
 <canvas id="eye" aria-hidden="true"></canvas>
 <canvas id="trail" aria-hidden="true"></canvas>
+<nav id="topnav"><a href="#about">About</a><a href="#work">Work</a><a href="#engineering">Engineering</a><a href="#cv-info">Experience</a></nav>
 <header>
   <canvas id="title" role="img" aria-label="DIRECTED BY DANKWA in flickering ASCII film grain, under a clapperboard"></canvas>
   <p class="hi">Hi, I'm</p>
@@ -210,7 +218,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 </article>
 </main>
 
-<h2 class="sec" data-ansi="ENGINEERING"><span class="sr">Engineering</span></h2>
+<h2 class="sec" id="engineering" data-ansi="ENGINEERING"><span class="sr">Engineering</span></h2>
 <main>
 <article>
   <img src="media/wifi_extender.jpg" alt="Wi-Fi extender enclosure, lid lifted off the base with the PCB inside" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block">
@@ -247,7 +255,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 </article>
 </main>
 
-<section class="info">
+<section class="info" id="cv-info">
   <div><h2>Experience</h2>
     <h3>Independent creative technologist</h3><p class="when">2025 – present · Accra</p>
     <p>Designing and shipping games, simulators, apps, 3D characters and video, all open source on GitHub: drone simulation rebuilt in Rust, a macOS screen-mirroring app, a civic reporting app for Accra, and an offline campus app for GCTU with a community scanning programme.</p>
@@ -259,6 +267,19 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   <div><h2>Awards</h2>
     <h3>Global Nominee, NASA Space Apps Challenge 2026</h3><p class="when">Last Signal, team Astrolog · global finalists announced 17 December 2026</p>
     <h3>3rd place of 22 teams, NASA Space Apps Challenge Accra</h3><p class="when">Team lead, Astrolog · 2026</p></div>
+</section>
+
+<h2 class="sec" id="about" data-ansi="ABOUT"><span class="sr">About</span></h2>
+<section id="about-body" style="max-width:1060px;margin:0 auto 30px;padding:0 20px">
+  <p class="what" style="margin-bottom:16px">I'm Nana Dankwa Oduro-Wadie, a computer engineering student at GCTU in Accra. I design games and interactive work, direct and score video, and build hardware with microcontrollers. I designed this site myself, as a film set: the director's title card, a watcher in the dark, and a hidden game. Here is what each part is.</p>
+  <div class="grid">
+    <div><h3>🎬 Title card</h3><p>DIRECTED BY DANKWA in ASCII film grain, with a clapperboard snapping shut.</p></div>
+    <div><h3>💭 Creative director</h3><p>Click the words "creative director" at the top to see how I picture a project before I build it.</p></div>
+    <div><h3>Selected work</h3><p>Games, apps, simulators, 3D, video and beats. Each card opens a director's brief: the problem, my decisions and the result.</p></div>
+    <div><h3>Engineering</h3><p>Hardware and systems: microcontroller builds, circuit and CAD work, and C programs, with build videos.</p></div>
+    <div><h3>Experience, education, awards</h3><p>The short CV. The full one is under Download CV.</p></div>
+    <div><h3>👁 The eye</h3><p>Something watches from the dark if you stay a while. At the bottom you can press "Defy the eye" to play FINAL CUT, a game I made for this site.</p></div>
+  </div>
 </section>
 
 <footer>
@@ -275,7 +296,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <script src="eye-gl.js"></script>
 <script src="haunt.js?v=5"></script>
 <script src="imagine.js?v=3"></script>
-<script src="ascii-art.js?v=2"></script>
+<script src="ascii-art.js?v=3"></script>
 <script src="finalcut/common.js"></script>
 <script src="game.js"></script>
 <script>addEventListener("play",(e)=>document.querySelectorAll("audio,video").forEach((m)=>m!==e.target&&m.pause()),true)   // one track at a time</script>
