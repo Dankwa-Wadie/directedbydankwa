@@ -1,9 +1,6 @@
-// More ASCII/ANSI art: block-letter section titles, project clips that "develop" out of ANSI characters, and a film camera in the footer.
+// More ASCII/ANSI art: block-letter section titles and a film camera in the footer.
 (() => {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ANSI16 = [[0,0,0],[205,49,49],[13,188,121],[229,229,16],[36,114,200],[188,63,188],[17,168,205],[229,229,229],
-  [102,102,102],[241,76,76],[35,209,139],[245,245,67],[59,142,234],[214,112,214],[41,184,219],[255,255,255]];
-const nearest = (r, g, b) => { let best = 0, bd = 1e9; ANSI16.forEach((c, i) => { const d = (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2; if (d < bd) { bd = d; best = i; } }); return ANSI16[best]; };
 
 // ---------- 1. block-letter titles: rasterise the word, then pair pixel rows into ▀ ▄ █ ----------
 function blockText(text) {
@@ -22,71 +19,6 @@ document.querySelectorAll('[data-ansi], .info h2').forEach((el) => {
   pre.style.fontSize = `min(7px, calc((100vw - 48px) / ${cols} / 0.6))`;
   el.classList.add('has-ansi'); el.prepend(pre);
 });
-
-// ---------- 2. project clips develop out of ANSI characters as they scroll into view ----------
-const CW = 6, CH = 10;
-function develop(card) {
-  const media = card.querySelector('video, .shots'); if (!media) return;
-  const cv = document.createElement('canvas'); cv.className = 'develop'; card.prepend(cv);
-  const w = media.clientWidth, h = media.clientHeight, r = devicePixelRatio || 1;
-  cv.width = w * r; cv.height = h * r; cv.style.height = h + 'px'; const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
-  const cols = Math.ceil(w / CW), rows = Math.ceil(h / CH), s = document.createElement('canvas'); s.width = cols; s.height = rows; const sg = s.getContext('2d');
-  const RAMP = ' .:-=+*#%@', t0 = performance.now();
-  g.font = `bold ${CH}px Menlo,monospace`; g.textBaseline = 'top';
-  (function frame(now) {
-    const p = Math.min(1, (now - t0) / 1600);
-    try {
-      if (media.tagName === 'VIDEO') sg.drawImage(media, 0, 0, cols, rows);
-      else media.querySelectorAll('img').forEach((im) => sg.drawImage(im, im.offsetLeft / w * cols, 0, im.clientWidth / w * cols, rows));
-    } catch (e) { /* frame not ready yet */ }
-    let d; try { d = sg.getImageData(0, 0, cols, rows).data; } catch (e) { cv.remove(); return; }   // media we can't read: skip the effect
-    const edge = p * rows;
-    g.clearRect(0, 0, w, h);
-    for (let y = Math.floor(edge); y < rows; y++) {
-      g.fillStyle = '#000'; g.fillRect(0, y * CH, w, CH);
-      for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4, L = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255;
-        const [cr, cg, cb] = nearest(d[i], d[i + 1], d[i + 2]); g.fillStyle = `rgb(${cr},${cg},${cb})`;
-        g.fillText(RAMP[Math.min(9, Math.floor(L * 10))] === ' ' ? '.' : RAMP[Math.min(9, Math.floor(L * 10))], x * CW, y * CH); }
-    }
-    g.fillStyle = 'rgba(236,230,220,.9)'; g.fillRect(0, edge * CH - 1, w, 2);   // the developing line
-    if (p < 1) requestAnimationFrame(frame); else cv.remove();
-  })(t0);
-}
-if (!calm && 'IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); develop(e.target); } }), { threshold: 0.45 });
-  document.querySelectorAll('main article').forEach((a) => io.observe(a));
-}
-
-// ---------- 2b. the eye sees through the cards: wherever a card's clip sits over the open eye, that part of it turns ASCII ----------
-if (!calm) {
-  const ov = document.createElement('canvas'); ov.id = 'eyeascii'; ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none'; document.body.appendChild(ov);
-  const og = ov.getContext('2d'), sm = document.createElement('canvas'), smg = sm.getContext('2d', { willReadFrequently: true }), CW2 = 6, CH2 = 10, RAMP2 = ' .:-=+*#%@';
-  // inside the eye's opening (the almond between the lids), same shape the eye shader draws
-  // only the iris looks through (it follows the gaze), so most of every clip stays real
-  const inEye = (E, x, y) => { const ix = E.x + E.gx * 0.3 * E.R, iy = E.y + E.gy * 0.16 * E.R; if (Math.hypot(x - ix, y - iy) > E.R * 0.29) return false; const u = (x - E.x) / E.R, v = -(y - E.y) / E.R; if (Math.abs(u) >= 1) return false; const lid = 0.5 * Math.pow(1 - u * u, 0.85); return v < lid * E.open * (1 - 0.08 * u) && v > -lid * 0.78 * E.open; };
-  let on = false, flip = 0, tapped = null; addEventListener('pointerdown', (e) => { tapped = e.target.closest && e.target.closest('main article'); });   // hovered or tapped: show it for real
-  (function eyeFrame() {
-    if ((flip ^= 1)) { requestAnimationFrame(eyeFrame); return; }   // 30 fps is plenty for the glyphs
-    const E = window.EYE_NOW, r = devicePixelRatio || 1;
-    if (ov.width !== innerWidth * r || ov.height !== innerHeight * r) { ov.width = innerWidth * r; ov.height = innerHeight * r; }
-    if (on || !E) { og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, ov.width, ov.height); on = false; }
-    if (E && E.open > 0.05 && !(window.FIGHT && window.FIGHT.active)) {
-      og.setTransform(r, 0, 0, r, 0, 0); og.font = `bold ${CH2}px Menlo,monospace`; og.textBaseline = 'top';
-      const top = E.y - E.R * 0.55 * E.open, bot = E.y + E.R * 0.45 * E.open;
-      document.querySelectorAll('main article video, main article .shots img').forEach((m) => {
-        const b = m.getBoundingClientRect(); if (m.closest('article').matches(':hover') || m.closest('article') === tapped || b.bottom < top || b.top > bot || b.right < E.x - E.R || b.left > E.x + E.R || !b.width) return;
-        const cols = Math.ceil(b.width / CW2), rows = Math.ceil(b.height / CH2); sm.width = cols; sm.height = rows;
-        let d; try { smg.drawImage(m, 0, 0, cols, rows); d = smg.getImageData(0, 0, cols, rows).data; } catch (e) { return; }
-        og.save(); og.beginPath(); og.rect(b.left, b.top, b.width, b.height); og.clip(); const bins = {}; og.beginPath();   // one fill per colour, not per glyph
-        for (let y = 0; y < rows; y++) { const py = b.top + y * CH2 + CH2 / 2; if (py < top || py > bot) continue;
-          for (let x = 0; x < cols; x++) { const px = b.left + x * CW2 + CW2 / 2; if (!inEye(E, px, py)) continue;
-            const i = (y * cols + x) * 4, L = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, [cr, cg, cb] = nearest(d[i], d[i + 1], d[i + 2]);
-            og.rect(px - CW2 / 2, py - CH2 / 2, CW2, CH2); const c = RAMP2[Math.min(9, Math.floor(L * 10))]; (bins[`${cr},${cg},${cb}`] ||= []).push(c === ' ' ? '.' : c, px - CW2 / 2, py - CH2 / 2); } }
-        og.fillStyle = '#000'; og.fill(); for (const k in bins) { og.fillStyle = `rgb(${k})`; const a = bins[k]; for (let j = 0; j < a.length; j += 3) og.fillText(a[j], a[j + 1], a[j + 2]); }
-        og.restore(); on = true; });
-    }
-    requestAnimationFrame(eyeFrame); })();
-}
 
 // ---------- 3. a film camera in the footer: reels spin, REC blinks, film runs out of the lens ----------
 const cam = document.getElementById('camera');
