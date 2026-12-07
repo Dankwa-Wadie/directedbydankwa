@@ -1238,7 +1238,7 @@ function render(dt) {
 }
 let last = performance.now();
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused) update(Math.min(dt, 0.033)); render(S.paused ? 0 : dt); requestAnimationFrame(loop); })(last);
-window.FINALE = { state: () => S, stun: (s, w) => stunBoss(s, w), mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
+window.FINALE = { state: () => S, stun: (s, w) => stunBoss(s, w), hurt: (d) => hurtBoss(d, S.eye, true), mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
 })();
 </script>
 </body></html>
