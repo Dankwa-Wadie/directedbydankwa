@@ -1131,7 +1131,7 @@ function render(dt) {
     gl.bindRenderbuffer(gl.RENDERBUFFER, depthRB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRB); }
   const fwd = nrm(sub(S.cam.to, S.cam.at)), rt = nrm(cross(fwd, [0, 1, 0])), up = cross(rt, fwd), u = SC.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(SC.p);
-  gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, S.t < 3.2 ? Math.min(2.6, 1.6 + S.t * 0.6) : 2.6 + (S.t - 3.2) * 5);   // after you're through, the tear eats the page
+  gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uER, ER); gl.uniform1f(u.uOpen, S.open); gl.uniform1f(u.uTear, FORCE_FINAL ? 9 : S.t < 3.2 ? Math.min(2.6, 1.6 + S.t * 0.6) : 2.6 + (S.t - 3.2) * 5);   // after you're through, the tear eats the page
   gl.uniform1f(u.uReach, S.final ? 0 : S.boss.reach); gl.uniform1f(u.uForm, S.final ? 1 : S.form || 0); gl.uniform1f(u.uFlesh, S.flesh || 0); gl.uniform1f(u.uHasBoss, BOSS || !BOSS_FAIL ? 1 : 0); { const A = new Float32Array(12), H = new Float32Array(3); let mask = 0; (S.tgs || []).slice(0, 3).forEach((T, k) => { const b = tgTip(T); A.set([T.a[0], T.a[1], b[0], b[2]], k * 4); H[k] = b[1] + 0.001; if (T.i >= 0) mask += 2 ** T.i; });
     gl.uniform4fv(u['uTg[0]'], A); gl.uniform1fv(u['uTgH[0]'], H); gl.uniform1f(u.uTgM, mask); const T0 = S.tgs && S.tgs[0], wl = T0 && T0.wall; gl.uniform1f(u.uTgB, wl ? 1.2 : S.final ? S.eye[1] - 0.5 : 0.5); gl.uniform1f(u.uTgW, wl || (T0 && T0.rip) || !(S.final || S.form) ? 1 : 0.3); }
   if (S.held && S.held.coil > 0) { const D = S.held, Y = add(mul([0, 1, 0], Math.cos(D.psi)), mul([D.d[0], 0, D.d[1]], Math.sin(D.psi))); gl.uniform4f(u.uCo, D.ank[0], D.ank[1], D.ank[2], D.coil); gl.uniform3fv(u.uCoU, Y); } else gl.uniform4f(u.uCo, 0, 0, 0, 0); gl.uniform1f(u.uDome, S.final ? Math.min(1, Math.max(0, (S.formT - 1.5) / 2.5)) : 0); gl.uniform1f(u.uClipOn, 0);
@@ -1261,7 +1261,7 @@ function render(dt) {
     g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 0; L.sort((a, b) => a.sz - b.sz);   // grouped by size: the font is set once per size, not per glyph
     L.forEach(({ q, z, sz, sx, sy }) => { g.globalAlpha = Math.min(1, (q.life - q.t) / 0.8); if (q.word) { g.fillStyle = 'rgba(20,16,14,0.8)'; g.fillRect(sx - 240 / z, sy - 9, 480 / z, 18); }
       if (sz !== fs) { fs = sz; g.font = `bold ${sz}px Menlo,monospace`; } g.fillStyle = q.c; g.fillText(q.ch, sx, sy); }); g.restore(); }
-  if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
+  if (S.t > 1.2 && S.t < 4.2 && !FORCE_FINAL) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
 { const c = document.createElement('canvas').getContext('2d'); [8, 14, 24, 46].forEach((z) => txt(c, '░▒▓#%@*+=:/| SELECTED WORK', 0, 10, BONE, z)); FC.sfx('warm'); }   // warm the glyph fonts now, not on the frame you burst out of the tear
