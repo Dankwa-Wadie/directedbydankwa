@@ -28,7 +28,7 @@ const DRIVE = (missFirst) => { const key = (k) => window.dispatchEvent(new Keybo
         if (window._missLeft && Math.abs(F.mk - 0.5) > 0.3) { window._missLeft = 0; key('f'); up('f'); t0 = now; }
         else if (!window._missLeft && inZ) { key('f'); up('f'); t0 = now + 1e9; } } } else st = -1;
     requestAnimationFrame(f); })(); };
-(async () => { const b = await chromium.launch({ channel: 'chrome' }); const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+(async () => { const b = await chromium.launch({ channel: 'chrome' }); const p = await b.newPage({ viewport: { width: 960, height: 540 } }); await p.addInitScript(() => { for (const k of ['reel1', 'reel2', 'reel3', 'finale']) localStorage.setItem('finalcut-guide-' + k, '1'); }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8765/finalcut/finale/'); await p.waitForTimeout(5000);
   await p.evaluate(RULES); await p.evaluate(() => { setInterval(() => { const S = window.FINALE.state(); if (S.php > 0 && S.php < 60) S.php = 60; }, 100); });   // keep the bot alive: this test is about winning
   await p.evaluate(DRIVE, true);

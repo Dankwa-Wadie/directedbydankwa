@@ -156,5 +156,19 @@ function slots(g, x0, y, names, sel, ammo, heat = 0) { names.forEach((n, i) => {
   txt(g, String(i + 1), x + 4, y + 8, i === sel ? ANSI.byel : '#777', 10); if (am !== Infinity) txt(g, String(am), x + 54, y + 29, BONE, 10, 'right');
   if (n === 'spot' && heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, y + 33, 54 * Math.min(1, heat), 2); } }); }
 const coarse = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-return { ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
+// how-to-play card: shown over a stage on its first visit (the game waits), any key or click closes it, H brings it back
+let guideEl = null;
+function guide(id, title, lines) {
+  const el = guideEl = document.createElement('div'); el.id = 'fc-guide';
+  el.style.cssText = 'position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);font:14px Menlo,monospace;color:' + BONE;
+  el.innerHTML = '<div style="max-width:640px;padding:28px 34px;border:1px solid ' + BONE + ';background:#0b0b0b"><div style="color:' + BLOOD + ';letter-spacing:.2em;margin-bottom:16px">' + title + '</div>'
+    + lines.map((l) => '<div style="margin:9px 0;line-height:1.5">' + l + '</div>').join('') + '<div style="margin-top:20px;color:#888;font-size:12px">any key or click to play · H shows this again</div></div>';
+  document.body.appendChild(el);
+  const open = () => { el.style.display = 'flex'; }, close = () => { el.style.display = 'none'; };
+  const eat = (e) => { if (el.style.display === 'none') return; e.stopImmediatePropagation(); e.preventDefault(); if (e.type !== 'keyup' && e.type !== 'mouseup') close(); };
+  ['keydown', 'keyup', 'mousedown', 'mouseup'].forEach((t) => addEventListener(t, eat, true));   // while it's up, nothing reaches the game
+  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h' && el.style.display === 'none') open(); });
+  if (!localStorage.getItem('finalcut-guide-' + id)) { localStorage.setItem('finalcut-guide-' + id, '1'); open(); } }
+const guideOpen = () => !!guideEl && guideEl.style.display !== 'none';
+return { guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
 })();

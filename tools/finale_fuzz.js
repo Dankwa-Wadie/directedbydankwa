@@ -29,7 +29,7 @@ const CHECK = () => { const V = window._V = {}, add = (k, ctx) => { V[k] = V[k] 
     now.dead0 = S.php <= 0; L = now; requestAnimationFrame(f); })(); };
 (async () => { const b = await chromium.launch({ channel: 'chrome' });
   for (const url of ['http://localhost:8765/finalcut/finale/', 'http://localhost:8765/finalcut/finale/?final=1']) {
-    const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    const p = await b.newPage({ viewport: { width: 960, height: 540 } }); await p.addInitScript(() => { for (const k of ['reel1', 'reel2', 'reel3', 'finale']) localStorage.setItem('finalcut-guide-' + k, '1'); }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(url); await p.waitForTimeout(1500); await p.evaluate(CHECK); await p.evaluate((d) => { window._DUR = d; }, DUR);
     const keys = ['w', 'a', 's', 'd']; const t0 = Date.now(); let deadAt = 0;
     while (Date.now() - t0 < DUR) {
