@@ -81,6 +81,7 @@ h1{margin-top:2px!important}
 #camera{font:12px/1.15 Menlo,monospace;color:var(--dim);margin:10px 0 24px;overflow:hidden;white-space:pre}
 #camera .rec{color:var(--blood)}
 @media (max-width:600px){#camera{font-size:8px}
+  model-viewer{aspect-ratio:1/1!important}   /* phones: a taller stage for the 3D model */
   #title{height:200px}
   article .shots img{object-fit:contain}   /* phones: whole screenshots, not cropped */}
 #game{position:fixed;inset:0;width:100%;height:100%;z-index:20;cursor:none}
@@ -227,7 +228,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <h2 class="sec" id="engineering" data-ansi="ENGINEERING"><span class="sr">Engineering</span></h2>
 <main>
 <article>
-  <model-viewer src="media/wifi_extender.glb?v=2" camera-orbit="35deg 65deg auto" poster="media/wifi_extender.jpg" alt="3D model of the Wi-Fi extender enclosure: drag to rotate, scroll or pinch to zoom" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.1" style="width:100%;aspect-ratio:4/3;display:block;background:radial-gradient(#2a2724,#0d0c0b)"></model-viewer><p class="mono" style="margin:6px 16px 0;font-size:12px;color:#8d867c">3D · drag to rotate, scroll or pinch to zoom</p>
+  <model-viewer src="media/wifi_extender.glb?v=2" camera-orbit="35deg 65deg 100%" poster="media/wifi_extender.jpg" alt="3D model of the Wi-Fi extender enclosure: drag to rotate, scroll or pinch to zoom" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.1" style="width:100%;height:auto;aspect-ratio:4/3;display:block;background:radial-gradient(#2a2724,#0d0c0b)"></model-viewer><p class="mono" style="margin:6px 16px 0;font-size:12px;color:#8d867c">3D · drag to rotate, scroll or pinch to zoom</p>
   <div class="body">
     <h2>Wi-Fi extender</h2>
     <p class="what">An ESP32-S3 Wi-Fi extender: schematic and PCB in KiCad (USB-C power, 3.3 V regulator, boot and reset buttons, status LED), in a parametric Fusion 360 enclosure.</p>
