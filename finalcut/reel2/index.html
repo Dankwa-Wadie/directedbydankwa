@@ -153,6 +153,7 @@ function render() {
   if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'the light caught you', BLOOD, '[R] another take   [ESC] back to the portfolio');
   if (S.state === 'clear') FC.card(g, W, H, 'REEL 2 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, [S.newBeret ? 'unlocked: the gold beret (press B to wear it)' : 'press B to change beret', '[ENTER] REEL 3: THE TRUE FORM   [R] run it again   [ESC] back to the portfolio']);
 }
+window.REEL = { state: () => S, TOP };   // test hook (tools/finalcut_chain.js)
 FC.guide("reel2", "REEL 2 \u00b7 THE PROJECTOR \u00b7 HOW TO PLAY", ["New here: you <b>climb</b>. Reach the lens at the top before the light below reaches you.", "<b>W</b> jumps \u00b7 press it again in the air to double jump \u00b7 <b>hold W</b> for the jetpack.", "<b>Click</b> fires ink \u00b7 <b>2</b> is the portal gun.", "Hold <b>SHIFT</b> and drag the mouse to draw: a <b>line</b> makes a platform, a <b>circle</b> a shield, a <b>zigzag</b> a net, an arrow <b>&gt;</b> a dash.", "<b>B</b> changes your beret."]);   // how to play: first visit, H to see it again
 (function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; if (!FC.guideOpen()) update(dt); render(); requestAnimationFrame(loop); })(last);
 })();

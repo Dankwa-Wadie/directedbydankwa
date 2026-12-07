@@ -175,6 +175,7 @@ function render() {
 function card(title, sub, col, hint) { g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(0, H * 0.38, W, H * 0.24); txt(title, W / 2, H * 0.45, col, 30, 'center'); txt(sub, W / 2, H * 0.51, SAND, 13, 'center'); txt(hint, W / 2, H * 0.57, '#aaa', 12, 'center'); }
 
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { fit(); txt('FINAL CUT needs a keyboard: open this on a computer.', W / 2, H / 2, SAND, 13, 'center'); return; }
+window.REEL = { state: () => S };   // test hook (tools/finalcut_chain.js)
 FC.guide("reel1", "REEL 1 \u00b7 THE CUTTING ROOM \u00b7 HOW TO PLAY", ["<b>WASD</b> or the <b>arrow keys</b> move.", "The eye only sees what moves. When it looks your way, <b>stand still</b>.", "Find the <b>3 frames</b>, then get to the <b>projector</b>.", "<b>R</b> retries \u00b7 <b>ESC</b> leaves."]);   // how to play: first visit, H to see it again
 (function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; if (!FC.guideOpen()) update(dt); render(); requestAnimationFrame(loop); })(last);
 })();
