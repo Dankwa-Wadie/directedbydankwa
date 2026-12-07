@@ -1048,7 +1048,7 @@ function update(dt) {
   const ux = [-PAGEN[2], 0, PAGEN[0]], spill = (n, sp) => { for (let i = 0; i < n; i++) { const y = (Math.random() - 0.5) * 6, x = (Math.random() - 0.5) * 1.6;
     S.gly.push({ P: [PAGE[0] + ux[0] * x, PAGE[1] + y, PAGE[2] + ux[2] * x], V: [-PAGEN[0] * sp * (0.4 + Math.random()) + (Math.random() - 0.5) * 3, (Math.random() - 0.3) * 3, -PAGEN[2] * sp * (0.4 + Math.random()) + (Math.random() - 0.5) * 3],
       ch: '░▒▓#%@*+=:/|'[Math.floor(Math.random() * 12)], c: [ANSI.bred, ANSI.byel, ANSI.bcyn, ANSI.mag, ANSI.grn, BONE, BONE][Math.floor(Math.random() * 7)], t: 0, life: 2 + Math.random() * 2.5 }); } };
-  S.gly = S.gly || []; if (S.t > 0.2 && S.t < 3.6 && Math.random() < dt * 40) spill(1, 3);
+  S.gly = S.gly || []; if (FORCE_FINAL) S.spilled = true; else if (S.t > 0.2 && S.t < 3.6 && Math.random() < dt * 40) spill(1, 3);
   if (S.t > 0.3 && !S.spilled) { S.spilled = true; spill(140, 6); ['SELECTED WORK', 'CUT', 'ACTION', 'END OF TRANSMISSION'].forEach((w) => { spill(1, 4); Object.assign(S.gly[S.gly.length - 1], { ch: w, c: SAND, life: 4, word: true }); }); }
   S.gly = S.gly.filter((q) => { q.t += dt; q.V[1] -= 2.5 * dt; for (let k = 0; k < 3; k++) q.P[k] += q.V[k] * dt; return q.t < q.life && q.P[1] > 0; });
   if (S.t > 0.3 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }   // flung out through the tear
