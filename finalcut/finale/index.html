@@ -705,7 +705,8 @@ function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no war
 // pulled all the way in, he hurls you across the arena; pushed into the dome wall, it hurts
 function pullStep(dt, P) {
   const U = S.pull, p = S.p; U.t += dt; if (B_STUNNED() || S.php <= 0 || inCut()) { S.pull = null; return; }
-  if (U.t < 0.8) { if (Math.random() < 0.7) spark(add(S.eye, [0, -0.6, 0]), [2.4, 0.7, 4], 2, 4, 0.4); return; }
+  { const tm = nrm([P[0] - S.eye[0], 0, P[2] - S.eye[2]]); if (Math.random() < 0.8) spark(add(S.eye, add(mul(tm, 1.1), [0, -0.7, 0])), [2.4, 0.7, 4], 2, 3, 0.35); }   // the power pours off his outstretched hands
+  if (U.t < 0.8) return;
   const flash = U.t > 1.5; if (flash && !U.fl) { U.fl = 1; sfx('charge'); S.pops.push({ p: add(P, [0, 2.2, 0]), v: 0, txt: 'NOW! DASH', t: 0 }); }
   if (flash && p.roll > 0) { S.pull = null; spark(add(P, [0, 1, 0]), [2.4, 0.7, 4], 18, 6); S.pops.push({ p: add(P, [0, 2.2, 0]), v: 0, txt: 'BROKE FREE', t: 0 }); return; }
   if (U.t > 2.3) { S.pull = null; return; }
@@ -1079,8 +1080,10 @@ function update(dt) {
   S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly' && S.cgrab.ph !== 'up') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
   if (S.final && S.formT > 2) {   // backed against the flesh wall: the camera slides in along its line toward you (over the shoulder, still behind you, still facing him) until it's inside
     const me = add(pos(p), [0, 1.5, 0]), c0 = S.cam.at, fits = (q) => q[1] < domeY(q[0], q[2], 1) - 0.6 && Math.hypot(q[0], q[2]) < 19.3;
-    let s = 1; if (!fits(c0)) { let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (fits(mix(me, c0, m))) lo = m; else hi = m; } s = lo; }
-    let c = mix(me, c0, s); if (s < 1) { const fw = nrm([S.cam.to[0] - c[0], 0, S.cam.to[2] - c[2]]), rt = [-fw[2], 0, fw[0]], c2 = add(c, mul(rt, -0.7 * (1 - s))); if (fits(c2)) c = c2; }   // the closer it gets, the further over your shoulder, so your head isn't in the middle
+    const sh = (q, k) => add(q, mul([-(S.cam.to[2] - q[2]), 0, S.cam.to[0] - q[0]].map((v, i, a) => v / (Math.hypot(a[0], a[2]) || 1)), -0.7 * (1 - k)));
+    let s = 1; if (!fits(c0)) { let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (fits(sh(mix(me, c0, m), m))) lo = m; else hi = m; } s = lo; }
+    S.wallS = S.wallS == null ? s : S.wallS + (s - S.wallS) * Math.min(1, dt * 5); const sE = Math.min(S.wallS, s + 0.12);   // eases in and out; never more than a hair past where it fits
+    const c = sh(mix(me, c0, sE), sE);   // the closer it gets, the further over your shoulder, so your head isn't in the middle
     c[1] = Math.max(0.5, c[1]); S.cam = { at: c, to: S.cam.to }; }
   S.f = f; if (S.shake > 0) { S.shake -= dt; S.cam.at = add(S.cam.at, [(Math.random() - 0.5) * S.shake * 0.4, (Math.random() - 0.5) * S.shake * 0.4, 0]); }
   // he aims at the god when he faces it, otherwise straight ahead; held at the ready, never at the sky
@@ -1169,8 +1172,8 @@ function render(dt) {
         const isInv = S.boss.invis > 0 && !(S.boss.meld && S.boss.meld.t < 0.8 + 0.2 * (Math.sin(S.t * 60) > 0));   // flickers out, then the ghost
         S.bAtk = S.bAtk == null ? +isAtt : S.bAtk + (+isAtt - S.bAtk) * Math.min(1, dt * 2.5);   // tentacles ease between calm and attack
         const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
-        const PU = S.punch, fwP = PU ? PU.f : fwB;   // he turns to face where he punches
-        drawBossInst([S.eye[0], feetY, S.eye[2]], fwP, { scale: bScale, crossed: true, invis: isInv, pitch: PU ? 0 : -0.10, roll: PU ? 0 : 0.04 * Math.sin(S.t * 1.4), attack: isAtt, atkW: S.bAtk, punch: PU && { u: PU.t / PUNCH_T, w: Math.min(PU.t / 0.15, (PUNCH_T - PU.t) / 0.3) } }, bTint);
+        const PU = S.punch, toMe = nrm([pos(S.p)[0] - S.eye[0], 0, pos(S.p)[2] - S.eye[2]]), fwP = PU ? PU.f : S.pull ? toMe : fwB;   // he turns to face where he punches, or who he's pulling   // he turns to face where he punches
+        drawBossInst([S.eye[0], feetY, S.eye[2]], fwP, { scale: bScale, crossed: true, invis: isInv, reachW: S.pull && !PU ? add(S.eye, add(mul(toMe, 1.1), [0, -0.7, 0])) : null, pitch: PU ? 0 : -0.10, roll: PU ? 0 : 0.04 * Math.sin(S.t * 1.4), attack: isAtt, atkW: S.bAtk, punch: PU && { u: PU.t / PUNCH_T, w: Math.min(PU.t / 0.15, (PUNCH_T - PU.t) / 0.3) } }, bTint);
       }
       if (S.cgrab) for (const C of S.cgrab.clones) if (!C.gone) {
         const an = BOSS.skin && C.gu != null;   // Clone_Grab_Slam from Blender; without it, the old IK arms
