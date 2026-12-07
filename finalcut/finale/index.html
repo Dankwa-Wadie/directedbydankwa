@@ -877,7 +877,7 @@ function fight(dt) {
   S.heat = Math.max(0, S.heat - dt * (S.over > 0 ? 0.55 : 0.35)); S.over -= dt; S.beam = null;
   S.reelA += dt * (2.5 + p.run * 6 + S.reelKick * 30);
   // ---- shooting ----
-  if (keys.fire && pose.gun && S.php > 0 && !S.win && !S.portrait) {
+  if (keys.fire && pose.gun && S.php > 0 && !S.win && !S.portrait && !inCut()) {   // no shooting in a cutscene
     const mz = v3(pose.gun, MUZ[w]), dir = nrm(sub(S.target, mz)); S.fireT = 0.6; S.cool -= dt;
     if (w === 'spot') {   // a held beam: it burns, it overheats; kept on the pupil it dazzles the god
       if (S.over <= 0) { S.heat += dt * 0.6; if (S.heat >= 1) { S.over = 1.8; sfx('creak'); }
@@ -1016,7 +1016,7 @@ function drawFight(mu, one) {
   if (S.arenaR < 18.85) for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, h = 2.4 + 0.8 * Math.sin(i * 2.3); draw(CONE, orient([Math.cos(a) * S.arenaR, -0.1, Math.sin(a) * S.arenaR], [0, 1, 0], [0.55, 0.55, h]), [0.35, 0.05, 0.07]); }
   if (GUNS) for (const k of S.picks) { const ks = Math.min(1, (k.t || 0) / 0.35) * (k.gone !== undefined ? 1 - k.gone / 0.35 : 1), sz = 1.6 * ks * (1 + 0.25 * Math.sin(Math.PI * Math.min(1, (k.gone ?? k.t ?? 1) / 0.35))); tint([1, 1, 1]); one(M4.mul(M4.mul(M4.T(k.p[0], k.p[1] + 0.15 * Math.sin(S.t * 3), k.p[2]), M4.Ry(S.t * 2 + (k.gone ?? 0) * 20)), [sz, 0, 0, 0, 0, sz, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1]), GUNS.vao, ...GUNS.range.reelWheel); draw(DISC, orient([k.p[0], 0.02, k.p[2]], [0, 1, 0], [0.8 * ks, 0.8 * ks, 1]), [3.6, 1.6, 0.4]); }
   for (const s of S.spikes) { if (s.t < (s.w || 0.9)) { const k = 0.6 + 0.4 * Math.sin(s.t * 30); draw(DISC, orient([s.x, 0.02, s.z], [0, 1, 0], [1.0 * k, 1.0 * k, 1]), [3, 0.3, 0.25]); draw(RING, orient([s.x, 0.03, s.z], [0, 1, 0], [0.9, 0.9, 1]), [3.5, 0.45, 0.35]); } else if (s.h > 0.1) { draw(RING, orient([s.x, 0.03, s.z], [0, 1, 0], [0.85, 0.85, 1]), [3.2, 0.4, 0.3]); } }
-  if (WPN[S.wpn] === 'portal' && pose.gun && S.php > 0 && !S.win) { const mz = v3(pose.gun, MUZ.portal), T = portalTarget(mz, nrm(sub(S.target, mz))), n = nrm([mz[0] - T.p[0], 0, mz[2] - T.p[2]]);   // where it would open
+  if (WPN[S.wpn] === 'portal' && pose.gun && S.php > 0 && !S.win && !inCut()) { const mz = v3(pose.gun, MUZ.portal), T = portalTarget(mz, nrm(sub(S.target, mz))), n = nrm([mz[0] - T.p[0], 0, mz[2] - T.p[2]]);   // where it would open
     draw(RING, orient(T.p, n, [1.15, 1.7, 0.6]), [0.9, 0.35, 1.1].map((c) => c * (0.7 + 0.3 * Math.sin(S.t * 6)))); }
   S.portals.forEach((q, i) => { if (!q) return; const open = Math.min(1, q.t * 4), both = S.portals[0] && S.portals[1], c = i ? [1.6, 1.4, 4] : [3.6, 1, 3.6];   // A magenta, B violet
     draw(RING, orient(q.p, q.n, [1.25 * open, 1.85 * open, 1.4]), both ? c : mul(c, 0.5));
