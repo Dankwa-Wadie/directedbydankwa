@@ -1052,7 +1052,8 @@ function update(dt) {
   if (S.t > 0.9 && !S.spilled) { S.spilled = true; spill(140, 6); ['SELECTED WORK', 'CUT', 'ACTION', 'END OF TRANSMISSION'].forEach((w) => { spill(1, 4); Object.assign(S.gly[S.gly.length - 1], { ch: w, c: SAND, life: 4, word: true }); }); }
   S.gly = S.gly.filter((q) => { q.t += dt; q.V[1] -= 2.5 * dt; for (let k = 0; k < 3; k++) q.P[k] += q.V[k] * dt; return q.t < q.life && q.P[1] > 0; });
   if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }   // flung out through the tear
-  if (p.out && p.r > 12 && intro) p.r -= dt * 10;
+  if (intro) { p.jet = p.out && S.t < 1.9 ? 1 : 0; if (p.jet) p.vy = Math.max(p.vy, 0.6); }   // out of the tear on the jetpack, then drop to the floor
+  if (p.out && p.r > 12 && intro) p.r -= dt * (p.jet ? 5 : 10);
   let moving = false; const P0 = pos(p), toE = nrm([S.eyeP[0] - P0[0], 0, S.eyeP[1] - P0[2]]);
   const alive = S.php > 0 && !S.win && !S.finish && !S.boss.meld;   // the meld is a cutscene: you watch
   if (!intro && alive) {
