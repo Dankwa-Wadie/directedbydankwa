@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FINAL CUT · Off the Page</title><meta name="robots" content="noindex">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;cursor:none}
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #hud{z-index:1}</style></head><body>
 <div id="pause" style="display:none;position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.72);color:#e8e2d0;font:14px Menlo,monospace;text-align:center;padding-top:22vh">
 <div style="color:#c0282b;font-size:30px;letter-spacing:6px">PAUSED</div><div style="color:#888;margin:8px 0 26px">the camera's yours again · ESC or RESUME to go back in</div>
@@ -135,7 +135,7 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     vec3 c = vec3(.2, .19, .18) * (.8 + .3 * hash(id + 7.)) * (.9 + .15 * vnoise(p.xz * 6.));
     c = mix(c, vec3(.12, .11, .1), mortar); float rr = length(p.xz);
     if (uFlesh > 0.) {   // the final form's flesh spreads out over the whole stage, veins pulsing
-      float fr = smoothstep(uFlesh * 24. - 2.5, uFlesh * 24., length(p.xz - uE.xz)), vein = smoothstep(.07, 0., abs(fbm(p.xz * .6) - .5));
+      float fr = smoothstep(uFlesh * 24. - 2.5, uFlesh * 24., length(p.xz)), vein = smoothstep(.07, 0., abs(fbm(p.xz * .6) - .5));
       vec3 fl = vec3(.2, .035, .045) * (.7 + .6 * fbm(p.xz * 1.3 + uT * .1)) + vec3(.45, .04, .07) * vein * (.6 + .4 * sin(uT * 3. + p.x));
       c = mix(fl, c, fr); emit += vec3(.35, .02, .05) * vein * (1. - fr) * (.5 + .5 * sin(uT * 3. + p.z)); }
     if (rr > FLOOR_R - 1.4 && rr < FLOOR_R - .6) { float a = atan(p.z, p.x) * 18.; if (fract(a) < .5 && abs(fract(rr * 2.) - .5) < .3) emit = vec3(.6, .06, .06) * .6; }
@@ -523,7 +523,7 @@ function hurtBoss(dmg, at, force) { dmg *= DIFF[CFG.diff].dealt;
   if (B.hp <= 0) startFinish(at);
 }
 // stun him and his copies break (a grab that's already got you plays out)
-const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) return; B.stun = s; B.laser = null; if (B.invis > 0) { B.invis = 0; S.sweep = null; if (B.wasLock) S.lock = true; why = 'TORN OUT OF THE WALL'; spark(S.eye, [2.6, 0.25, 0.35], 30, 8, 0.7); }
+const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) return; B.stun = s; B.laser = null; if (B.invis > 0) { B.invis = 0; B.meld = null; S.sweep = null; if (B.wasLock) S.lock = true; why = 'TORN OUT OF THE WALL'; spark(S.eye, [2.6, 0.25, 0.35], 30, 8, 0.7); }
   if (S.cgrab && S.cgrab.ph === 'fly') { for (const C of S.cgrab.clones) if (!C.gone) spark(add(C.p, [0, 1.1, 0]), [2.4, 2.3, 2.2], 22, 7, 0.6); S.cgrab = null; S.pops.push({ p: add(S.eye, [0, 1.6, 0]), v: 0, txt: 'CLONES SHATTERED', t: 0 }); }
   sfx('caught'); S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: `STUNNED${why ? ' · ' + why : ''} · HIT IT!`, t: 0 }); };
 // the finishing cut: three prompts. miss one and it tears itself back together
@@ -672,16 +672,19 @@ function cloneGrabStep(dt, P, p) {
 function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; flying clone neck-grab & slam; homing orbs; invisible cloak phase
   const B = S.boss, p = S.p;
   if (B.stun > 0) B.invis = 0;
-  if (B.invis > 0 && !S.held) { B.invis = Math.max(0, B.invis - dt); if (B.invis <= 0 && B.wasLock) S.lock = true; }
+  if (B.meld) { const M = B.meld; M.t += dt; const to = [M.d[0] * (S.arenaR - 1.2), M.d[2] * (S.arenaR - 1.2)], k = ease(M.t / 1.6);   // the ghost drifts to the nearest wall first, so you see where he went
+    S.eyeP = [M.from[0] + (to[0] - M.from[0]) * k, M.from[1] + (to[1] - M.from[1]) * k]; S.eyeTo = [...S.eyeP]; if (Math.random() < 0.5) spark(S.eye, [2.6, 0.25, 0.35], 1, 3, 0.4);
+    if (M.t > 1.8) { B.meld = null; sfx('boom'); S.shake = 0.6; spark([to[0], 1.5, to[1]], [2.6, 0.25, 0.35], 40, 8, 0.8); S.pops.push({ p: [to[0], 2.5, to[1]], v: 0, txt: 'INVISIBLE MODE · HE IS THE DOME NOW', t: 0 }); } }
+  if (B.invis > 0 && !S.held && !B.meld) { B.invis = Math.max(0, B.invis - dt); if (B.invis <= 0 && B.wasLock) S.lock = true; }
   const busy = S.cgrab || S.punch || S.held || (S.tgs && S.tgs.length);
   if (B.rest > 0) B.rest -= dt; else if ((B.rnd = (B.rnd || 0) + dt * S.ramp) > 7 && !busy && B.invis <= 0) { B.rnd = 0; B.rest = B.hp < FINAL_HP * 0.5 ? 3.5 : 4.5; }   // attack rounds with a breather between
   if (!S.cgrab && !S.held && !S.finish && !(B.rest > 0)) {   // nothing new while a grab or the finisher plays
     if (B.invis <= 0 && (B.invT = (B.invT == null ? 5.0 : B.invT) - dt * S.ramp) <= 0) {
-      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 6.5; B.wasLock = S.lock; S.lock = false; S.spikes = []; S.haz = S.haz.filter((h) => h.k !== 'orb'); B.tgT = 0.4; B.iwave = 1.6; B.isw = 2.6;
-      sfx('warp'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'INVISIBLE MODE · HE IS THE DOME NOW', t: 0 });
+      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 6.5; B.meld = { t: 0, from: [...S.eyeP], d: nrm([S.eyeP[0] - P[0], 0, S.eyeP[1] - P[2]]) }; B.wasLock = S.lock; S.lock = false; S.spikes = []; S.haz = S.haz.filter((h) => h.k !== 'orb'); B.tgT = 0.4; B.iwave = 1.6; B.isw = 2.6;
+      sfx('warp'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'HE IS GOING INTO THE WALL', t: 0 });
       spark(S.eye, [2.6, 0.25, 0.35], 24, 7, 0.6);
     }
-    if (B.invis > 0) { if ((B.iwave -= dt) <= 0) { B.iwave = 2.6; S.haz.push({ k: 'wave', r: 1, c: [...S.eyeP] }); sfx('boom'); S.shake = 0.3; }   // the floor ripples: jump it
+    if (B.meld) {} else if (B.invis > 0) { if ((B.iwave -= dt) <= 0) { B.iwave = 2.6; S.haz.push({ k: 'wave', r: 1, c: [...S.eyeP] }); sfx('boom'); S.shake = 0.3; }   // the floor ripples: jump it
       if (B.isw != null && (B.isw -= dt) <= 0) { B.isw = null; const a = Math.random() * 6.283, d = [Math.cos(a), Math.sin(a)]; S.sweep = { d, s: -S.arenaR, rt: 0, g: (P[0] * -d[1] + P[2] * d[0]) + (Math.random() < 0.5 ? -3 : 3) }; sfx('creak'); S.pops.push({ p: add(P, [0, 2.2, 0]), v: 0, txt: 'THE FLOOR HEAVES · FIND THE GAP', t: 0 }); } }
     else if ((B.fspk -= dt * S.ramp) <= 0) { B.fspk = B.hp < FINAL_HP * 0.5 ? 0.75 : 0.95; const n = B.hp < FINAL_HP * 0.5 ? 3 : 2;
       for (let i = 0; i < n; i++) { const at = i === 0 ? add(P, mul(S.face, p.run * 2.2)) : i === 1 ? P : add(P, [(Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10]); S.spikes.push({ x: at[0], z: at[2], t: 0, h: 0, H: 5.5, hit: 0, w: 0.55 }); } sfx('creak'); }
@@ -764,7 +767,7 @@ function tgTip(T) { if (T.rip) return T.tip; if (T.ph === 'warn') { const k = Ma
   return [T.a[0] + T.d[0] * T.L, T.ph === 'hold' ? 0.4 + 3 * Math.min(1, T.t / 0.5) : 0.35, T.a[1] + T.d[1] * T.L]; }
 function tentacle(dt) {
   const B = S.boss, p = S.p, P = pos(p); S.tgs = S.tgs || [];
-  if (!S.tgs.length && !((S.final && (S.formT < 4 || B.rest > 0 || S.punch)) || S.cgrab || S.held || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
+  if (!S.tgs.length && !((S.final && (S.formT < 4 || B.rest > 0 || S.punch || B.meld)) || S.cgrab || S.held || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
     if (S.final && B.invis > 0) { B.tgT = 1.0; const th = Math.atan2(P[2], P[0]);   // out of the dome wall, three sides of you
       for (let k = 0; k < 3; k++) { const w = th + [0, 1.0, -1.0][k] + (Math.random() - 0.5) * 0.4, a = [Math.cos(w) * (S.arenaR - 0.8), Math.sin(w) * (S.arenaR - 0.8)], ang = Math.atan2(P[2] - a[1], P[0] - a[0]);
         S.tgs.push({ ph: 'warn', t: -k * 0.35, i: -1, wall: 1, ang, a, by: 1.2, off: 0, d: [Math.cos(ang), Math.sin(ang)], L: 1.5, L0: 1.5 }); }
@@ -1151,7 +1154,7 @@ function render(dt) {
         const armsKeep = opts.reachW ? ['upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'] : (opts.invis ? ['armsGhost'] : ['armsCrossed', 'armsGhost']);
         const atk = opts.atkW != null ? opts.atkW : opts.attack ? 1 : 0, live = bossSkinU(mu, atk, opts.punch);   // animated: one mesh, the loops blend; else the two baked poses
         const keep = [...(opts.invis ? ['torsoGhost'] : ['torso', 'torsoGhost']), ...armsKeep, live ? 'tentNormal' : opts.attack ? 'tentAttack' : 'tentNormal'];
-        if (opts.invis && S.final) return;   // final form: invisible means melted into the dome, nothing of him shows
+        if (opts.invis && S.final && !S.boss.meld) return;   // final form: invisible means melted into the dome, nothing of him shows
         for (const kn of keep) { const rg = BOSS.range[kn]; if (rg) gl.drawElements(gl.TRIANGLES, rg[1], gl.UNSIGNED_INT, rg[0] * 4); }
       };
       if (S.form > 0.5) {
@@ -1198,7 +1201,7 @@ function render(dt) {
     if (wn === 'reel') txt(g, `REELS ${S.reels}/8${S.reels ? '' : ' · EMPTY: find a reel on the floor'}`, 260, V.H - 58, S.reels ? '#ffb347' : '#ff5a3c', 12);
     if (B.nodes) { const k = B.nodes.filter((n) => n.hp > 0).length; if (k) txt(g, `ROOT NODES LEFT ${k}`, V.W / 2, 92, '#ffb347', 12, 'center'); }
     if (B.guard > 0) txt(g, 'GUARDING: hit it from the side', V.W / 2, 108, '#ccc', 12, 'center');
-    if (B.invis > 0) txt(g, 'INVISIBLE · DASH THROUGH A LASH, SHOOT ITS TIP TO TEAR HIM OUT', V.W / 2, 108, '#ff7a7a', 12, 'center');
+    if (B.invis > 0 && !B.meld) txt(g, 'INVISIBLE · DASH THROUGH A LASH, SHOOT ITS TIP TO TEAR HIM OUT', V.W / 2, 108, '#ff7a7a', 12, 'center');
     if (wn === 'spot') bar(260, V.H - 64, 120, S.heat, S.over > 0 ? '#ff5a3c' : '#ffd86a', S.over > 0 ? 'OVERHEATED' : 'HEAT');
     if (wn === 'portal') txt(g, `PORTALS ${S.portals[0] ? 'A' : '-'} ${S.portals[1] ? 'B' : '-'} · next: ${'AB'[S.portalNext]} · orbs that enter one fly out of the other at the god`, 260, V.H - 58, '#e9a6ff', 11);
     txt(g, `TARGET ${S.lock ? 'LOCKED' : 'FREE'} (right click / L)`, V.W - 24, 46, S.lock ? '#ff8a7a' : '#888', 11, 'right');
