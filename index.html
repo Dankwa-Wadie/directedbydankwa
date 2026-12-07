@@ -52,6 +52,7 @@ article.hide{display:none}.proof a{color:inherit;text-decoration:none}.verify{di
 #topnav a.on{background:var(--text);color:#0a0908}
 [id]{scroll-margin-top:64px}
 @media (max-width:600px){#topnav{padding:6px 8px;justify-content:safe center;overflow-x:auto;scrollbar-width:none}#topnav::-webkit-scrollbar{display:none}#topnav{gap:0}#topnav a{font-size:min(13px,3.55vw);padding:6px min(10px,1.7vw);white-space:nowrap;flex:none}body{padding-top:52px}header{padding:14px 20px 8px}.stage{aspect-ratio:auto;padding:26px 18px}.links{gap:4px 12px}.beat img{width:50px;height:50px}}
+@media (max-width:420px){.beat{flex-direction:column;align-items:stretch;gap:6px}.beat img{width:56px;height:56px}}
 #about-body .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
 #about-body .grid div{border:1px solid #2a2724;border-radius:10px;padding:14px 16px;background:#0d0c0b}#about-body h3{margin:0 0 4px;font-size:16px}#about-body .grid p{margin:0;color:#b9b2a7;font-size:15px}
 .beat{display:flex;gap:12px;align-items:center;margin-top:12px}.beat img{width:76px;height:76px;border-radius:6px;flex:none}.beat>div{flex:1;min-width:0}.beat p{margin:0 0 4px}.beat audio{width:100%}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
@@ -78,10 +79,10 @@ h1{margin-top:2px!important}
 a:has(>.cert){display:inline-block}
 .cert{width:100%;max-width:340px;border-radius:6px;border:1px solid var(--line);margin-top:6px;filter:brightness(.92)}
 #imagine{position:absolute;right:20px;top:14px;width:390px;height:300px;z-index:4;pointer-events:none;opacity:0;transform:scale(.55) rotate(-6deg);transform-origin:20% 90%;transition:opacity .18s,transform .35s cubic-bezier(.2,1.6,.4,1);box-shadow:8px 8px 0 #000}
-#imagine.on{opacity:1;transform:scale(1) rotate(-2deg)}
+#imagine.on{opacity:1;transform:scale(1) rotate(-2deg);pointer-events:auto;cursor:pointer}
 #imagine canvas{width:100%;height:100%;display:block}
 .imagine-word{font:inherit;color:inherit;background:none;border:0;border-bottom:1px dashed var(--sand);padding:0;cursor:pointer}.imagine-word:hover,.imagine-word[aria-expanded=true]{color:#fff;border-bottom-style:solid}
-@media (max-width:900px){#imagine{position:relative;right:auto;top:auto;width:100%;height:280px;display:none;margin:12px 0}#imagine.on{display:block}}
+@media (max-width:900px){#imagine{position:relative;right:auto;top:auto;width:100%;height:280px;display:none;margin:12px 0}#imagine.on{display:block;transform:none}}
 #toast{position:fixed;left:18px;bottom:18px;z-index:7;max-width:min(560px,calc(100% - 36px));font:13px Menlo,monospace;color:var(--sand);background:rgba(0,0,0,.85);border:1px solid var(--line);padding:9px 12px;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 .ansi-title{margin:0 0 6px;font-family:Menlo,monospace;line-height:1;letter-spacing:0;white-space:pre;background:linear-gradient(90deg,#ece6dc,#d8c9b0 40%,#b3262d);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;animation:flick 6s infinite steps(1)}
@@ -94,9 +95,9 @@ a:has(>.cert){display:inline-block}
   model-viewer{aspect-ratio:1/1!important}   /* phones: a taller stage for the 3D model */
   #title{height:200px}
   article .shots img{object-fit:contain}   /* phones: whole screenshots, not cropped */}
-@media (pointer:coarse){#fight-btn .mono{display:none}#topnav a{padding-top:10px;padding-bottom:10px}.links a{padding:10px 0}summary{padding:10px 0}.verify{padding:10px 6px}.info h3 a:not(.verify){display:inline-block;padding:8px 0}}
-#game{position:fixed;inset:0;width:100%;height:100%;z-index:20;cursor:none}
-.fighting body{overflow:hidden}.fighting #trail{display:none}
+@media (pointer:coarse){#fight-btn .mono{display:none}#fight-btn::after{content:" · desktop only";color:var(--dim);font-size:13px}#topnav a{padding-top:10px;padding-bottom:10px}.links a{padding:10px 0}.filters button{padding:10px 15px}summary{padding:10px 0}.verify{padding:10px 6px}.info h3 a:not(.verify){display:inline-block;padding:8px 0}}
+#game{position:fixed;inset:0;width:100%;height:100%;z-index:25;cursor:none}
+.fighting body{overflow:hidden}.fighting #trail,.fighting #topnav{display:none}
 #fight-btn{margin:6px 0 14px;border-color:var(--blood)}
 #dust{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
@@ -115,7 +116,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
   <h1>Nana Dankwa Oduro-Wadie</h1>
   <p class="role">Computer engineering student at GCTU · <span>Game designer and creative director</span> · Accra, Ghana</p>
   <p class="lede">I design games and interactive work end to end: the mechanics, the story, the look and the feel. Then I build them with modern tools, AI coding agents included, and play-test them until they're right. Off the screen I prototype with microcontrollers, from Wokwi simulation to physical builds. I've shipped games, a drone simulator, a Mac app, civic and campus apps, 3D characters and video, all open source.</p>
-  <div class="cta"><a class="btn primary" href="#work-title">See my work</a><a class="btn" href="cv.pdf">Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a></div>
+  <div class="cta"><a class="btn primary" href="#work-title">See my work</a><a class="btn" href="cv.pdf" download="Nana-Dankwa-CV.pdf">Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a></div>
   <ul class="proof">
     <li><a href="https://www.spaceappschallenge.org/2026/awards/global-nominees/" target="_blank" rel="noopener" title="Search &quot;Astrolog&quot; on the nominees page">🌍 Global Nominee, NASA Space Apps 2026 ↗</a></li>
     <li>🥉 3rd of 22 teams, Accra · team lead</li>
@@ -125,7 +126,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </header>
 
 <h2 class="sec" id="work-title" data-ansi="SELECTED WORK"><span class="sr">Selected work</span></h2>
-<div class="filters" role="tablist" aria-label="Filter work"><button class="on" data-f="all">All</button><button data-f="games">Games</button><button data-f="apps">Apps &amp; tools</button><button data-f="film">Film, 3D &amp; music</button></div>
+<div class="filters" role="tablist" aria-label="Filter work"><button class="on" role="tab" aria-selected="true" data-f="all">All</button><button role="tab" aria-selected="false" data-f="games">Games</button><button role="tab" aria-selected="false" data-f="apps">Apps &amp; tools</button><button role="tab" aria-selected="false" data-f="film">Film, 3D &amp; music</button></div>
 <main id="work">
 <article data-cat="games">
   <video src="media/last-signal.mp4" poster="media/last-signal.jpg" preload="metadata" muted loop playsinline aria-label="Last Signal gameplay"></video>
@@ -251,7 +252,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 <h2 class="sec" id="engineering" data-ansi="ENGINEERING"><span class="sr">Engineering</span></h2>
 <main id="eng-grid">
 <article>
-  <model-viewer src="media/wifi_extender.glb?v=2" camera-orbit="35deg 65deg 100%" poster="media/wifi_extender.jpg" alt="3D model of the Wi-Fi extender enclosure: drag to rotate, scroll or pinch to zoom" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.1" style="width:100%;height:auto;aspect-ratio:16/9;display:block;background:radial-gradient(#2a2724,#0d0c0b)"></model-viewer><p class="mono" style="margin:6px 18px 0;font-size:12px;color:#8d867c">3D · drag to rotate, scroll or pinch to zoom</p>
+  <model-viewer src="media/wifi_extender.glb?v=2" camera-orbit="35deg 65deg 100%" poster="media/wifi_extender.jpg" loading="lazy" alt="3D model of the Wi-Fi extender enclosure: drag to rotate, scroll or pinch to zoom" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.35" style="width:100%;height:auto;aspect-ratio:16/9;display:block;background:radial-gradient(#383430,#141210)"><img slot="poster" src="media/wifi_extender.jpg" alt="Wi-Fi extender 3D model preview" style="width:100%;height:100%;object-fit:contain;display:block"></model-viewer><p class="mono" style="margin:6px 18px 0;font-size:12px;color:#8d867c">3D · drag to rotate, scroll or pinch to zoom</p>
   <div class="body">
     <h2>Wi-Fi extender</h2>
     <p class="what">An ESP32-S3 Wi-Fi extender: schematic and PCB in KiCad (USB-C power, 3.3 V regulator, boot and reset buttons, status LED), in a parametric Fusion 360 enclosure.</p>
@@ -317,7 +318,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </section>
 
 <section id="contact"><h2>Let's make something.</h2><p>Games, interactive work, video, or a hardware build. I'm a student in Accra and open to collaborations.</p>
-  <div class="cta"><a class="btn primary" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">Message me on LinkedIn</a><a class="btn" href="https://wa.me/qr/3TJ5EKBFACURO1" target="_blank" rel="noopener">Chat on WhatsApp</a><a class="btn" href="mailto:dankwawadie@gmail.com">dankwawadie@gmail.com</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a><a class="btn" href="cv.pdf">Download CV</a></div>
+  <div class="cta"><a class="btn primary" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">Message me on LinkedIn</a><a class="btn" href="https://wa.me/qr/3TJ5EKBFACURO1" target="_blank" rel="noopener">Chat on WhatsApp</a><a class="btn" href="mailto:dankwawadie@gmail.com">dankwawadie@gmail.com</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a><a class="btn" href="cv.pdf" download="Nana-Dankwa-CV.pdf">Download CV</a></div>
   </section>
 
 <footer>
@@ -333,11 +334,17 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 <script src="ascii-art.js?v=4"></script>
 <script src="finalcut/common.js"></script>
 <script src="game.js"></script>
-<script>document.querySelectorAll('.filters button').forEach((b) => b.onclick = () => { document.querySelectorAll('.filters button').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('#work article').forEach((a) => a.classList.toggle('hide', b.dataset.f !== 'all' && a.dataset.cat !== b.dataset.f)); });</script>
+<script>document.querySelectorAll('.filters button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.filters button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  document.querySelectorAll('#work article').forEach((a) => {
+    const hide = b.dataset.f !== 'all' && a.dataset.cat !== b.dataset.f;
+    a.classList.toggle('hide', hide);
+    if (hide) a.querySelectorAll('audio,video').forEach((m) => m.pause());
+  });
+});</script>
 <script>addEventListener("play",(e)=>{if(e.target.muted)return;document.querySelectorAll("audio,video").forEach((m)=>m!==e.target&&!m.muted&&m.pause())},true)   // one audible track at a time; muted card previews keep looping
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
-  const vo = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { rootMargin: '120px' });
+  const vo = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && !e.target.closest('.hide') ? e.target.play().catch(() => {}) : e.target.pause()), { rootMargin: '120px' });
   document.querySelectorAll('main video[loop]').forEach((v) => vo.observe(v));
 } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.querySelectorAll('main video[loop]').forEach((v) => v.play().catch(() => {}));
@@ -345,10 +352,19 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
 (() => {
   const links = [...document.querySelectorAll('#topnav a')], secs = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
   const setOn = (id) => links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
-  // the section you're in: the last one whose top has passed a third of the way down the screen (sections aren't in menu order)
-  const spy = () => { let cur = ''; if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs.reduce((a, s) => s.getBoundingClientRect().top > a.getBoundingClientRect().top ? s : a).id;
-    else secs.forEach((s) => { if (s.getBoundingClientRect().top <= innerHeight / 3) cur = (cur && document.getElementById(cur).getBoundingClientRect().top > s.getBoundingClientRect().top) ? cur : s.id; });
-    setOn(cur); };
+  let lock = '', lockUntil = 0;
+  // the section you're in: stay clear at top hero, respect recent nav click, and highlight Contact smoothly near bottom
+  const spy = () => {
+    if (lock && performance.now() < lockUntil) { setOn(lock); return; }
+    lock = '';
+    if (scrollY < 80) { setOn(''); return; }
+    const ct = document.getElementById('contact');
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4 || (ct && ct.getBoundingClientRect().top <= innerHeight * 0.55)) { setOn('contact'); return; }
+    let cur = '';
+    secs.forEach((s) => { if (s.getBoundingClientRect().top <= innerHeight / 3) cur = (cur && document.getElementById(cur).getBoundingClientRect().top > s.getBoundingClientRect().top) ? cur : s.id; });
+    setOn(cur);
+  };
+  links.forEach((a) => a.addEventListener('click', () => { lock = a.getAttribute('href').slice(1); lockUntil = performance.now() + 900; setOn(lock); }));
   addEventListener('scroll', spy, { passive: true }); addEventListener('resize', spy); spy();
 })();</script>
 </body>

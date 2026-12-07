@@ -93,6 +93,7 @@ function show() { if (shown) return; shown = true; panel.style.transition = 'non
     if (window.DustSettle > 0 && k < 1.5) revT = requestAnimationFrame(grow); else { cv.style.opacity = ''; window.DustSettle = 0; panel.style.transition = ''; t0 = performance.now(); raf = requestAnimationFrame(draw); } })(ts); }
 function hide() { cancelAnimationFrame(revT); cv.style.opacity = ''; window.DustSettle = 0; if (shown && window.Dust) { panel.style.transition = 'none'; Dust(cv, cv.getBoundingClientRect()); setTimeout(() => (panel.style.transition = ''), 50); }
   shown = false; panel.classList.remove('on'); cancelAnimationFrame(raf); }
+panel.addEventListener('click', (e) => { e.stopPropagation(); if (shown) { hide(); trigger.setAttribute('aria-expanded', false); } });
 trigger.addEventListener('click', (e) => { e.stopPropagation(); shown ? hide() : show(); trigger.setAttribute('aria-expanded', shown); });
 addEventListener('click', (e) => { if (shown && !panel.contains(e.target)) { hide(); trigger.setAttribute('aria-expanded', false); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown) { hide(); trigger.setAttribute('aria-expanded', false); } });
