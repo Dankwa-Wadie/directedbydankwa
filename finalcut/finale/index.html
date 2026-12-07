@@ -255,7 +255,7 @@ const mkTex = (w, h, src) => { const t = gl.createTexture(); gl.bindTexture(gl.T
 const at = document.createElement('canvas'); at.width = 320; at.height = 56; { const x = at.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 320, 56); x.fillStyle = '#fff'; x.font = 'bold 45px Menlo,monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; ' .:-=+*#%@'.split('').forEach((c, i) => x.fillText(c, i * 32 + 16, 28)); }
 const fontTex = mkTex(0, 0, at);
 const PVIEW = []; PVIEW.w = 0;
-let fbo = gl.createFramebuffer(), depthRB = gl.createRenderbuffer(), sceneTex = null, fw = 0, fh = 0, RS = 0.75, msAvg = 16;   // render scale adapts to hold the frame rate, like Curse's
+let fbo = gl.createFramebuffer(), depthRB = gl.createRenderbuffer(), sceneTex = null, fw = 0, fh = 0, RS = +localStorage.getItem('finalcut-rs') || 0.75, msAvg = 16;   // RS: starts where this machine settled last time, so the opening isn't the slow part   // render scale adapts to hold the frame rate, like Curse's
 const GLYPH = [0, 0.18, 0.6]; let glyph = 1;
 
 // ---------- the director: a glTF from Blender, ten rigid parts, each hinged at its joint ----------
@@ -1123,7 +1123,9 @@ function update(dt) {
 function render(dt) {
   const p = S.p, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  msAvg += (dt * 1000 - msAvg) * 0.05; if (CFG.q !== 'auto') RS = { low: 0.5, medium: 0.75, high: 1 }[CFG.q]; else if (msAvg > 22 && RS > 0.4) RS -= 0.01; else if (msAvg < 15 && RS < 1) RS += 0.005;
+  const quick = S.t < 2;   // the opening: settle fast, it's a cutscene
+  msAvg += (dt * 1000 - msAvg) * (quick ? 0.2 : 0.05); if (CFG.q !== 'auto') RS = { low: 0.5, medium: 0.75, high: 1 }[CFG.q]; else if (msAvg > 22 && RS > 0.4) RS -= quick ? 0.04 : 0.01; else if (msAvg < 15 && RS < 1) RS += 0.005;
+  if (CFG.q === 'auto' && S.t > 4 && Math.random() < dt) localStorage.setItem('finalcut-rs', RS.toFixed(2));   // about once a second, once the fight is under way
   const w = Math.max(64, Math.round(W * RS)), h = Math.max(64, Math.round(H * RS));
   if (w !== fw || h !== fh) { fw = w; fh = h; if (sceneTex) gl.deleteTexture(sceneTex); sceneTex = mkTex(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
     gl.bindRenderbuffer(gl.RENDERBUFFER, depthRB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRB); }
@@ -1253,14 +1255,16 @@ function render(dt) {
     if (S.php <= 0 && !(S.rip && S.rip.t < 2.2)) { txt(g, 'CUT!', V.W / 2, V.H * 0.4, BLOOD, 40, 'center'); txt(g, 'R to go again: take two', V.W / 2, V.H * 0.4 + 40, BONE, 14, 'center'); }
   }
   if (S.t > 3.2) txt(g, 'mouse look · LMB/F fire · RMB/L lock on · wheel/1-4 weapon · WASD run · SHIFT dash (3) · SPACE jump, hold = jetpack (fuel) · G ASCII · C front view · R restart · ESC pause', V.W / 2, V.H - 22, SAND, 11, 'center');
-  if (S.gly && S.gly.length && S.camB) { const [at, f, r, uu, asp] = S.camB; g.save();   // the spilled glyphs, projected the way the shader casts rays (focal 1.5)
+  if (S.gly && S.gly.length && S.camB) { const [at, f, r, uu, asp] = S.camB, L = [];   // the spilled glyphs, projected the way the shader casts rays (focal 1.5)
     S.gly.forEach((q) => { const v = [q.P[0] - at[0], q.P[1] - at[1], q.P[2] - at[2]], z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2]; if (z < 0.3) return;
-      const sx = (1 + (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / z * 1.5 / asp) / 2 * V.W, sy = (1 - (v[0] * uu[0] + v[1] * uu[1] + v[2] * uu[2]) / z * 1.5) / 2 * V.H;
-      g.globalAlpha = Math.min(1, (q.life - q.t) / 0.8); if (q.word) { g.fillStyle = 'rgba(20,16,14,0.8)'; g.fillRect(sx - 240 / z, sy - 9, 480 / z, 18); }
-      txt(g, q.ch, sx, sy, q.c, Math.max(8, Math.min(46, (q.word ? 50 : 120) / z)), 'center'); }); g.restore(); }
+      L.push({ q, z, sz: Math.round(Math.max(8, Math.min(46, (q.word ? 50 : 120) / z)) / 4) * 4, sx: (1 + (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / z * 1.5 / asp) / 2 * V.W, sy: (1 - (v[0] * uu[0] + v[1] * uu[1] + v[2] * uu[2]) / z * 1.5) / 2 * V.H }); });
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 0; L.sort((a, b) => a.sz - b.sz);   // grouped by size: the font is set once per size, not per glyph
+    L.forEach(({ q, z, sz, sx, sy }) => { g.globalAlpha = Math.min(1, (q.life - q.t) / 0.8); if (q.word) { g.fillStyle = 'rgba(20,16,14,0.8)'; g.fillRect(sx - 240 / z, sy - 9, 480 / z, 18); }
+      if (sz !== fs) { fs = sz; g.font = `bold ${sz}px Menlo,monospace`; } g.fillStyle = q.c; g.fillText(q.ch, sx, sy); }); g.restore(); }
   if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
+{ const c = document.createElement('canvas').getContext('2d'); [8, 14, 24, 46].forEach((z) => txt(c, '░▒▓#%@*+=:/| SELECTED WORK', 0, 10, BONE, z)); FC.sfx('warm'); }   // warm the glyph fonts now, not on the frame you burst out of the tear
 const showGuide = FC.guide("finale", "OFF THE PAGE \u00b7 HOW TO PLAY", ["New here: it's <b>3D</b>. <b>Click</b> the game to lock the mouse to the camera \u00b7 <b>ESC</b> pauses.", "<b>WASD</b> run \u00b7 <b>mouse</b> looks and aims \u00b7 <b>SPACE</b> jumps, hold it for the jetpack (it uses fuel).", "<b>Click</b> or <b>F</b> fires \u00b7 <b>wheel</b> or <b>1-4</b> switch weapons \u00b7 <b>right-click</b> or <b>L</b> locks on to the god.", "<b>SHIFT</b> dashes (3 charges). Nothing hurts you mid-dash: dash through an attack just before it lands.", "When its health runs out, follow the prompts on screen to make the final cut."], true);   // how to play: first visit, H to see it again
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused && (!FC.guideOpen() || !S.cam)) update(Math.min(dt, 0.033)); render(S.paused || FC.guideOpen() ? 0 : dt); requestAnimationFrame(loop); })(last);
 window.FINALE = { state: () => S, stun: (s, w) => stunBoss(s, w), hurt: (d) => hurtBoss(d, S.eye, true), mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook

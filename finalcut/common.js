@@ -30,6 +30,8 @@ function sprite(g, x, y, face, pose, t, P = 3, white = false) {
 let AC, noise;
 function sfx(k) {
   try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); noise = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } } catch (e) { return; }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  if (k === 'warm') return;   // sfx('warm'): build the audio engine early, off the frames that matter
   const now = AC.currentTime, gn = AC.createGain(); gn.connect(AC.destination);
   if (k === 'boom' || k === 'crack' || k === 'ink') { const n = AC.createBufferSource(), f = AC.createBiquadFilter(); n.buffer = noise;
     f.type = k === 'boom' ? 'lowpass' : 'highpass'; f.frequency.value = k === 'boom' ? 400 : k === 'ink' ? 2500 : 900;
