@@ -190,8 +190,14 @@ void main() {
   float z = m < 0. ? 1e4 : t * dot(rd, uFwd); gl_FragDepth = m < 0. ? 1. : clamp(((NF.x + NF.y) / (NF.y - NF.x) - 2. * NF.x * NF.y / ((NF.y - NF.x) * z)) * .5 + .5, 0., 1.);   // depth, so the mesh pass can sit inside the scene
 }`;
 const MVS = `#version 300 es
-in vec3 aP, aN, aC; in float aI; in vec2 aU; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine; out vec3 vN, vC, vW, vL;
-void main() { mat4 M = uM[int(aI + .5)]; vec3 w = (M * vec4(aP, 1.)).xyz, n = normalize(mat3(M) * aN); vec3 v = w - uCam; float z = dot(v, uFwd);
+in vec3 aP, aN, aC; in float aI; in vec2 aU, aJ, aW; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine;
+uniform highp sampler2D uSkin; uniform ivec4 uSkR; uniform vec4 uSkW; out vec3 vN, vC, vW, vL;
+vec3 sk(int b, vec4 p) { vec3 o = vec3(0); for (int k = 0; k < 4; k++) { if (uSkW[k] == 0.) continue; ivec2 t = ivec2(b * 3, uSkR[k]);   // a bone's 3x4 at four (clip, frame) rows, blended
+  o += uSkW[k] * vec3(dot(texelFetch(uSkin, t, 0), p), dot(texelFetch(uSkin, t + ivec2(1, 0), 0), p), dot(texelFetch(uSkin, t + ivec2(2, 0), 0), p)); } return o; }
+void main() { mat4 M = uM[int(aI + .5)]; vec3 P = aP, Nn = aN;
+  if (aW.x + aW.y > 0. && uSkW != vec4(0)) { vec4 p = vec4(aP, 1.), q = vec4(aN, 0.); int a = int(aJ.x + .5), b = int(aJ.y + .5);   // the boss's tentacles: two-bone skinning from boss_anim.bin
+    P = aW.x * sk(a, p) + aW.y * sk(b, p); Nn = aW.x * sk(a, q) + aW.y * sk(b, q); }
+  vec3 w = (M * vec4(P, 1.)).xyz, n = normalize(mat3(M) * Nn); vec3 v = w - uCam; float z = dot(v, uFwd);
   w += n * uLine * (.006 + z * .0012) + normalize(v) * uLine * .03; v = w - uCam; z = dot(v, uFwd);   // the shell sits a touch behind him, so it shows only at his silhouette   // the outline pass pushes a black shell out along the normals
   vN = n; vC = aC; vW = w; vL = aP; vU = aU; const float N = .05, F = 120.;
   gl_Position = vec4(dot(v, uRight) * 1.5 / uAsp, dot(v, uUp) * 1.5, (F + N) / (F - N) * z - 2. * F * N / (F - N), z); }`;
@@ -227,7 +233,7 @@ const cv = document.getElementById('gl'), hud = document.getElementById('hud'), 
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false });
 if (!gl) { txt(V.g, 'this scene needs WebGL2', V.W / 2, V.H / 2, BONE, 14, 'center'); return; }
 function prog(fs, vs = VS) { const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['a', 'aP', 'aN', 'aC', 'aI', 'aU'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); ['a', 'aP', 'aN', 'aC', 'aI', 'aU', 'aJ', 'aW'].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; }
 const SC = prog(SCENE), PO = prog(POST), ME = prog(MFS, MVS);
@@ -262,14 +268,37 @@ const loadGLB = (url, names) => fetch(url).then((r) => r.arrayBuffer()).then((bu
   const im = J.images && J.images[0];
   if (im) { const v = J.bufferViews[im.bufferView]; createImageBitmap(new Blob([new Uint8Array(buf, bin + (v.byteOffset || 0), v.byteLength)], { type: im.mimeType })).then((bmp) => {
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }); }
-  return { vao, n: I.length, piv, tex, range };
+  return { vao, n: I.length, piv, tex, range, P, X };
 });
 loadGLB('director.glb', PARTS).then((m) => (MESH = m));
 const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
 const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
 let BOSS = null;
-loadGLB('boss.glb', BOSS_PARTS).then((m) => (BOSS = m));
+loadGLB('boss.glb', BOSS_PARTS).then((m) => { BOSS = m;
+  return fetch('boss_anim.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { if (b) bossSkin(m, b); });   // no file: the static tentacles still work
+}).catch((e) => console.warn('boss anim', e));
+// Float_Move_Normal / Float_Move_Attack from Blender (tools/director/export_boss_anim.py): tentacle bone motion + the mesh's own skin weights
+function bossSkin(m, buf) {
+  const H = new Float32Array(buf, 0, 4), nb = H[0], NC = H[1], NS = H[2], nv = H[3], nm = NC * NS * nb * 12, sk = new Uint8Array(buf, (4 + nm) * 4, nv * 4);
+  const ti = BOSS_PARTS.indexOf('tentNormal'), n = m.X.length, J = new Float32Array(n * 2), W = new Float32Array(n * 2);
+  let k = 0; for (let v = 0; v < n && k < nv; v++) if (m.X[v] === ti) { J[v * 2] = sk[k * 4]; J[v * 2 + 1] = sk[k * 4 + 1]; W[v * 2] = sk[k * 4 + 2] / 255; W[v * 2 + 1] = sk[k * 4 + 3] / 255; k++; }
+  if (k !== nv) { console.warn('boss anim: vertex count mismatch', k, nv); return; }   // a stale file for another boss.glb: keep the static tentacles
+  gl.bindVertexArray(m.vao);
+  [[J, 6], [W, 7]].forEach(([d, loc]) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0); });
+  gl.bindVertexArray(null);
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);   // one row per (clip, sample); 3 texels per bone
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, nb * 3, NC * NS, 0, gl.RGBA, gl.FLOAT, new Float32Array(buf, 16, nm));
+  [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((q) => gl.texParameteri(gl.TEXTURE_2D, q, gl.NEAREST));
+  m.skin = { tex, NS }; delete m.P; delete m.X;
+}
+// the skin uniforms for one draw: clip 0 calm, clip 1 attack, crossfaded by atk; the 4-second loops play at 24 fps
+function bossSkinU(mu, atk) {
+  const K = BOSS && BOSS.skin; if (!K) { gl.uniform4f(mu.uSkW, 0, 0, 0, 0); return false; }
+  const s = ((S.t * 24 / 96) % 1) * K.NS, s0 = Math.floor(s), s1 = (s0 + 1) % K.NS, f = s - s0;
+  gl.uniform4i(mu.uSkR, s0, s1, K.NS + s0, K.NS + s1); gl.uniform4f(mu.uSkW, (1 - atk) * (1 - f), (1 - atk) * f, atk * (1 - f), atk * f);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, K.tex); gl.uniform1i(mu.uSkin, 3);   // unit 3: 1 is the portal view gl.activeTexture(gl.TEXTURE0); return true;
+}
 // Boss posing helper: transforms Black/Red-Veined Tentacle Man (hands-by-side floating stance OR two-bone IK neck-grab arms!)
 function poseBoss(p, f, opts = {}) {
   const sq = opts.scale || 1.0, pitch = opts.pitch || 0, roll = opts.roll || 0;
@@ -991,7 +1020,8 @@ function render(dt) {
         gl.uniform3f(mu.uTint, tCol[0], tCol[1], tCol[2]);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, BOSS.tex); gl.uniform1i(mu.uTex, 0);
         const armsKeep = opts.reachW ? ['upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'] : (opts.invis ? ['armsGhost'] : ['armsCrossed', 'armsGhost']);
-        const keep = [...(opts.invis ? ['torsoGhost'] : ['torso', 'torsoGhost']), ...armsKeep, opts.attack ? 'tentAttack' : 'tentNormal'];
+        const atk = opts.atkW != null ? opts.atkW : opts.attack ? 1 : 0, live = bossSkinU(mu, atk);   // animated: one mesh, the loops blend; else the two baked poses
+        const keep = [...(opts.invis ? ['torsoGhost'] : ['torso', 'torsoGhost']), ...armsKeep, live ? 'tentNormal' : opts.attack ? 'tentAttack' : 'tentNormal'];
         for (const kn of keep) { const rg = BOSS.range[kn]; if (rg) gl.drawElements(gl.TRIANGLES, rg[1], gl.UNSIGNED_INT, rg[0] * 4); }
       };
       if (S.form > 0.5) {
@@ -1000,8 +1030,9 @@ function render(dt) {
         const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale);
         const isAtt = !!(S.cgrab || S.boss.hp < FINAL_HP * 0.85 || (S.tgs && S.tgs.length));
         const isInv = S.boss.invis > 0;
+        S.bAtk = S.bAtk == null ? +isAtt : S.bAtk + (+isAtt - S.bAtk) * Math.min(1, dt * 2.5);   // tentacles ease between calm and attack
         const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
-        drawBossInst([S.eye[0], feetY, S.eye[2]], fwB, { scale: bScale, crossed: true, invis: isInv, pitch: -0.10, roll: 0.04 * Math.sin(S.t * 1.4), attack: isAtt }, bTint);
+        drawBossInst([S.eye[0], feetY, S.eye[2]], fwB, { scale: bScale, crossed: true, invis: isInv, pitch: -0.10, roll: 0.04 * Math.sin(S.t * 1.4), attack: isAtt, atkW: S.bAtk }, bTint);
       }
       if (S.cgrab) for (const C of S.cgrab.clones) if (!C.gone) {
         drawBossInst(C.p, C.f, { scale: C.scale, pitch: C.pitch, roll: C.roll, reachW: C.reaching ? (C.reachW || add(C.p, [C.f[0] * 0.7, 1.4, C.f[2] * 0.7])) : null, attack: true }, [1.15, 0.9, 0.95]);
