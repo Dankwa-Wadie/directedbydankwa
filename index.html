@@ -33,6 +33,7 @@ h1 span{color:var(--sand)}
 main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px}
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 article video,article .shots{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+article video{object-fit:contain}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
 .shots{display:flex;gap:4px;overflow:hidden}.shots img{width:50%;height:100%;object-fit:cover;object-position:top}
 .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
 h2{margin:0;font-size:21px}
@@ -69,7 +70,7 @@ h1{margin-top:2px!important}
 #camera .rec{color:var(--blood)}
 @media (max-width:600px){#camera{font-size:8px}
   #title{height:200px}
-  article video,article .shots img{object-fit:contain}   /* phones: the whole frame, letterboxed, not cropped */}
+  article .shots img{object-fit:contain}   /* phones: whole screenshots, not cropped */}
 #game{position:fixed;inset:0;width:100%;height:100%;z-index:20;cursor:none}
 .fighting body{overflow:hidden}.fighting #trail{display:none}
 #fight-btn{margin:6px 0 14px;border-color:var(--blood)}
