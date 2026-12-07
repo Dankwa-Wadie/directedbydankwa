@@ -286,6 +286,7 @@ loadBoss('').then((m) => (m.skin ? m : loadBoss('?r=' + Date.now()))).then((m) =
 // the flower pod the final form blooms out of (tools/director/make_pod.py); it also hides the wait while his model loads
 const POD_PARTS = ['podBulb', 'podCore', 'petal0', 'petal1', 'petal2', 'petal3', 'petal4', 'petal5']; let POD = null;
 loadGLB('pod.glb', POD_PARTS).then((m) => { POD = m; }).catch((e) => console.warn('pod', e));
+const domeY = (x, z, k) => { const u = k * k - (x * x + z * z) / (19.7 * 19.7); return u > 0 ? 12 * Math.sqrt(u) - 1 : -1; };   // height of the final form's flesh dome (the shader's ellipsoid, scaled by k) at x, z
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 function podMats(at, T) {   // T = formT: rise 0-0.7, closed and breathing until he's loaded, bloom 1.2-2.1, sink 3.0-4.2
   const g = ease(T / 0.7), sk = ease((T - 3.0) / 1.2), s = (0.3 + 0.7 * g) * (1 - 0.35 * sk), b = 1 - Math.pow(1 - ease((T - 1.2) / 0.9), 2), th = -0.33 + 1.75 * b;
@@ -996,6 +997,7 @@ function update(dt) {
     p.holdT = J ? p.holdT + dt : 0; p.jet = J && !p.ground && p.holdT > 0.18 && p.fuel > 0 && p.y < JET_CEIL ? 1 : 0;
     if (p.jet) { p.vy = Math.min(p.vy + 34 * dt, 6); p.fuel -= dt / 1.6; p.jetOff = 0; } else if ((p.jetOff = (p.jetOff || 0) + dt) > 0.35) p.fuel = Math.min(1, p.fuel + dt * (p.ground ? 0.55 : 0.3));   // off the throttle it refills: slower in the air, so you can't hover forever
     if (p.y > JET_CEIL && p.vy > 0) p.vy *= 0.8;
+    if (S.final && S.formT > 2) { const P1 = pos(p), top = domeY(P1[0], P1[2], 0.9) - 2; if (p.y > top) { p.y = Math.max(0, top); p.vy = Math.min(p.vy, 0); } }   // your head meets the dome
   } else { S.faceT = toE; p.jet = 0; }
   { const ft = S.faceT || toE, m = mix(S.face, ft, Math.min(1, dt * 12)); S.face = len(m) > 0.05 ? nrm(m) : ft; }   // turn smoothly toward where he runs
   if (p.out) { const air = !p.ground, vy0 = p.vy; p.vy -= 22 * dt; p.y += p.vy * dt;
@@ -1021,6 +1023,11 @@ function update(dt) {
   if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
   if ((S.held && S.held.cut) || (S.cgrab && S.cgrab.cut) || S.camCut) { if (S.held) S.held.cut = 0; if (S.cgrab) S.cgrab.cut = 0; S.camCut = 0; S.cam = want; }   // a hard cut in
   S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
+  if (S.final && S.formT > 2) {   // the flesh dome walls you in: the camera stays inside it - it drops lower and slides in behind you, never out past the wall
+    const c = [...S.cam.at], me = pos(p), ym = (x, z) => domeY(x, z, 0.84);
+    if (ym(c[0], c[2]) < 0.8) { let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ym(c[0] + (me[0] - c[0]) * m, c[2] + (me[2] - c[2]) * m) < 0.8) lo = m; else hi = m; } c[0] += (me[0] - c[0]) * hi; c[2] += (me[2] - c[2]) * hi; }
+    const cr = Math.hypot(c[0], c[2]); if (ym(c[0], c[2]) < 0.8 && cr > 15.8) { c[0] *= 15.8 / cr; c[2] *= 15.8 / cr; }   // right at the wall: step in from it
+    c[1] = Math.max(0.5, Math.min(c[1], ym(c[0], c[2]))); S.cam = { at: c, to: S.cam.to }; }
   S.f = f; if (S.shake > 0) { S.shake -= dt; S.cam.at = add(S.cam.at, [(Math.random() - 0.5) * S.shake * 0.4, (Math.random() - 0.5) * S.shake * 0.4, 0]); }
   // he aims at the god when he faces it, otherwise straight ahead; held at the ready, never at the sky
   // the target: locked on, the god's pupil; free, whatever is under the crosshair (the eye, the floor, or far away)
