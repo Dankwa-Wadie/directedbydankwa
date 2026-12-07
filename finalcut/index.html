@@ -82,7 +82,7 @@ function update(dt) {
   // you: WASD or arrows
   const ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), n = Math.hypot(ix, iy) || 1;
   p.moving = !!(ix || iy); if (ix) p.face = ix;
-  const sp = 150 * dt, r = 11;
+  const sp = 260 * dt, r = 11;
   const nx = p.x + ix / n * sp; if (![[-r, -r], [r, -r], [-r, r], [r, r]].some(([a, b]) => wallAt(nx + a, p.y + b))) p.x = nx;
   const ny = p.y + iy / n * sp; if (![[-r, -r], [r, -r], [-r, r], [r, r]].some(([a, b]) => wallAt(p.x + a, ny + b))) p.y = ny;
   // the eye: it only sees what moves
