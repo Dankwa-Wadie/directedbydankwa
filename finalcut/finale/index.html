@@ -275,9 +275,8 @@ const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
 const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
 let BOSS = null;
-loadGLB('boss.glb', BOSS_PARTS).then((m) => { BOSS = m;
-  return fetch('boss_anim.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { if (b) bossSkin(m, b); });   // no file: the static tentacles still work
-}).catch((e) => console.warn('boss anim', e));
+loadGLB('boss.glb', BOSS_PARTS).then((m) => fetch('boss_anim.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { if (b) bossSkin(m, b); }).finally(() => { BOSS = m; }))
+  .catch((e) => console.warn('boss anim', e));   // BOSS is set only once animated (or the file failed): no flash of the static pose
 // the boss's clips from Blender (tools/director/export_boss_anim.py): 0 Float_Move_Normal, 1 Float_Move_Attack (loops), 2 Power_Punch_Knee_Pose (once)
 const SKIN_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal'];
 function bossSkin(m, buf) {
@@ -1049,7 +1048,7 @@ function render(dt) {
         const fwB = nrm([S.G[0], 0, S.G[2]]);
         const bScale = 1.22;
         const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale);
-        const isAtt = !!(S.cgrab || S.punch || S.boss.hp < FINAL_HP * 0.85 || (S.tgs && S.tgs.length));
+        const B = S.boss, soon = (t) => t != null && t < 1.2, isAtt = !!(S.cgrab || S.punch || (S.tgs && S.tgs.length) || soon(B.fgrab) || soon(B.fpunch) || soon(B.tgT));   // Float_Move_Attack while attacking or about to; Float_Move_Normal otherwise
         const isInv = S.boss.invis > 0;
         S.bAtk = S.bAtk == null ? +isAtt : S.bAtk + (+isAtt - S.bAtk) * Math.min(1, dt * 2.5);   // tentacles ease between calm and attack
         const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
