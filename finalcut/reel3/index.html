@@ -5,7 +5,7 @@
 #back{position:fixed;left:14px;bottom:52px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
 <canvas id="e3" aria-hidden="true"></canvas>
 <canvas id="c" aria-label="FINAL CUT, reel 3: the boss fight against the fallen god's five eyes."></canvas>
-<a id="back" href="../../preview/">← back to the portfolio</a>
+<a id="back" href="../../">← back to the portfolio</a>
 <script src="../common.js"></script>
 <script src="eye3d.js"></script>
 <script>
@@ -62,7 +62,7 @@ const heart = () => S.eyes[2], sats = () => S.eyes.filter((e) => e.k !== 'heart'
 const solids = () => S.plats.concat(S.drawn.filter((d) => !d.net), [{ x: 0, y: S.floor, w: S.W, h: 40 }]);
 
 addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true;
-  if (k === 'escape') location.href = '../../preview/';
+  if (k === 'escape') location.href = '../../';
   if (k === 'b') say('BERET: ' + FC.cycleBeret().toUpperCase());
   if (k === 'r' && S.state === 'lost') reset();
   if (/^[1-6]$/.test(k)) S.weapon = +k - 1;

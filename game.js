@@ -340,7 +340,7 @@ function death(dt) {
   if (k > 11 && !F.twist) { F.twist = k; sfx('thump'); }
   if (F.twist) { const z = k - F.twist; e.open = Math.min(1, z / 1.5); e.rage = 1; e.gx = Math.max(-1, Math.min(1, (F.p.x - e.x) / (W * 0.4))); e.gy = 0.9; F.shake = 0.12;
     if (Math.random() < 0.08) sfx('crack');
-    if (z > 4.5 && !F.gone) { F.gone = true; localStorage.setItem('finalcut-reel', Math.max(1, +localStorage.getItem('finalcut-reel') || 0)); location.href = new URL('../finalcut/?twist=1', location.href).href; } }
+    if (z > 4.5 && !F.gone) { F.gone = true; localStorage.setItem('finalcut-reel', Math.max(1, +localStorage.getItem('finalcut-reel') || 0)); location.href = new URL('finalcut/?twist=1', location.href).href; } }
 }
 const glitch = (s) => s.replace(/\S/g, (c) => (Math.random() < 0.18 ? '▓█▒░'[Math.floor(Math.random() * 4)] : c));
 const CREDITS = () => ['F I N A L   C U T', '', 'written and directed by', 'NANA DANKWA ODURO-WADIE', '', 'starring', 'YOU', '', 'and', F.twist ? glitch('THE FALLEN GOD  is not finished') : 'THE FALLEN GOD  as itself', '',

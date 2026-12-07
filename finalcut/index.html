@@ -4,7 +4,7 @@
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}
 #back{position:fixed;left:14px;bottom:10px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
 <canvas id="c" aria-label="FINAL CUT, reel 1: a stealth maze. Move with WASD; stand still and the eye cannot see you."></canvas>
-<a id="back" href="../preview/">← back to the portfolio</a>
+<a id="back" href="../">← back to the portfolio</a>
 <script src="common.js"></script>
 <script>
 // FINAL CUT · REEL 1: THE CUTTING ROOM. Under the page, in the dark, the god's eye hunts you through a maze of film.
@@ -57,7 +57,7 @@ function reset() {
     frames: picks.map(([x, y]) => { const [cx, cy] = ctr(x, y); return { x: cx, y: cy, got: false }; }), exit: (([x, y]) => ({ x, y }))(ctr(...far)), got: 0, beat: 0, flash: 0 };
 }
 reset();
-addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') location.href = '../preview/'; if (e.key.toLowerCase() === 'r' && (S.state === 'caught' || S.state === 'clear')) reset();
+addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') location.href = '../'; if (e.key.toLowerCase() === 'r' && (S.state === 'caught' || S.state === 'clear')) reset();
   if (e.key === 'Enter' && S.state === 'clear') location.href = 'reel2/';
   if (e.key.toLowerCase() === 'b') { S.beretT = 1.2; S.beretName = FC.cycleBeret(); }
   if ((e.key === '2' && FC.progress() >= 3) || (e.key === '3' && FC.progress() >= 4)) location.href = `reel${e.key}/`; if (e.key.startsWith('Arrow')) e.preventDefault(); });

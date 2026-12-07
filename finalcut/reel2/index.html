@@ -4,7 +4,7 @@
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;cursor:none}
 #back{position:fixed;left:14px;bottom:10px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
 <canvas id="c" aria-label="FINAL CUT, reel 2: climb the projector before its light reaches you."></canvas>
-<a id="back" href="../../preview/">← back to the portfolio</a>
+<a id="back" href="../../">← back to the portfolio</a>
 <script src="../common.js"></script>
 <script>
 // FINAL CUT · REEL 2: THE PROJECTOR. Climb a giant spinning reel before the projector's light catches you.
@@ -32,7 +32,7 @@ const barRects = () => S.bars.map((b) => { const c = S.W / 2 + Math.sin(S.t * b.
 const solids = () => barRects().concat(S.drawn.filter((d) => !d.net));
 
 addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true;
-  if (k === 'escape') location.href = '../../preview/';
+  if (k === 'escape') location.href = '../../';
   if (k === 'b') { S.say = 'BERET: ' + FC.cycleBeret().toUpperCase(); S.sayT = 1.2; }
   if (k === 'r' && (S.state === 'lost' || S.state === 'clear')) reset();
   if (k === 'enter' && S.state === 'clear') location.href = '../reel3/';
