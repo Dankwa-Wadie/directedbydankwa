@@ -681,7 +681,7 @@ function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no war
   if (B.rest > 0) B.rest -= dt; else if ((B.rnd = (B.rnd || 0) + dt * S.ramp) > 7 && !busy && B.invis <= 0) { B.rnd = 0; B.rest = B.hp < FINAL_HP * 0.5 ? 3.5 : 4.5; }   // attack rounds with a breather between
   if (!S.cgrab && !S.held && !S.finish && !(B.rest > 0)) {   // nothing new while a grab or the finisher plays
     if (B.invis <= 0 && (B.invT = (B.invT == null ? 5.0 : B.invT) - dt * S.ramp) <= 0) {
-      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 6.5; B.meld = { t: 0, from: [...S.eyeP], d: nrm([S.eyeP[0] - P[0], 0, S.eyeP[1] - P[2]]) }; B.wasLock = S.lock; S.lock = false; S.spikes = []; S.haz = S.haz.filter((h) => h.k !== 'orb'); B.tgT = 0.4; B.iwave = 1.6; B.isw = 2.6;
+      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 6.5; B.meld = { t: 0, from: [...S.eyeP], d: nrm([S.eyeP[0] - P[0], 0, S.eyeP[1] - P[2]]) }; B.wasLock = S.lock; if (S.lock) { const d = sub(S.eye, pos(S.p)); S.cy = Math.atan2(d[0], d[2]); S.cp = 0.05; } S.lock = false; S.spikes = []; S.haz = S.haz.filter((h) => h.k !== 'orb'); B.tgT = 0.4; B.iwave = 1.6; B.isw = 2.6;
       sfx('warp'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'HE IS GOING INTO THE WALL', t: 0 });
       spark(S.eye, [2.6, 0.25, 0.35], 24, 7, 0.6);
     }
@@ -1001,6 +1001,9 @@ function drawFight(mu, one) {
     if (h.k === 'wave') draw(TUBE, orient([h.c[0], 0, h.c[1]], [0, 1, 0], [h.r, h.r, 0.4]), [4, 0.6, 0.4]); }
   const L = S.boss.laser; if (L && L.gp) { const a = add(S.eye, mul(S.G, ER)), d = sub(L.gp, a);
     draw(TUBE, orient(a, d, L.live ? [0.16, 0.16, len(d)] : [0.025, 0.025, len(d)]), L.live ? [4, 0.6, 0.4] : [2.5, 0.2, 0.2]); if (L.live) draw(SPH, orient(L.gp, [0, 0, 1], [0.5, 0.25, 0.5]), [4, 1.2, 0.5]); }
+  if (S.pull && S.pull.t > 0.8) { const P0 = pos(S.p), tm = nrm([P0[0] - S.eye[0], 0, P0[2] - S.eye[2]]), H = add(S.eye, add(mul(tm, 1.1), [0, -0.7, 0])), C = add(P0, [0, 1.1, 0]), ax = sub(H, C), sd = nrm(cross(ax, [0, 1, 0])), up = nrm(cross(sd, ax));   // the force: streaks running between his hands and you
+    for (let i = 0; i < 10; i++) { let u = (S.t * 1.8 + i / 10) % 1; if (S.pull.k === 'push') u = 1 - u; const a = i * 2.4, w = 0.7 * Math.sin(Math.PI * u), o = add(mul(sd, Math.cos(a) * w), mul(up, Math.sin(a) * w)), q0 = add(add(C, mul(ax, u)), o), q1 = add(q0, mul(ax, S.pull.k === 'push' ? -0.09 : 0.09));
+      draw(TUBE, orient(q0, sub(q1, q0), [0.03, 0.03, len(sub(q1, q0))]), [2.4, 0.7, 4].map((c) => c * (0.5 + Math.sin(Math.PI * u)))); } }
   if (S.beam) { const d = sub(S.beam.b, S.beam.a); draw(TUBE, orient(S.beam.a, d, [0.08, 0.08, len(d)]), [4, 3.6, 1.8]); draw(SPH, orient(S.beam.b, [0, 0, 1], [0.35, 0.35, 0.35]), [4, 3.6, 1.8]); }
   if (S.flash > 0 && pose.gun) draw(SPH, orient(v3(pose.gun, MUZ[WPN[S.wpn]]), [0, 0, 1], [0.13, 0.13, 0.13]), [4, 3.4, 2]);
   for (const b of S.booms) { const r = 1.7 * Math.sin(Math.PI * b.t / 0.4); draw(SPH, orient(b.p, [0, 0, 1], [r, r, r]), [4, 2, 0.5]); }
