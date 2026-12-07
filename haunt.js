@@ -89,7 +89,6 @@ function drawTrail(now) {
     if (p.m === 'dankwa') [r, gg, b] = [232, 205, 150];
     if (p.m === 'apple') [r, gg, b] = [210, 40, 45];
     if (p.m === 'ansi') [r, gg, b] = p.c;
-    if (p.m === 'shake') [r, gg, b] = [179, 38, 45];
     const a = (1 - k) ** 1.5 * .9; g.font = `${p.s * (1 - k * .4)}px Menlo,monospace`;
     g.fillStyle = `rgba(${r},${gg},${b},${a})`; g.fillText(p.ch, p.x, p.y);
     if (p.m === 'apple') { g.fillStyle = `rgba(60,170,70,${a})`; g.fillText('`', p.x + 2, p.y - p.s * .6); }   // stem
@@ -100,7 +99,7 @@ function drawTrail(now) {
 
 // ---------- Easter eggs ----------
 const toastEl = document.createElement('div'); toastEl.id = 'toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl);
-const found = new Set(JSON.parse(localStorage.getItem('eggs') || '[]')), TOTAL = 5;
+const found = new Set(JSON.parse(localStorage.getItem('eggs') || '[]').filter((k) => k !== 'shake')), TOTAL = 4;   // shake was retired
 function egg(id, msg, m, ms = 8000) {
   if (m) { mode = m; modeUntil = performance.now() + ms; }
   found.add(id); localStorage.setItem('eggs', JSON.stringify([...found]));
@@ -117,13 +116,10 @@ addEventListener('keydown', (e) => {
   else if (keys.endsWith('apple')) egg('apple', '> imagine the apple. now imagine twelve.', 'apple');
   else if (keys.endsWith(KONAMI)) egg('konami', '> ANSI MODE // 16 colours, no regrets.', 'ansi', 12000);
 });
-// drawing a circle summons the eye; shaking the mouse makes it angry
-const pts = []; let flips = [], lastDx = 0;
+// drawing a circle summons the eye
+const pts = [];
 addEventListener('pointermove', (e) => {
   const now = performance.now(); pts.push([e.clientX, e.clientY, now]); while (pts.length && now - pts[0][2] > 1400) pts.shift();
-  const dx = e.movementX || 0; if (Math.abs(dx) > 6) { if (Math.sign(dx) !== Math.sign(lastDx)) flips.push(now); lastDx = dx; }
-  flips = flips.filter((t) => now - t < 700);
-  if (flips.length >= 8 && mode !== 'shake') { flips = []; rageUntil = now + 2500; egg('shake', '> calm down. it can see you.', 'shake', 2500); return; }
   if (pts.length > 25) {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     let sweep = 0, rad = 0;
