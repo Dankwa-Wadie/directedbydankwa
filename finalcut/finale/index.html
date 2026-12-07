@@ -634,7 +634,7 @@ function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no war
     if ((B.forb -= dt * S.ramp) <= 0) { B.forb = 1.7; const pu = add(S.eye, mul(S.G, ER)); for (let i = 0; i < 3; i++) { const d = nrm(add(sub(P, pu), [(i - 1) * 2.2, 0, (1 - i) * 1.4])); S.haz.push({ k: 'orb', p: [...pu], v: mul(d, 10), t: 0, psy: 1 }); } sfx('charge'); }
     if (!S.held && !S.punch && (B.fgrab -= dt * S.ramp) <= 0) { B.fgrab = 6.5; startCloneGrab(P); }
     if (!S.held && !S.punch && B.invis <= 0 && (B.fpunch = (B.fpunch == null ? 9 : B.fpunch) - dt * S.ramp) <= 0) { B.fpunch = B.hp < FINAL_HP * 0.5 ? 7 : 9; B.fgrab = Math.max(B.fgrab, PUNCH_T + 1);
-      S.punch = { t: 0, f: nrm([P[0] - S.eye[0], 0, P[2] - S.eye[2]]), hit: 0 }; sfx('charge'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'DODGE! POWER PUNCH', t: 0 }); }
+      S.punch = { t: 0, f: nrm([P[0] - S.eye[0], 0, P[2] - S.eye[2]]), hit: 0, s: [...S.eyeP], d: Math.max(0, Math.min(11, Math.hypot(P[0] - S.eyeP[0], P[2] - S.eyeP[1]) - 2.4)) }; sfx('charge'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'DODGE! POWER PUNCH', t: 0 }); }
   }
   if (S.punch) punchStep(dt, P);
   if (S.cgrab) cloneGrabStep(dt, P, p); }
@@ -643,6 +643,10 @@ const PUNCH_T = 75 / 24;
 function punchStep(dt, P) {
   const U = S.punch; U.t += dt;
   if (B_STUNNED()) { S.punch = null; return; }
+  const hitT = PUNCH_T * (BOSS && BOSS.skin ? BOSS.skin.hitU : 0.3), k = Math.max(0, Math.min(1, (U.t - hitT * 0.35) / (hitT * 0.65))), e = k * k, r0 = S.arenaR - 3;   // wind-up on the spot, then an accelerating charge that lands on the hit
+  let np = [U.s[0] + U.f[0] * U.d * e, U.s[1] + U.f[2] * U.d * e]; const nl = Math.hypot(np[0], np[1]); if (nl > r0) np = [np[0] * r0 / nl, np[1] * r0 / nl];
+  S.eyeP = np; S.eyeTo = [...np]; if (k > 0 && k < 1 && Math.random() < 0.6) spark([np[0], 0.3, np[1]], [2.8, 0.3, 0.4], 2, 4, 0.4);
+  if (U.hit === 0 && k >= 1 && Math.hypot(P[0] - np[0], P[2] - np[1]) < 3.2 && S.p.roll <= 0) { hurtMe(35); S.p.vy = 8; }   // too close when he lands: the fist itself
   if (!U.hit && U.t >= PUNCH_T * (BOSS && BOSS.skin ? BOSS.skin.hitU : 0.3)) { U.hit = 1; sfx('boom'); sfx('crack'); S.shake = 1.0;
     const o = add(S.eye, mul(U.f, 2.2)); spark([o[0], 0.2, o[2]], [3.4, 0.6, 0.4], 30, 10, 0.8, 0.1);
     for (let i = 0; i < 9; i++) { const d = 2.6 + i * 1.6, x = S.eye[0] + U.f[0] * d, z = S.eye[2] + U.f[2] * d; if (Math.hypot(x, z) < S.arenaR - 0.5) S.spikes.push({ x, z, t: 0, h: 0, H: 4.5, hit: 0, w: 0.12 + i * 0.07 }); } }
