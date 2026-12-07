@@ -1,5 +1,5 @@
-// Plays FINAL CUT straight through and checks every handover: Reel 1 -> Reel 2 -> Reel 3 -> the end page -> THE FINALE
-// -> (main fight, final form) -> the end page again. Each reel is finished through its own rules (walk onto the frames and
+// Plays FINAL CUT straight through and checks every handover: Reel 1 -> Reel 2 -> Reel 3 (it tears through the page, you follow) -> THE FINALE
+// -> (main fight, final form) -> the end page. Each reel is finished through its own rules (walk onto the frames and
 // the projector; reach the top; close the eyes, heart last); the moves between stages use the real keys and links.
 // Needs a local server on :8765 and playwright-core.   node tools/finalcut_chain.js
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
@@ -27,15 +27,7 @@ const BASE = 'http://localhost:8765/finalcut/', OUT = process.env.OUT || '.';
   log('  heart shielded while other eyes are open: ' + shielded);
   await p.evaluate(() => { const S = window.REEL.state(); S.eyes.filter((e) => e.k !== 'heart').forEach((e) => window.REEL.dmg(e, 1e6)); });
   await p.waitForTimeout(300); await p.evaluate(() => { const S = window.REEL.state(); window.REEL.dmg(S.eyes.find((e) => e.k === 'heart'), 1e6); });
-  log('  dying: ' + await wait(() => window.REEL.state().state === 'dying', 4000)); await shot('3dying'); if (!await go('/finalcut/end/', 12000)) return b.close();
-
-  const replayAfterR3 = await p.evaluate(() => sessionStorage.getItem('finalcut-replay') !== null);
-  log('THE END (after Reel 3)'); await p.waitForTimeout(1500); await p.keyboard.press(' ');
-  log('  reel links shown: ' + await wait(() => document.getElementById('links').style.opacity == 1, 15000)); await p.waitForTimeout(1600); await shot('4end');
-  await p.keyboard.press('Escape').catch(() => {}); await p.waitForTimeout(300);   // the joke video, if it opened
-  if (here() !== '/finalcut/end/') { log('  !! Escape left the end page'); }
-  await p.click('#links a[href="../finale/"]'); if (!await go('/finalcut/finale/')) return b.close();
-
+  log('  dying: ' + await wait(() => window.REEL.state().state === 'dying', 4000)); await p.waitForTimeout(3500); await shot('3tear'); if (!await go('/finalcut/finale/', 12000)) return b.close();
   log('THE FINALE'); await wait(() => window.FINALE && window.FINALE.state().t > 4, 20000);
   await p.evaluate(() => { setInterval(() => { const S = window.FINALE.state(); if (S.php > 0 && S.php < 60) S.php = 60; }, 100);
     const key = (k) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k })); window.dispatchEvent(new KeyboardEvent('keyup', { key: k })); }; let st = -1, t0 = 0, mt = 0;
@@ -45,6 +37,5 @@ const BASE = 'http://localhost:8765/finalcut/', OUT = process.env.OUT || '.';
   log('  final form reached: ' + await p.evaluate(() => !!window.FINALE.state().final));
   for (let i = 0; i < 80 && !(await p.evaluate(() => !!window.FINALE.state().win)); i++) { await kill(); await p.waitForTimeout(250); }
   log('  won: ' + await p.evaluate(() => !!window.FINALE.state().win)); await p.waitForTimeout(1500); await shot('5won'); if (!await go('/finalcut/end/', 12000)) return b.close();
-  log('THE END (after the finale)'); log('  Reel 3 replay skipped: ' + await p.evaluate(() => sessionStorage.getItem('finalcut-replay') === null)); await p.waitForTimeout(1500); await shot('6end');
-  log('  Reel 3 replay after Reel 3 itself was kept: ' + replayAfterR3);
+  log('THE END (after the finale)'); log('  no Reel 3 replay: ' + await p.evaluate(() => sessionStorage.getItem('finalcut-replay') === null)); await p.waitForTimeout(1500); await shot('6end');
   log('\npage errors: ' + (errs.length ? '\n  ' + errs.slice(0, 5).join('\n  ') : 'none')); await b.close(); })();

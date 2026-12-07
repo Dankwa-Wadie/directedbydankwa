@@ -91,7 +91,7 @@ function dmg(e, d, how) {
   if (e.k === 'heart' && e.wide > 0) d *= 2.5;
   e.hp -= d; e.hitT = 0.12; if (how === 'reflect' && !e.told) { e.told = true; panel('IT SEES ITSELF'); }
   if (e.hp <= 0) { e.dead = true; e.hp = 0; sfx('boom'); S.shake = 0.5; FC.burst(S.parts, e.x, e.y, 160, [ANSI.bred, BLOOD, BONE, ANSI.yel], '@#%*+=-:.░▒▓'); S.beams = S.beams.filter((b) => b.src !== e);
-    if (e.k === 'heart') { S.state = 'dying'; S.st = 0; S.time = S.t; return; }
+    if (e.k === 'heart') { S.state = 'dying'; S.st = 0; S.panel = null; S.time = S.t; return; }
     S.ammo[1] += 2; S.ammo[4] += 1; S.pickups.push({ x: e.x, y: e.y, vy: 0 }); panel(sats().length ? `${4 - sats().length} OF 4 CLOSED` : 'THE HEART IS OPEN');
     if (!sats().length) { sfx('open'); start3d(); } }
 }
@@ -139,6 +139,10 @@ function update(dt) {
   if (S.e3) step3d(dt);
   S.eyes.forEach((e) => think(e, dt));
   if (S.state === 'dying') { if (Math.random() < 0.3) FC.burst(S.parts, heart().x + (Math.random() - 0.5) * 200, heart().y + (Math.random() - 0.5) * 80, 10, [ANSI.bred, BONE], '╱╲┼*#'); S.shake = 0.15;
+    // it tears a hole in the page and escapes through it (the 3D eye recedes behind); you run and leap in after it
+    const h = { x: S.W / 2, y: S.H * 0.42 }; S.tear = Math.min(1, S.st / 1.2);
+    if (S.st > 1.1) { if (!S.leap) S.leap = { x: p.x, y: p.y }; const k = Math.min(1, (S.st - 1.1) / 1.3); p.face = h.x >= S.leap.x ? 1 : -1;
+      p.x = S.leap.x + (h.x - S.leap.x) * k; p.y = S.leap.y + (h.y + 40 - S.leap.y) * k - Math.sin(k * Math.PI) * 140; }
     if (S.st > 3.2 && !S.saved) { S.saved = true; win(); } }
   if (S.state !== 'play') { S.parts = FC.stepParts(S.parts, dt); return; }
   // movement
@@ -198,7 +202,7 @@ function update(dt) {
 function win() {
   try { sessionStorage.setItem('finalcut-replay', JSON.stringify({ W: S.W, H: S.H, plats: S.plats, eyes: S.eyes.map((e) => [e.x, e.y, e.R]), rec: S.rec, time: S.time })); } catch (e) { /* replay too big: the ending skips it */ }
   if (!best() || S.time < best()) localStorage.setItem('finalcut-r3-best', S.time.toFixed(1));
-  FC.progress(4); location.href = '../end/';
+  FC.progress(4); location.href = '../finale/';   // after it, off the page: the end page comes after the finale
 }
 
 // ---------- drawing ----------
@@ -262,7 +266,16 @@ function render() {
     for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(cx + Math.cos(a) * w * 0.25, cy + Math.sin(a) * h * 0.25); g.lineTo(cx + Math.cos(a) * w / 2, cy + Math.sin(a) * h / 2); g.stroke(); }
     g.lineWidth = 4; g.strokeRect(cx - w / 2, cy - h / 2, w, h);
     if (k >= 1) { g.font = '900 30px "Arial Black",Impact,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#fff'; g.strokeText(S.panel.text, cx, cy); g.fillStyle = '#111'; g.fillText(S.panel.text, cx, cy); } }
-  if (S.state === 'dying') { g.fillStyle = `rgba(0,0,0,${Math.min(0.9, S.st / 3)})`; g.fillRect(0, 0, W, H); txt(g, 'THE GOD CLOSES ITS EYES', W / 2, H / 2, BONE, 24, 'center'); }
+  if (S.state === 'dying') { const h = { x: W / 2, y: H * 0.42 }, k = S.tear || 0, tw = 80 * k, th = 300 * k, L = [], Rr = [];   // the tear: a jagged rip, dark inside, glowing red
+    for (let i = 0; i <= 12; i++) { const y = h.y - th / 2 + th * i / 12, w = tw * Math.sin(Math.PI * i / 12) * (0.6 + 0.4 * Math.abs(Math.sin(i * 12.9))); L.push([h.x - w / 2 - 6 * Math.sin(i * 7.1), y]); Rr.push([h.x + w / 2 + 6 * Math.sin(i * 5.3), y]); }
+    g.fillStyle = `rgba(0,0,0,${Math.min(0.35, S.st / 3)})`; g.fillRect(0, 0, W, H);
+    g.beginPath(); L.concat(Rr.reverse()).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.shadowColor = BLOOD; g.shadowBlur = 30; g.fillStyle = '#000'; g.fill(); g.shadowBlur = 0; g.lineWidth = 3; g.strokeStyle = BONE; g.stroke();
+    const E = heart(), ek = Math.min(1, S.st / 1.4), er = 46 * (1 - ek) + 4, ex = E.x + (h.x - E.x) * ek, ey = E.y + (h.y - E.y) * ek;   // the eye: drawn into the rip, shrinking
+    if (ek < 1) { g.fillStyle = BONE; g.beginPath(); g.ellipse(ex, ey, er, er * 0.62, 0, 0, 6.283); g.fill(); g.fillStyle = BLOOD; g.beginPath(); g.arc(ex, ey, er * 0.45, 0, 6.283); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(ex, ey, er * 0.2, 0, 6.283); g.fill(); }
+    if (S.st > 1.1 && S.st < 2.4) txt(g, '▼', p.x, p.y - 70, ANSI.byel, 18, 'center');   // you
+    txt(g, S.st < 1.5 ? 'IT TEARS THROUGH THE PAGE' : 'FOLLOW IT', W / 2, H * 0.85, BONE, 24, 'center');
+    if (S.st > 2.5) { g.fillStyle = `rgba(0,0,0,${Math.min(1, (S.st - 2.5) / 0.6)})`; g.fillRect(0, 0, W, H); } }
   if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'every eye was on you', BLOOD, '[R] another take   [ESC] back to the portfolio');
 }
 window.REEL = { state: () => S, dmg: (e, d) => dmg(e, d) };   // test hook (tools/finalcut_chain.js)
