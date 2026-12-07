@@ -161,7 +161,7 @@ function slots(g, x0, y, names, sel, ammo, heat = 0) { names.forEach((n, i) => {
 const coarse = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 // how-to-play card: shown over a stage on its first visit (the game waits), any key or click closes it, H brings it back
 let guideEl = null;
-function guide(id, title, lines) {
+function guide(id, title, lines, wait) {   // wait: on the first visit, don't open yet; call the returned function when the stage is ready
   const el = guideEl = document.createElement('div'); el.id = 'fc-guide';
   el.style.cssText = 'position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);font:14px Menlo,monospace;color:' + BONE;
   el.innerHTML = '<div style="max-width:640px;padding:28px 34px;border:1px solid ' + BONE + ';background:#0b0b0b"><div style="color:' + BLOOD + ';letter-spacing:.2em;margin-bottom:16px">' + title + '</div>'
@@ -171,7 +171,9 @@ function guide(id, title, lines) {
   const eat = (e) => { if (el.style.display === 'none') return; e.stopImmediatePropagation(); e.preventDefault(); if (e.type !== 'keyup' && e.type !== 'mouseup') close(); };
   ['keydown', 'keyup', 'mousedown', 'mouseup'].forEach((t) => addEventListener(t, eat, true));   // while it's up, nothing reaches the game
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h' && el.style.display === 'none') open(); });
-  if (!localStorage.getItem('finalcut-guide-' + id)) { localStorage.setItem('finalcut-guide-' + id, '1'); open(); } }
+  const first = !localStorage.getItem('finalcut-guide-' + id); if (first) localStorage.setItem('finalcut-guide-' + id, '1');
+  if (first && !wait) open();
+  return () => { if (first) open(); }; }
 const guideOpen = () => !!guideEl && guideEl.style.display !== 'none';
 return { tapDash, guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
 })();

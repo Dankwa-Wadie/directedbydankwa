@@ -19,7 +19,7 @@
 // (the director is a cel-shaded mesh modelled in Blender, outlined like the concept art), soft shadows, ambient occlusion, fog,
 // procedural stone, then an optional ASCII overlay pass (G cycles off / subtle / strong).
 (() => {
-const { BONE, BLOOD, SAND, txt } = FC;
+const { BONE, BLOOD, SAND, ANSI, txt } = FC;
 const sfx = (n) => { if (typeof S === 'object' && S && (S.paused || (S.dead && S.t - S.dead > 1.6) || (S.win && S.t - S.win > 2.5))) return; FC.sfx(n); };   // after the fall (or the wrap) the set goes quiet
 const VS = `#version 300 es
 in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
@@ -146,7 +146,8 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec2 uv = vec2(dot(d, ux), d.y);
     vec2 cs = vec2(.14, .24), cell = floor(uv / cs), f = fract(uv / cs);
     float gly = step(.5, hash(cell * 7.1 + floor(f * vec2(3., 5.)))) * step(.12, f.x) * step(f.x, .88) * step(.1, f.y) * step(f.y, .9), hc = hash(cell);
-    vec3 c = vec3(.03, .022, .028); if (hc > .8) c += gly * mix(vec3(.5, .46, .42), vec3(.6, .12, .12), step(.93, hc)) * .45;
+    vec3 c = vec3(.03, .022, .028), ink = hc > .975 ? vec3(.16, .72, .86) : hc > .955 ? vec3(.96, .96, .26) : hc > .935 ? vec3(.74, .25, .74) : hc > .91 ? vec3(.95, .3, .3) : vec3(.5, .46, .42);   // Reel 3's ANSI colours
+    if (hc > .8) c += gly * ink * .55;
     float b = rip(uv); if (b < .45) { float e = 1. - smoothstep(0., .45, b); c += gly * vec3(.93, .9, .86) * e; emit = vec3(1., .12, .1) * (1. - smoothstep(0., .18, b)) * 1.3 + gly * vec3(1., .3, .25) * e; }
     return c; }
   if (m == 3.) {   // the eyeball: wet, veined, its iris and pupil turning to find you
@@ -1037,6 +1038,14 @@ function drawFight(mu, one) {
 }
 function update(dt) {
   S.t += dt; const p = S.p, intro = S.t < 3.2;
+  if (S.t > 3.2 && !S.guided) { S.guided = true; showGuide(); }   // the how-to card waits for the coming-out cutscene
+  // the ASCII world spills out of the tear with you: glyphs (and scraps of Reel 3's labels) fly out into 3D and fade
+  const ux = [-PAGEN[2], 0, PAGEN[0]], spill = (n, sp) => { for (let i = 0; i < n; i++) { const y = (Math.random() - 0.5) * 6, x = (Math.random() - 0.5) * 1.6;
+    S.gly.push({ P: [PAGE[0] + ux[0] * x, PAGE[1] + y, PAGE[2] + ux[2] * x], V: [-PAGEN[0] * sp * (0.4 + Math.random()) + (Math.random() - 0.5) * 3, (Math.random() - 0.3) * 3, -PAGEN[2] * sp * (0.4 + Math.random()) + (Math.random() - 0.5) * 3],
+      ch: '░▒▓#%@*+=:/|'[Math.floor(Math.random() * 12)], c: [ANSI.bred, ANSI.byel, ANSI.bcyn, ANSI.mag, ANSI.grn, BONE, BONE][Math.floor(Math.random() * 7)], t: 0, life: 2 + Math.random() * 2.5 }); } };
+  S.gly = S.gly || []; if (S.t > 0.2 && S.t < 3.6 && Math.random() < dt * 40) spill(1, 3);
+  if (S.t > 0.9 && !S.spilled) { S.spilled = true; spill(140, 6); ['SELECTED WORK', 'CUT', 'ACTION', 'END OF TRANSMISSION'].forEach((w) => { spill(1, 4); Object.assign(S.gly[S.gly.length - 1], { ch: w, c: SAND, life: 4, word: true }); }); }
+  S.gly = S.gly.filter((q) => { q.t += dt; q.V[1] -= 2.5 * dt; for (let k = 0; k < 3; k++) q.P[k] += q.V[k] * dt; return q.t < q.life && q.P[1] > 0; });
   if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }   // flung out through the tear
   if (p.out && p.r > 12 && intro) p.r -= dt * 10;
   let moving = false; const P0 = pos(p), toE = nrm([S.eyeP[0] - P0[0], 0, S.eyeP[1] - P0[2]]);
@@ -1120,7 +1129,7 @@ function render(dt) {
   { const sp = new Float32Array(48); S.spikes.filter((s) => s.h > 0.02).sort((a, b) => b.h - a.h).slice(0, 12).forEach((s, i) => sp.set([s.x, s.z, s.h, 0.72], i * 4)); gl.uniform4fv(u['uSpk[0]'], sp); }
   gl.uniform1f(u.uPh, p.ph); gl.uniform1f(u.uRun, p.run); gl.uniform1f(u.uAir, p.ground || !p.out ? 0 : 1); gl.uniform1f(u.uJet, p.jet); gl.uniform1f(u.uSq, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1);
   gl.uniform1f(u.uBlink, (S.t % 3.2) < 0.12 ? 1 : 0); gl.uniform1f(u.uHit, S.hit || 0);
-  gl.uniform3fv(u.uCam, S.cam.at); gl.uniform3fv(u.uFwd, fwd); gl.uniform3fv(u.uRight, rt); gl.uniform3fv(u.uUp, up);
+  gl.uniform3fv(u.uCam, S.cam.at); gl.uniform3fv(u.uFwd, fwd); gl.uniform3fv(u.uRight, rt); gl.uniform3fv(u.uUp, up); S.camB = [S.cam.at, fwd, rt, up, w / h];
   gl.uniform3fv(u.uE, S.eye); gl.uniform3fv(u.uG, S.G); gl.uniform3fv(u.uP, pos(p)); gl.uniform3fv(u.uF, S.face); gl.uniform3fv(u.uAim, S.portrait ? nrm(add(add(mul(S.f, 0.5), mul([-S.f[2], 0, S.f[0]], 0.55)), [0, -1, 0])) : nrm(sub(S.eye, add(pos(p), [0, 1.36, 0]))));
   gl.uniform3fv(u.uPage, PAGE); gl.uniform3fv(u.uPageN, PAGEN);
   const bc = FC.beret()[0].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); gl.uniform3fv(u.uBeret, bc);
@@ -1237,10 +1246,15 @@ function render(dt) {
     if (S.php <= 0 && !(S.rip && S.rip.t < 2.2)) { txt(g, 'CUT!', V.W / 2, V.H * 0.4, BLOOD, 40, 'center'); txt(g, 'R to go again: take two', V.W / 2, V.H * 0.4 + 40, BONE, 14, 'center'); }
   }
   if (S.t > 3.2) txt(g, 'mouse look · LMB/F fire · RMB/L lock on · wheel/1-4 weapon · WASD run · SHIFT dash (3) · SPACE jump, hold = jetpack (fuel) · G ASCII · C front view · R restart · ESC pause', V.W / 2, V.H - 22, SAND, 11, 'center');
+  if (S.gly && S.gly.length && S.camB) { const [at, f, r, uu, asp] = S.camB; g.save();   // the spilled glyphs, projected the way the shader casts rays (focal 1.5)
+    S.gly.forEach((q) => { const v = [q.P[0] - at[0], q.P[1] - at[1], q.P[2] - at[2]], z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2]; if (z < 0.3) return;
+      const sx = (1 + (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / z * 1.5 / asp) / 2 * V.W, sy = (1 - (v[0] * uu[0] + v[1] * uu[1] + v[2] * uu[2]) / z * 1.5) / 2 * V.H;
+      g.globalAlpha = Math.min(1, (q.life - q.t) / 0.8); if (q.word) { g.fillStyle = 'rgba(20,16,14,0.8)'; g.fillRect(sx - 240 / z, sy - 9, 480 / z, 18); }
+      txt(g, q.ch, sx, sy, q.c, Math.max(8, Math.min(46, (q.word ? 50 : 120) / z)), 'center'); }); g.restore(); }
   if (S.t > 1.2 && S.t < 4.2) txt(g, 'YOU FOLLOWED IT OFF THE PAGE', V.W / 2, V.H * 0.82, BONE, 18, 'center');
 }
 let last = performance.now();
-FC.guide("finale", "OFF THE PAGE \u00b7 HOW TO PLAY", ["New here: it's <b>3D</b>. <b>Click</b> the game to lock the mouse to the camera \u00b7 <b>ESC</b> pauses.", "<b>WASD</b> run \u00b7 <b>mouse</b> looks and aims \u00b7 <b>SPACE</b> jumps, hold it for the jetpack (it uses fuel).", "<b>Click</b> or <b>F</b> fires \u00b7 <b>wheel</b> or <b>1-4</b> switch weapons \u00b7 <b>right-click</b> or <b>L</b> locks on to the god.", "<b>SHIFT</b> dashes (3 charges). Nothing hurts you mid-dash: dash through an attack just before it lands.", "When its health runs out, follow the prompts on screen to make the final cut."]);   // how to play: first visit, H to see it again
+const showGuide = FC.guide("finale", "OFF THE PAGE \u00b7 HOW TO PLAY", ["New here: it's <b>3D</b>. <b>Click</b> the game to lock the mouse to the camera \u00b7 <b>ESC</b> pauses.", "<b>WASD</b> run \u00b7 <b>mouse</b> looks and aims \u00b7 <b>SPACE</b> jumps, hold it for the jetpack (it uses fuel).", "<b>Click</b> or <b>F</b> fires \u00b7 <b>wheel</b> or <b>1-4</b> switch weapons \u00b7 <b>right-click</b> or <b>L</b> locks on to the god.", "<b>SHIFT</b> dashes (3 charges). Nothing hurts you mid-dash: dash through an attack just before it lands.", "When its health runs out, follow the prompts on screen to make the final cut."], true);   // how to play: first visit, H to see it again
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused && (!FC.guideOpen() || !S.cam)) update(Math.min(dt, 0.033)); render(S.paused || FC.guideOpen() ? 0 : dt); requestAnimationFrame(loop); })(last);
 window.FINALE = { state: () => S, stun: (s, w) => stunBoss(s, w), hurt: (d) => hurtBoss(d, S.eye, true), mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
 })();
