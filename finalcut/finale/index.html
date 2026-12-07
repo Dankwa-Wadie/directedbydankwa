@@ -536,7 +536,7 @@ const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) re
   if (S.cgrab && S.cgrab.ph === 'fly') { for (const C of S.cgrab.clones) if (!C.gone) spark(add(C.p, [0, 1.1, 0]), [2.4, 2.3, 2.2], 22, 7, 0.6); S.cgrab = null; S.pops.push({ p: add(S.eye, [0, 1.6, 0]), v: 0, txt: 'CLONES SHATTERED', t: 0 }); }
   sfx('caught'); S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: `STUNNED${why ? ' · ' + why : ''} · HIT IT!`, t: 0 }); };
 // the finishing cut: three prompts. miss one and it tears itself back together
-const FIN = [{ k: 'f', txt: 'CLAP THE SLATE!  press F / click', win: 1.3 }, { k: ' ', txt: 'HOLD IT SHUT!  mash SPACE', mash: 1, win: 3.2 }, { k: 'f', txt: 'FINAL CUT!  press F in the zone', zone: 1, win: 2.4 }];
+const FIN = [{ k: 'f', txt: 'CLAP THE SLATE!  press F / click', win: 1.3 }, { k: ' ', txt: 'HOLD IT SHUT!  mash SPACE', mash: 1, win: 3.2 }, { k: 'f', txt: 'FINAL CUT!  press F in the zone', zone: 1, win: 2.4 }].filter((st) => !(FORCE_FINAL && st.mash));   // ?final=1: no key mashing
 function startFinal() {   // it isn't over: the flesh floods the stage and the god stands up
   const B = S.boss; S.final = 1; S.formT = 0; B.hp = FINAL_HP; B.stun = 0; B.daze = 0; B.guard = 0; B.nodes = []; B.laser = null; S.arenaR = 18.9; S.spikes = []; S.haz = []; S.lunge = 0; S.tgs = []; S.held = null; S.cgrab = null; S.punch = null; S.sweep = null; S.pull = null; S.rip = null;
   B.orbT = B.lasT = B.waveT = B.spkT = B.guardT = 1e9; B.fspk = 1.2; B.forb = 2.5; B.fgrab = 3.2; B.invT = 5.0; B.invis = 0; sfx('boom'); S.shake = 1.4;
@@ -761,7 +761,7 @@ function finishStep(dt) {
   if (st.mash) { F.fill = Math.max(0, F.fill + ev.filter((k) => k === ' ').length * 0.11 - dt * 0.28); if (F.fill >= 1) ok = true; }
   else if (st.zone) { F.mk = (Math.sin(F.t * 3.4 - 1.57) + 1) / 2; if (ev.includes('f')) { if (Math.abs(F.mk - 0.5) < (S.final ? 0.065 : 0.09)) ok = true; else bad = true; } }
   else if (ev.includes('f')) ok = true;
-  if (ok) { sfx(F.step === 2 ? 'boom' : 'crack'); S.shake = 0.5; spark(S.eye, [4, 3, 2], 20, 8); F.step++; F.t = 0; F.fill = 0;
+  if (ok) { sfx(F.step === FIN.length - 1 ? 'boom' : 'crack'); S.shake = 0.5; spark(S.eye, [4, 3, 2], 20, 8); F.step++; F.t = 0; F.fill = 0;
     if (F.step >= FIN.length && !S.final) { S.finish = null; startFinal(); return; }
     if (F.step >= FIN.length) { if (S.diff0 === CFG.diff && (!best(CFG.diff) || S.fightT < best(CFG.diff))) { localStorage.setItem('finalcut-finale-best-' + CFG.diff, S.fightT.toFixed(1)); S.newBest = 1; } syncMenu(); S.finish = null; S.win = S.t; S.haz = []; sfx('boom'); S.shake = 1.2; spark(S.eye, [4, 1, 0.8], 50, 14, 1.6, 0.14); } }
   else if (bad || F.t > st.win * tight) { S.finish = null; S.boss.hp = (S.final ? FINAL_HP : BOSS_HP) * 0.1; S.boss.lastHit = S.t; sfx('creak'); S.shake = 0.6; S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: 'MISSED THE CUT · IT PULLS ITSELF TOGETHER', t: 0 }); }
@@ -1247,7 +1247,7 @@ function render(dt) {
     const danger = S.php > 0 && !S.finish && ((S.lungeWarn > 0) || (B.laser && B.laser.t < 1.1) || (S.grab && S.grab.t < 0.5) || (S.cgrab && S.cgrab.ph === 'fly') || (S.tgs || []).some((T) => T.ph === 'warn' || T.ph === 'lunge') || S.spikes.some((s) => s.t < (s.w || 0.9) && Math.hypot(s.x - pos(p)[0], s.z - pos(p)[2]) < 1.6));
     if (danger && Math.sin(S.t * 22) > -0.3) txt(g, 'DODGE!', V.W / 2, V.H * 0.62, '#ff5a4a', 26, 'center');   // like the Ben 10 dodge prompt
     if (S.finish) { const F = S.finish, st = FIN[F.step], cx = V.W / 2, cy2 = V.H * 0.66;
-      txt(g, `FINISH IT · ${F.step + 1}/3`, cx, cy2 - 54, '#888', 12, 'center'); txt(g, st.txt, cx, cy2 - 24, BONE, 20, 'center');
+      txt(g, `FINISH IT · ${F.step + 1}/${FIN.length}`, cx, cy2 - 54, '#888', 12, 'center'); txt(g, st.txt, cx, cy2 - 24, BONE, 20, 'center');
       const k = Math.max(0, 1 - F.t / (st.win * (S.final ? 0.75 : 1))); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(cx - 160, cy2, 320, 14); g.fillStyle = '#c0282b'; g.fillRect(cx - 160, cy2, 320 * k, 4);
       if (st.mash) { g.fillStyle = '#ffd86a'; g.fillRect(cx - 160, cy2 + 6, 320 * Math.min(1, F.fill), 8); }
       if (st.zone) { g.fillStyle = 'rgba(255,216,106,.35)'; g.fillRect(cx - 160 + 320 * 0.41, cy2 + 4, 320 * 0.18, 10); g.fillStyle = BONE; g.fillRect(cx - 160 + 320 * (F.mk || 0) - 2, cy2 + 2, 4, 14); } }
