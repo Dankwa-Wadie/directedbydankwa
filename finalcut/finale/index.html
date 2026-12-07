@@ -911,13 +911,14 @@ function fight(dt) {
     if (T0 < 1.2 && S.formT >= 1.2) { sfx('boom'); S.shake = 1.4; S.pops.push({ p: add(S.eye, [0, 1.2, 0]), v: 0, txt: "IT ISN'T OVER · FINAL FORM", t: 0 }); }
     S.form = S.formT > 1.2 ? 1 : 0; ER = S.form ? 0.13 : 3.2; }   // the rise waits for his model, so the fight never starts without him
   if (S.final && S.formT > 3 && B.hp > 0 && S.php > 0 && !S.finish && B.daze <= 0 && B.stun <= 0) finalAttacks(dt, P);
+  if (S.php <= 0 && S.final && (S.held || (S.cgrab && S.cgrab.ph !== 'fly'))) { S.held = null; S.cgrab = null; p.heldM = null; p.feetW = null; p.gm = null; p.crouch = 0; p.push = 0; p.flail = 0; p.neckHold = 0; }   // the slam killed you: no getting up, straight to the fatality
   if (S.cgrab && (S.php > 0 || S.cgrab.ph !== 'fly')) cloneGrabStep(dt, P, p);
   else if (S.cgrab) { const G = S.cgrab; G.rt = (G.rt || 0) + dt;   // you're down: the clones fly back into him
     for (const C of G.clones) if (!C.gone) { C.p = mix(C.p, [S.eye[0], C.p[1], S.eye[2]], Math.min(1, dt * 3)); C.scale = Math.max(0.05, 1.08 * (1 - G.rt / 0.8)); C.gu = Math.max(0, (C.gu || 0) - dt * 0.4); }
     if (G.rt > 0.8) { for (const C of G.clones) if (!C.gone) spark(add(C.p, [0, 1.1, 0]), [2.4, 2.3, 2.2], 14, 5, 0.5); S.cgrab = null; } }   // clones run on their own: a stun shatters the flying ones (stunBoss), not freezes them
   if (S.finish) finishStep(dt);
   if (S.squeeze) squeezeStep(dt);
-  if (S.held) heldStep(dt);
+  if (S.held) { if (S.php <= 0 && S.held.t > 1.7) S.held.t = 1.7; heldStep(dt); }   // killed by the slam: stay down
   if (inCut()) S.lastCut = S.t;   // every phase: the grace after a grab or finisher counts from here
   tentacle(dt);
   if (B.hp > 0 && S.php > 0 && S.t > 4 && B.daze <= 0 && B.stun <= 0 && !S.squeeze) {
