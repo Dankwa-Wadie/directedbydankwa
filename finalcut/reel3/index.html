@@ -70,7 +70,8 @@ addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = tr
   if (/^[1-6]$/.test(k)) S.weapon = +k - 1;
   if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') endStroke(); });
-cv.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; if (S.stroke) S.stroke.push([mouse.x, mouse.y]); });
+FC.lockMouse(cv);
+cv.addEventListener('pointermove', (e) => { FC.aim(mouse, e); if (S.stroke) S.stroke.push([mouse.x, mouse.y]); });
 cv.addEventListener('pointerdown', (e) => { mouse.down = true; if (S.state !== 'play') return;
   if (e.button === 2) fire(1, true); else if (keys.shift) S.stroke = [[mouse.x, mouse.y]]; else if (S.weapon === 5) fire(5); });
 addEventListener('pointerup', () => { mouse.down = false; endStroke(); });

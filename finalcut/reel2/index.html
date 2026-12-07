@@ -41,7 +41,8 @@ addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = tr
   if (k === '1' || k === '2') S.weapon = +k - 1;
   if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') endStroke(); });
-cv.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; if (S.stroke) S.stroke.push([mx(), my()]); });
+FC.lockMouse(cv);
+cv.addEventListener('pointermove', (e) => { FC.aim(mouse, e); if (S.stroke) S.stroke.push([mx(), my()]); });
 cv.addEventListener('pointerdown', (e) => { mouse.down = true; if (S.state !== 'play') return; if (keys.shift) S.stroke = [[mx(), my()]]; else if (S.weapon === 1) placePortal(); });
 addEventListener('pointerup', () => { mouse.down = false; endStroke(); });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());

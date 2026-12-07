@@ -177,5 +177,8 @@ function guide(id, title, lines, wait, onClose) {   // onClose(e): runs inside t
   if (first && !wait) open();
   return (always) => { if ((first || always) && !window.FC_NOGUIDE) open(); }; }   // FC_NOGUIDE: set by the test bots
 const guideOpen = () => !!guideEl && guideEl.style.display !== 'none';
-return { tapDash, guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
+// keep the mouse inside the game: the first click locks it (and does nothing else), Esc frees it
+function lockMouse(cv) { cv.addEventListener('pointerdown', (e) => { if (document.pointerLockElement === cv || coarse() || !cv.requestPointerLock) return; const q = cv.requestPointerLock(); if (q && q.catch) q.catch(() => {}); e.stopImmediatePropagation(); }, true); }
+function aim(m, e) { if (document.pointerLockElement) { m.x = Math.max(0, Math.min(innerWidth - 1, m.x + e.movementX)); m.y = Math.max(0, Math.min(innerHeight - 1, m.y + e.movementY)); } else { m.x = e.clientX; m.y = e.clientY; } }
+return { lockMouse, aim, tapDash, guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
 })();
