@@ -555,8 +555,10 @@ function cloneGrabStep(dt, P, p) {
         const u = G.t / SPLIT_T, e = u * u * (3 - 2 * u); C.p = add(mix(C.o, C.to, e), [0, Math.sin(Math.PI * u) * 1.2, 0]); C.f = nrm([P[0] - C.p[0], 0, P[2] - C.p[2]]); C.pitch = 0; C.reaching = false;
         if (Math.random() < 0.5) spark(add(C.p, [0, 1.1, 0]), [2.2, 2.1, 2.0], 1, 2, 0.4);
       } else {
-        const sp = 11 + 5 * Math.min(1, (G.t - SPLIT_T) / 0.6);   // a beat slower than before: dash sideways as they dive
-        const stepV = mul(nrm(v), sp * dt);
+        const sp = 11 + 5 * Math.min(1, (G.t - SPLIT_T) / 0.6);
+        if (!C.dv) C.dv = nrm(add(v, mul(S.face, p.run * 1.2)));   // a committed lunge: the line is picked as it dives (leading you a little)...
+        const wv = nrm(v), turn = Math.min(1, dt * 1.6); C.dv = nrm(add(mul(C.dv, 1 - turn), mul(wv, turn)));   // ...and it only bends slowly: dash or sprint sideways and it overshoots
+        const stepV = mul(C.dv, sp * dt);
         C.p = add(C.p, stepV);
         C.pitch = -0.48; C.roll = C.side * 0.14 * Math.sin(G.t * 9); C.reaching = true;
         C.reachW = add(pos(p), [0, NECK_PIV[1], 0]);
