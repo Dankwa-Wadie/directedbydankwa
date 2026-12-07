@@ -466,12 +466,12 @@ function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
 addEventListener('mousemove', (e) => { if (document.pointerLockElement) { S.cy -= e.movementX * 0.0026; S.cp = Math.max(-0.45, Math.min(0.75, S.cp - e.movementY * 0.0022)); } else if (e.buttons) mdx += e.movementX; });
-addEventListener('mousedown', (e) => { if (S.paused) return; if (!document.pointerLockElement && e.button === 0) { cv.requestPointerLock && cv.requestPointerLock(); return; } if (e.button === 0) keys.fire = true; if (S.finish && e.button === 0) S.finish.ev.push('f'); if (e.button === 2) { S.lock = !S.lock; if (!S.lock) S.cy = Math.atan2(S.f[0], S.f[2]); } });
+addEventListener('mousedown', (e) => { if (S.paused) return; if (!document.pointerLockElement && e.button === 0) { cv.requestPointerLock && cv.requestPointerLock(); return; } if (e.button === 0) keys.fire = true; if (S.finish && e.button === 0) S.finish.ev.push('f'); if (e.button === 2) { S.lock = !S.lock && !(S.final && S.boss.invis > 0); if (!S.lock) S.cy = Math.atan2(S.f[0], S.f[2]); } });
 addEventListener('mouseup', (e) => { if (e.button === 0) keys.fire = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { S.wpn = (S.wpn + (e.deltaY > 0 ? 1 : 3)) % 4; });
 reset();
-addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if (k === 'l' || k === 'tab') { e.preventDefault(); S.lock = !S.lock; S.cy = Math.atan2(S.f[0], S.f[2]); } if (k === 'f') keys.fire = true; if (S.finish && !e.repeat && (k === 'f' || k === ' ')) S.finish.ev.push(k); if (k === ' ' && !e.repeat) keys.tap = true; if (k === 'shift' && !e.repeat) keys.dashTap = true; if ('1234'.includes(k) && k) S.wpn = +k - 1; if (e.key === 'Escape' && !document.pointerLockElement) setPause(!S.paused); });
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ') e.preventDefault(); if (k === 'r') reset(); if (k === 'g') glyph = (glyph + 1) % 3; if (k === 'c') S.portrait = !S.portrait; if (k === 'l' || k === 'tab') { e.preventDefault(); S.lock = !S.lock && !(S.final && S.boss.invis > 0); S.cy = Math.atan2(S.f[0], S.f[2]); } if (k === 'f') keys.fire = true; if (S.finish && !e.repeat && (k === 'f' || k === ' ')) S.finish.ev.push(k); if (k === ' ' && !e.repeat) keys.tap = true; if (k === 'shift' && !e.repeat) keys.dashTap = true; if ('1234'.includes(k) && k) S.wpn = +k - 1; if (e.key === 'Escape' && !document.pointerLockElement) setPause(!S.paused); });
 const pauseEl = document.getElementById('pause');
 function setPause(on) { S.paused = on; pauseEl.style.display = on ? 'block' : 'none'; for (const k in keys) keys[k] = false; if (on) document.exitPointerLock && document.exitPointerLock(); else cv.requestPointerLock && cv.requestPointerLock(); }
 // the browser frees the mouse on ESC: that is the pause
@@ -523,7 +523,7 @@ function hurtBoss(dmg, at, force) { dmg *= DIFF[CFG.diff].dealt;
   if (B.hp <= 0) startFinish(at);
 }
 // stun him and his copies break (a grab that's already got you plays out)
-const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) return; B.stun = s; B.laser = null; if (B.invis > 0) { B.invis = 0; S.sweep = null; why = 'TORN OUT OF THE WALL'; spark(S.eye, [2.6, 0.25, 0.35], 30, 8, 0.7); }
+const stunBoss = (s, why) => { const B = S.boss; if (B.hp <= 0 || B.stun > 0) return; B.stun = s; B.laser = null; if (B.invis > 0) { B.invis = 0; S.sweep = null; if (B.wasLock) S.lock = true; why = 'TORN OUT OF THE WALL'; spark(S.eye, [2.6, 0.25, 0.35], 30, 8, 0.7); }
   if (S.cgrab && S.cgrab.ph === 'fly') { for (const C of S.cgrab.clones) if (!C.gone) spark(add(C.p, [0, 1.1, 0]), [2.4, 2.3, 2.2], 22, 7, 0.6); S.cgrab = null; S.pops.push({ p: add(S.eye, [0, 1.6, 0]), v: 0, txt: 'CLONES SHATTERED', t: 0 }); }
   sfx('caught'); S.pops.push({ p: add(S.eye, [0, ER + 0.8, 0]), v: 0, txt: `STUNNED${why ? ' · ' + why : ''} · HIT IT!`, t: 0 }); };
 // the finishing cut: three prompts. miss one and it tears itself back together
@@ -672,12 +672,12 @@ function cloneGrabStep(dt, P, p) {
 function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; flying clone neck-grab & slam; homing orbs; invisible cloak phase
   const B = S.boss, p = S.p;
   if (B.stun > 0) B.invis = 0;
-  if (B.invis > 0 && !S.held) B.invis = Math.max(0, B.invis - dt);
+  if (B.invis > 0 && !S.held) { B.invis = Math.max(0, B.invis - dt); if (B.invis <= 0 && B.wasLock) S.lock = true; }
   const busy = S.cgrab || S.punch || S.held || (S.tgs && S.tgs.length);
   if (B.rest > 0) B.rest -= dt; else if ((B.rnd = (B.rnd || 0) + dt * S.ramp) > 7 && !busy && B.invis <= 0) { B.rnd = 0; B.rest = B.hp < FINAL_HP * 0.5 ? 3.5 : 4.5; }   // attack rounds with a breather between
   if (!S.cgrab && !S.held && !S.finish && !(B.rest > 0)) {   // nothing new while a grab or the finisher plays
     if (B.invis <= 0 && (B.invT = (B.invT == null ? 5.0 : B.invT) - dt * S.ramp) <= 0) {
-      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 6.5; S.spikes = []; S.haz = S.haz.filter((h) => h.k !== 'orb'); B.tgT = 0.4; B.iwave = 1.6; B.isw = 2.6;
+      B.invT = B.hp < FINAL_HP * 0.5 ? 7.5 : 9.5; B.invis = 6.5; B.wasLock = S.lock; S.lock = false; S.spikes = []; S.haz = S.haz.filter((h) => h.k !== 'orb'); B.tgT = 0.4; B.iwave = 1.6; B.isw = 2.6;
       sfx('warp'); S.pops.push({ p: add(S.eye, [0, 1.0, 0]), v: 0, txt: 'INVISIBLE MODE · HE IS THE DOME NOW', t: 0 });
       spark(S.eye, [2.6, 0.25, 0.35], 24, 7, 0.6);
     }
