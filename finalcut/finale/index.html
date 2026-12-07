@@ -517,15 +517,16 @@ function startCloneGrab(P) {
   const dir = nrm([P[0] - S.eyeP[0], 0, P[2] - S.eyeP[1]]), sd = [-dir[2], 0, dir[0]];
   const fy = Math.max(0.7, (S.eye[1] || 3.0) - 2.155);
   const clones = [-1, 1].map((s, i) => ({
-    p: (() => { let x = P[0] + sd[0] * s * 7, z = P[2] + sd[2] * s * 7; const r = Math.hypot(x, z), m = S.arenaR - 1.5; if (r > m) { x *= m / r; z *= m / r; } return [x, fy + 0.15, z]; })(),   // one each side of you: a pincer
-    f: [-sd[0] * s, 0, -sd[2] * s], pitch: -0.08, roll: -s * 0.12, side: s, main: i === 0, scale: 1.08, gone: false,
+    p: [S.eyeP[0], fy + 0.15, S.eyeP[1]], o: [S.eyeP[0], fy + 0.15, S.eyeP[1]],   // they peel out of him...
+    to: (() => { let x = P[0] + sd[0] * s * 6 - dir[0] * 2, z = P[2] + sd[2] * s * 6 - dir[2] * 2; const r = Math.hypot(x, z), m = S.arenaR - 1.5; if (r > m) { x *= m / r; z *= m / r; } return [x, fy + 0.6, z]; })(),   // ...and fan out either side of you: a pincer
+    f: [...dir], pitch: -0.08, roll: -s * 0.12, side: s, main: i === 0, scale: 1.08, gone: false,
   }));
   S.cgrab = { ph: 'fly', t: 0, clones, slamRing: null };
   S.pops.push({ p: add(S.eye, [0, 0.8, 0]), v: 0, txt: 'DODGE! CLONE NECK-GRAB', t: 0 });
   sfx('open');
 }
 // Clone_Grab_Slam frames (1..66): reach 1-24, grip 24-28, lift 28-47, slam 47-55, hold 55-66
-const GF = (f) => (f - 1) / 65;
+const GF = (f) => (f - 1) / 65, SPLIT_T = 0.85;
 function grabHand(C, u) {   // the clip's right palm in world space for a clone at C.p facing C.f (poseBoss with no pitch/roll)
   const K = BOSS.skin, H = K.hand, q = Math.max(0, Math.min(1, u)) * (K.NS - 1), i = Math.min(K.NS - 2, Math.floor(q)), g = q - i, o = 3 * K.NS * 3;
   const h = [0, 1, 2].map((k) => H[o + i * 3 + k] * (1 - g) + H[o + (i + 1) * 3 + k] * g), f = C.f, sq = C.scale || 1;
@@ -538,7 +539,7 @@ function grabPlace(C, nk, u) { if (!(BOSS && BOSS.skin)) return; C.gu = u; C.p =
 function cloneGrabStep(dt, P, p) {
   const G = S.cgrab; if (!G) return;
   G.t += dt;
-  if (G.ph === 'fly') for (const C of G.clones) C.gu = BOSS && BOSS.skin ? Math.min(GF(24), G.t / 0.9 * GF(24)) : null;   // reaching in, the hand opening
+  if (G.ph === 'fly') for (const C of G.clones) C.gu = BOSS && BOSS.skin ? Math.min(GF(24), Math.max(0, G.t - SPLIT_T + 0.5) / 0.9 * GF(24)) : null;   // reaching in, the hand opening
   const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   if (G.ph === 'fly') {
     for (const C of G.clones) {
@@ -549,11 +550,12 @@ function cloneGrabStep(dt, P, p) {
       const tgt = [P[0] + sdP[0] * flankOff, Math.max(0.55, p.y + 0.18), P[2] + sdP[2] * flankOff];
       const v = sub(tgt, C.p), dist = len(v) || 1e-4, dXZ = nrm([v[0], 0, v[2]]);
       C.f = nrm(mix(C.f, dXZ, Math.min(1, dt * 10)));
-      if (G.t < 0.25) {
-        // Brief crossed-arms hover surge before rocketing in
-        const u = G.t / 0.25; C.p[1] += dt * 0.9; C.pitch = -0.15 * u; C.reaching = false;
+      if (G.t < SPLIT_T) {
+        // out of the boss and round to your sides, in plain sight: that's the tell
+        const u = G.t / SPLIT_T, e = u * u * (3 - 2 * u); C.p = add(mix(C.o, C.to, e), [0, Math.sin(Math.PI * u) * 1.2, 0]); C.f = nrm([P[0] - C.p[0], 0, P[2] - C.p[2]]); C.pitch = 0; C.reaching = false;
+        if (Math.random() < 0.5) spark(add(C.p, [0, 1.1, 0]), [2.2, 2.1, 2.0], 1, 2, 0.4);
       } else {
-        const sp = 16.5 + 4.5 * Math.min(1, (G.t - 0.25) / 0.6);
+        const sp = 11 + 5 * Math.min(1, (G.t - SPLIT_T) / 0.6);   // a beat slower than before: dash sideways as they dive
         const stepV = mul(nrm(v), sp * dt);
         C.p = add(C.p, stepV);
         C.pitch = -0.48; C.roll = C.side * 0.14 * Math.sin(G.t * 9); C.reaching = true;
@@ -575,7 +577,7 @@ function cloneGrabStep(dt, P, p) {
         }
       }
     }
-    if (G.t > 1.45) {
+    if (G.t > SPLIT_T + 1.3) {
       G.clones.forEach((C) => spark(add(C.p, [0, 1.2, 0]), [2.4, 0.25, 0.5], 18, 6, 0.5));
       S.cgrab = null; stunBoss(2.2, 'CLONES DODGED');
     }
@@ -931,6 +933,7 @@ function drawFight(mu, one) {
   const B = S.boss;
   if (S.form) for (let i = 0; i < 3; i++) { const c = add(S.eye, [0, -1.6 - i * 0.35, 0]), r = 0.72 + i * 0.24; draw(RING, M4.mul(orient(c, [Math.sin(S.t + i) * 0.25, 1, Math.cos(S.t * 0.7 + i) * 0.25], [r, r, 0.5]), M4.Rz(S.t * (1 + i * 0.5))), [2.2, 0.4, 3.6].map((v) => v * (0.6 + 0.4 * Math.sin(S.t * 4 + i)))); }   // psychic rings holding the final form aloft
   if (S.grab && S.grab.t < 0.6) { const k = 1 - S.grab.t / 0.6; draw(RING, orient([S.grab.x, 0.06, S.grab.z], [0, 1, 0], [1.7 + k, 1.7 + k, 1]), [2.6, 0.7, 4]); draw(DISC, orient([S.grab.x, 0.03, S.grab.z], [0, 1, 0], [1.7, 1.7, 1]), [0.5, 0.15, 0.8]); }
+  if (S.cgrab && S.cgrab.ph === 'fly') { const k = 0.7 + 0.3 * Math.sin(S.t * 24), P0 = pos(S.p); draw(DISC, orient([P0[0], 0.03, P0[2]], [0, 1, 0], [1.4 * k, 1.4 * k, 1]), [3.4, 0.25, 0.2]); draw(RING, orient([P0[0], 0.04, P0[2]], [0, 1, 0], [1.6, 1.6, 1]), [4, 0.4, 0.3]); }   // you're the target: move
   if (S.cgrab && S.cgrab.ph === 'fly') { for (const C of S.cgrab.clones) if (!C.gone) draw(RING, orient([C.p[0], 0.06, C.p[2]], [0, 1, 0], [0.95, 0.95, 1]), [3.2, 0.4, 2.2]); }
   if (S.cgrab && S.cgrab.slamRing && S.cgrab.slamRing.t < 0.55) { const R = S.cgrab.slamRing, k = R.t / 0.55, sz = 0.8 + k * 4.5, fade = 1 - k; draw(RING, orient(R.p, [0, 1, 0], [sz, sz, 1.6]), [3.8 * fade, 0.55 * fade, 0.35 * fade]); }
   if (S.lungeWarn > 0) draw(DISC, orient([S.eyeP[0], 0.03, S.eyeP[1]], [0, 1, 0], [ER * 1.6, ER * 1.6, 1]), [3 + Math.sin(S.t * 30), 0.3, 0.25]);   // it's about to charge
