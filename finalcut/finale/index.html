@@ -672,9 +672,10 @@ function cloneGrabStep(dt, P, p) {
 function finalAttacks(dt, P) {   // from the floor, anywhere, with almost no warning; flying clone neck-grab & slam; homing orbs; invisible cloak phase
   const B = S.boss, p = S.p;
   if (B.stun > 0) B.invis = 0;
-  if (B.meld) { const M = B.meld; M.t += dt; const to = [M.d[0] * (S.arenaR - 1.2), M.d[2] * (S.arenaR - 1.2)], k = ease(M.t / 1.6);   // the ghost drifts to the nearest wall first, so you see where he went
+  if (B.meld) { const M = B.meld; M.t += dt; const to = [M.d[0] * (S.arenaR - 1.2), M.d[2] * (S.arenaR - 1.2)], k = ease((M.t - 1.0) / 1.6); M.to = to;   // the ghost drifts to the nearest wall first, so you see where he went
     S.eyeP = [M.from[0] + (to[0] - M.from[0]) * k, M.from[1] + (to[1] - M.from[1]) * k]; S.eyeTo = [...S.eyeP]; if (Math.random() < 0.5) spark(S.eye, [2.6, 0.25, 0.35], 1, 3, 0.4);
-    if (M.t > 1.8) { B.meld = null; sfx('boom'); S.shake = 0.6; spark([to[0], 1.5, to[1]], [2.6, 0.25, 0.35], 40, 8, 0.8); S.pops.push({ p: [to[0], 2.5, to[1]], v: 0, txt: 'INVISIBLE MODE · HE IS THE DOME NOW', t: 0 }); } }
+    if (M.t > 2.6 && !M.in) { M.in = 1; B.wallA = Math.atan2(to[1], to[0]); sfx('boom'); S.shake = 0.6; spark([to[0], 1.5, to[1]], [2.6, 0.25, 0.35], 40, 8, 0.8); S.pops.push({ p: [to[0], 2.5, to[1]], v: 0, txt: 'INVISIBLE MODE · HE IS THE DOME NOW', t: 0 }); }
+    if (M.t > 3.2) B.meld = null; }
   if (B.invis > 0 && !S.held && !B.meld) { B.invis = Math.max(0, B.invis - dt); if (B.invis <= 0 && B.wasLock) S.lock = true; }
   const busy = S.cgrab || S.punch || S.held || (S.tgs && S.tgs.length);
   if (B.rest > 0) B.rest -= dt; else if ((B.rnd = (B.rnd || 0) + dt * S.ramp) > 7 && !busy && B.invis <= 0) { B.rnd = 0; B.rest = B.hp < FINAL_HP * 0.5 ? 3.5 : 4.5; }   // attack rounds with a breather between
@@ -768,7 +769,7 @@ function tgTip(T) { if (T.rip) return T.tip; if (T.ph === 'warn') { const k = Ma
 function tentacle(dt) {
   const B = S.boss, p = S.p, P = pos(p); S.tgs = S.tgs || [];
   if (!S.tgs.length && !((S.final && (S.formT < 4 || B.rest > 0 || S.punch || B.meld)) || S.cgrab || S.held || S.finish || B.phase < 1 || B.stun > 0 || B.daze > 0 || B.laser || S.lunge || S.php <= 0) && (B.tgT = (B.tgT == null ? 6 : B.tgT) - dt * S.ramp) <= 0) {
-    if (S.final && B.invis > 0) { B.tgT = 1.0; const th = Math.atan2(P[2], P[0]);   // out of the dome wall, three sides of you
+    if (S.final && B.invis > 0) { B.tgT = 1.0; const th = B.wallA != null ? B.wallA + (Math.random() - 0.5) * 1.2 : Math.atan2(P[2], P[0]);   // out of the dome wall, three sides of you
       for (let k = 0; k < 3; k++) { const w = th + [0, 1.0, -1.0][k] + (Math.random() - 0.5) * 0.4, a = [Math.cos(w) * (S.arenaR - 0.8), Math.sin(w) * (S.arenaR - 0.8)], ang = Math.atan2(P[2] - a[1], P[0] - a[0]);
         S.tgs.push({ ph: 'warn', t: -k * 0.35, i: -1, wall: 1, ang, a, by: 1.2, off: 0, d: [Math.cos(ang), Math.sin(ang)], L: 1.5, L0: 1.5 }); }
       sfx('open'); }
@@ -837,7 +838,7 @@ function hitNode(o) { if (hitTip(o)) return true; const B = S.boss; if (!B.nodes
   for (const n of B.nodes) if (n.hp > 0 && len(sub(o.p, nodePos(n))) < 0.75) { const q = nodePos(n); n.hp -= o.k === 'reel' ? 30 : 6; spark(q, [4, 2.4, 0.6], 6, 4);
     if (n.hp <= 0) { sfx('crack'); S.shake = 0.3; spark(q, [4, 1.5, 0.4], 26, 8, 0.9, 0.1); S.picks.push({ p: [q[0], 0.4, q[2]], n: 2 }); S.pops.push({ p: q, v: 0, txt: `ROOT NODE ${B.nodes.filter((m) => m.hp > 0).length ? 'BROKEN' : 'BROKEN · IT CAN BLEED NOW'}`, t: 0 }); }
     if (o.k === 'reel') impact(o, o.p, false); return true; } return false; }
-const inCut = () => !!(S.held || (S.cgrab && S.cgrab.ph !== 'fly') || S.finish);   // a grab or the finisher is playing
+const inCut = () => !!(S.boss.meld || S.held || (S.cgrab && S.cgrab.ph !== 'fly') || S.finish);   // a grab or the finisher is playing
 function hurtMe(d, cut) { d *= DIFF[CFG.diff].taken; if (!cut && (inCut() || S.t - (S.lastCut || -9) < 1.0)) return;   // a second to get your feet back after
   if (S.p.roll > 0 || S.php <= 0 || S.ihit > 0 || S.win || S.t < 4) return; S.php = Math.max(0, S.php - d); S.ihit = 0.6; S.shake = 0.45; sfx('hurt'); if (S.php <= 0) { S.dead = S.t; if (document.exitPointerLock) document.exitPointerLock(); sfx('caught'); S.p.jet = 0; S.haz = []; S.spikes = []; S.boss.laser = null; if (pose.gun) { const g = pose.gun; S.drop = { w: WPN[S.wpn], p: [g[12], g[13], g[14]], v: add(mul(S.face, 2.5), [(Math.random() - 0.5) * 2, 4.5, 0]), a: 0, m: g, R: g.slice() }; } } }
 // where a portal shot opens: the first thing the aim ray meets: the floor, the god (it opens floating just off its skin),
@@ -1029,7 +1030,7 @@ function update(dt) {
   if (S.t > 0.9 && !p.out) { p.out = true; p.vy = 4; sfx('crack'); }   // flung out through the tear
   if (p.out && p.r > 12 && intro) p.r -= dt * 10;
   let moving = false; const P0 = pos(p), toE = nrm([S.eyeP[0] - P0[0], 0, S.eyeP[1] - P0[2]]);
-  const alive = S.php > 0 && !S.win && !S.finish;
+  const alive = S.php > 0 && !S.win && !S.finish && !S.boss.meld;   // the meld is a cutscene: you watch
   if (!intro && alive) {
     // locked on (L / Tab toggles): W/S toward or away from the god, A/D run round it, sideways, facing where you run.
     // unlocked: the camera is yours (Q/E, arrows or drag); WASD runs relative to it.
@@ -1065,6 +1066,8 @@ function update(dt) {
     const cd = [Math.sin(S.cy) * Math.cos(S.cp), Math.sin(S.cp), Math.cos(S.cy) * Math.cos(S.cp)], piv = add(add(pos(p), mul(right, 0.95)), [0, 1.75, 0]);
     follow = sub(piv, mul(cd, 4.2)); follow[1] = Math.max(0.4, follow[1]); look = add(piv, mul(cd, 10)); }
   if (S.php <= 0) { const k = Math.min(1, (S.t - S.dead) / 1.5); follow = add(follow, add(mul(f, -2.2 * k), [0, 2.6 * k, 0])); look = mix(look, pos(p), 0.6 * k); }
+  if (S.boss.meld) { const M = S.boss.meld, bk = nrm([pos(p)[0] - S.eye[0], 0, pos(p)[2] - S.eye[2]]), sd = [-bk[2], 0, bk[0]], tgt = M.in ? [M.to[0], 2, M.to[1]] : add(S.eye, [0, -0.8, 0]);   // cutscene: over your shoulder, on him
+    const b0 = [M.from[0], S.eye[1], M.from[1]]; follow = add(add(add(b0, mul(bk, 7)), mul(sd, 3)), [0, 0.3, 0]); look = tgt; }   // beside where he started, watching him go
   if (S.held) { const D = S.held, mid = add(mix(mix(D.P0, D.H, 0.5), D.ank, 0.4), [0, 0.1, 0]); follow = add(add(mid, mul(D.side, 5.8)), [0, 0.5, 0]); look = mid; }   // cutscene: side on
   if (S.cgrab && S.cgrab.ph !== 'fly') { const G = S.cgrab, C = G.grabber, mid = mix(C.p, G.neckW || G.slamPt, 0.5); follow = add(add(add(mid, mul(G.side, 3.6)), mul(G.d, 1.35)), [0, 0.72, 0]); look = add(mid, [0, 0.62, 0]); }   // neck-grab -> arena slam cutscene: closer 3/4 side-front so hands, thumbs & eye slit read cleanly
   if (S.final) { const fr = Math.hypot(follow[0], follow[2]); if (fr > 16.8) { follow[0] *= 16.8 / fr; follow[2] *= 16.8 / fr; } follow[1] = Math.min(follow[1], 9); }   // keep the camera inside the flesh box   // the camera pulls up and back to watch him go down
@@ -1162,7 +1165,7 @@ function render(dt) {
         const bScale = 1.22;
         const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale) - (S.final && S.formT < 2.8 ? 2.6 * (1 - ease((S.formT - 1.4) / 1.3)) : 0);   // rising up out of the opening pod
         const B = S.boss, soon = (t) => !(B.rest > 0.6) && t != null && t < 1.2, isAtt = !!(S.cgrab || S.punch || (S.tgs && S.tgs.length) || soon(B.fgrab) || soon(B.fpunch) || soon(B.tgT) || soon(B.fspk) || soon(B.forb) || S.spikes.some((k) => k.h > 0.1 || k.t < (k.w || 0.9)) || S.haz.length);   // Float_Move_Attack while attacking or about to; Float_Move_Normal otherwise
-        const isInv = S.boss.invis > 0;
+        const isInv = S.boss.invis > 0 && !(S.boss.meld && S.boss.meld.t < 0.8 + 0.2 * (Math.sin(S.t * 60) > 0));   // flickers out, then the ghost
         S.bAtk = S.bAtk == null ? +isAtt : S.bAtk + (+isAtt - S.bAtk) * Math.min(1, dt * 2.5);   // tentacles ease between calm and attack
         const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
         const PU = S.punch, fwP = PU ? PU.f : fwB;   // he turns to face where he punches
