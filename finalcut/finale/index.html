@@ -1043,7 +1043,7 @@ function drawFight(mu, one) {
 }
 function update(dt) {
   S.t += dt; const p = S.p, intro = S.t < 3.2;
-  if (S.t > 3.2 && !S.guided) { S.guided = true; showGuide(); }   // the how-to card waits for the coming-out cutscene
+  if (S.t > 3.2 && !S.guided) { S.guided = true; showGuide(true); }   // the how-to card, every time you come out of the tear
   // the ASCII world spills out of the tear with you: glyphs (and scraps of Reel 3's labels) fly out into 3D and fade
   const ux = [-PAGEN[2], 0, PAGEN[0]], spill = (n, sp) => { for (let i = 0; i < n; i++) { const y = (Math.random() - 0.5) * 6, x = (Math.random() - 0.5) * 1.6;
     S.gly.push({ P: [PAGE[0] + ux[0] * x, PAGE[1] + y, PAGE[2] + ux[2] * x], V: [-PAGEN[0] * sp * (0.4 + Math.random()) + (Math.random() - 0.5) * 3, (Math.random() - 0.3) * 3, -PAGEN[2] * sp * (0.4 + Math.random()) + (Math.random() - 0.5) * 3],

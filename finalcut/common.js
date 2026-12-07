@@ -173,7 +173,7 @@ function guide(id, title, lines, wait) {   // wait: on the first visit, don't op
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h' && el.style.display === 'none') open(); });
   const first = !localStorage.getItem('finalcut-guide-' + id); if (first) localStorage.setItem('finalcut-guide-' + id, '1');
   if (first && !wait) open();
-  return () => { if (first) open(); }; }
+  return (always) => { if ((first || always) && !window.FC_NOGUIDE) open(); }; }   // FC_NOGUIDE: set by the test bots
 const guideOpen = () => !!guideEl && guideEl.style.display !== 'none';
 return { tapDash, guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
 })();

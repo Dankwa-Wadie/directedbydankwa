@@ -5,7 +5,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
 const BASE = 'http://localhost:8765/finalcut/', OUT = process.env.OUT || '.';
 (async () => { const b = await chromium.launch({ channel: 'chrome' }); const p = await b.newPage({ viewport: { width: 960, height: 540 } });
-  await p.addInitScript(() => { for (const k of ['reel1', 'reel2', 'reel3', 'finale']) localStorage.setItem('finalcut-guide-' + k, '1'); });
+  await p.addInitScript(() => { for (const k of ['reel1', 'reel2', 'reel3', 'finale']) localStorage.setItem('finalcut-guide-' + k, '1'); window.FC_NOGUIDE = 1; });
   const errs = []; p.on('pageerror', (e) => errs.push(new URL(p.url()).pathname + ': ' + e.message));
   const log = (m) => console.log(m), here = () => new URL(p.url()).pathname, wait = async (fn, ms = 15000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(fn, arg).catch(() => false)) return true; await p.waitForTimeout(100); } return false; };
   const go = async (want, ms = 15000) => { try { await p.waitForURL('**' + want, { timeout: ms }); log('  -> moved on to ' + here()); return true; } catch (e) { log('  !! expected to move on to ' + want + ', still on ' + here()); return false; } };
