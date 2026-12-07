@@ -17,7 +17,7 @@ document.querySelectorAll('[data-ansi], .info h2').forEach((el) => {
   const [art, cols] = blockText((el.dataset.ansi || el.textContent).toUpperCase());
   const pre = document.createElement('pre'); pre.className = 'ansi-title'; pre.setAttribute('aria-hidden', 'true'); pre.textContent = art;
   el.classList.add('has-ansi'); el.prepend(pre);
-  const fit = () => { pre.style.fontSize = Math.min(7, (el.clientWidth - 8) / cols / 0.61) + 'px'; };   // its own box: info columns are narrower than the screen
+  const fit = () => { pre.style.fontSize = Math.min(7, (el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight) - 4) / cols / 0.62) + 'px'; };   // its own box: info columns are narrower than the screen
   fit(); addEventListener('resize', fit);
 });
 
