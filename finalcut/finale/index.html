@@ -1048,7 +1048,7 @@ function render(dt) {
         const fwB = nrm([S.G[0], 0, S.G[2]]);
         const bScale = 1.22;
         const feetY = Math.max(0.55, S.eye[1] - 2.155 * bScale);
-        const B = S.boss, soon = (t) => t != null && t < 1.2, isAtt = !!(S.cgrab || S.punch || (S.tgs && S.tgs.length) || soon(B.fgrab) || soon(B.fpunch) || soon(B.tgT));   // Float_Move_Attack while attacking or about to; Float_Move_Normal otherwise
+        const B = S.boss, soon = (t) => t != null && t < 1.2, isAtt = !!(S.cgrab || S.punch || (S.tgs && S.tgs.length) || soon(B.fgrab) || soon(B.fpunch) || soon(B.tgT) || soon(B.fspk) || soon(B.forb) || S.spikes.some((k) => k.h > 0.1 || k.t < (k.w || 0.9)) || S.haz.length);   // Float_Move_Attack while attacking or about to; Float_Move_Normal otherwise
         const isInv = S.boss.invis > 0;
         S.bAtk = S.bAtk == null ? +isAtt : S.bAtk + (+isAtt - S.bAtk) * Math.min(1, dt * 2.5);   // tentacles ease between calm and attack
         const bTint = S.hit > 0 ? [1 + S.hit * 2, 1 - S.hit * 0.5, 1 - S.hit * 0.5] : isInv ? [1.22, 0.95, 0.95] : [1, 1, 1];
