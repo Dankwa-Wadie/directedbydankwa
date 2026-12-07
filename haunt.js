@@ -163,7 +163,7 @@ function frame(now) {
     const tx = (px / w - 0.5) * 2, ty = (py / h - 0.5) * 2; gx += (tx - gx) * 0.08; gy += (ty - gy) * 0.08;
     const r = eot.getBoundingClientRect(), cy = finale === 1 ? r.top + r.height / 2 : h * 0.55;
     window.EYE_NOW = { x: w / 2, y: cy, R: Math.min(w * 0.46, h * 1.1), open: open * blink, gx, gy };   // where the eye is, for the cards that pass over it
-    EyeGL.draw(w / 2, cy, Math.min(w * 0.46, h * 1.1), open * blink, gx, gy, now / 1000, Math.max(glow, rage * 0.7) * open, rage);
+    EyeGL.draw(w / 2, cy, Math.min(w * 0.46, h * 1.1), open * blink, gx, gy, now / 1000, Math.min(0.3, Math.max(glow, rage * 0.7)) * open, rage);   // behind text: never bright enough to wash it out
     eyeShown = true;
   } else { window.EYE_NOW = null; if (eyeShown && window.EyeGL) { EyeGL.clear(); eyeShown = false; } }
   drawTrail(now);
