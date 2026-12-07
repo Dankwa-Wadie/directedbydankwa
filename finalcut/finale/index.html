@@ -99,7 +99,7 @@ vec2 map(vec3 p) {
   if (uDome > 0. && !gSh) { float sh = -sdEll(p - vec3(0, -1., 0), vec3(FLOOR_R - .3, 12., FLOOR_R - .3)) + (fbm(p.xz * .35 + p.y * .4) - .5) * .9;   // final form: the flesh walls you in and closes overhead (left out of shadow rays, or it would black out the stage)
     U(r, max(sh, p.y - (uDome * 14. - 1.5)), 6.); }   // cutaway: the wall between the camera and you is see-through
   if (uTear < 8.5) { vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec3 pl = vec3(dot(d, ux), d.y, dot(d, uPageN));
-    U(r, max(sdBox(pl, vec3(7., 4., .03)), -rip(pl.xy)), 2.); }   // the torn page: after you come through it burns away
+    U(r, max(sdBox(pl, vec3(7., 4., .03)), uT > 3.2 ? -rip(pl.xy) : -1e3), 2.); }   // while you come out the rip is a solid black void you step out of; then it opens and burns away   // the torn page: after you come through it burns away
   // the god's roots: six of them, and as the fight goes on they creep out across the whole stage
   float rt = 1e9, R1 = mix(uER * 2.7, FLOOR_R - .8, uReach);
   if (uForm < .5) for (int i = 0; i < 6; i++) { if (mod(floor(uTgM / exp2(float(i))), 2.) > .5) continue; float a = float(i) / 6. * 6.283 + .3 + sin(uT * .3 + float(i)) * .04 * uReach; vec2 c = vec2(cos(a), sin(a));   // that root is out lashing
@@ -148,7 +148,12 @@ vec3 albedo(float m, vec3 p, vec3 n, out float spec, out vec3 emit) {
     float gly = step(.5, hash(cell * 7.1 + floor(f * vec2(3., 5.)))) * step(.12, f.x) * step(f.x, .88) * step(.1, f.y) * step(f.y, .9), hc = hash(cell);
     vec3 c = vec3(.03, .022, .028), ink = hc > .975 ? vec3(.16, .72, .86) : hc > .955 ? vec3(.96, .96, .26) : hc > .935 ? vec3(.74, .25, .74) : hc > .91 ? vec3(.95, .3, .3) : vec3(.5, .46, .42);   // Reel 3's ANSI colours
     if (hc > .8) c += gly * ink * .55;
-    float b = rip(uv); if (b < .45) { float e = 1. - smoothstep(0., .45, b); c += gly * vec3(.93, .9, .86) * e; emit = vec3(1., .12, .1) * (1. - smoothstep(0., .18, b)) * 1.3 + gly * vec3(1., .3, .25) * e; }
+    float b = rip(uv);
+    if (b < 0.) { vec2 fc = (uv + vec2(0., uT * .35)) / cs, fl = floor(fc), ff = fract(fc); float hv = hash(fl + 3.7);   // inside: black, with ASCII glyphs drifting in it
+      float gv = step(.5, hash(fl * 5.3 + floor(ff * vec2(3., 5.)))) * step(.15, ff.x) * step(ff.x, .85) * step(.1, ff.y) * step(ff.y, .9) * step(.72, hv);
+      vec3 gc = hv > .95 ? vec3(.16, .72, .86) : hv > .9 ? vec3(.96, .96, .26) : hv > .85 ? vec3(.74, .25, .74) : hv > .79 ? vec3(.95, .3, .3) : vec3(.93, .9, .86);
+      emit = gv * gc * 1.4 + vec3(.25, .02, .02) * smoothstep(-.6, 0., b); return vec3(0.); }
+    if (b < .45) { float e = 1. - smoothstep(0., .45, b); c += gly * vec3(.93, .9, .86) * e; emit = vec3(1., .12, .1) * (1. - smoothstep(0., .18, b)) * 1.3 + gly * vec3(1., .3, .25) * e; }
     return c; }
   if (m == 3.) {   // the eyeball: wet, veined, its iris and pupil turning to find you
     vec3 N = normalize(p - uE); float cg = dot(N, uG); vec3 ax = normalize(cross(uG, vec3(0, 1, .001))), ay = cross(uG, ax); float ang = atan(dot(N, ay), dot(N, ax));
@@ -1091,8 +1096,9 @@ function update(dt) {
   if (S.cgrab && S.cgrab.ph !== 'fly') { const G = S.cgrab, C = G.grabber, mid = mix(C.p, G.neckW || G.slamPt, 0.5); follow = add(add(add(mid, mul(G.side, 3.6)), mul(G.d, 1.35)), [0, 0.72, 0]); look = add(mid, [0, 0.62, 0]); }   // neck-grab -> arena slam cutscene: closer 3/4 side-front so hands, thumbs & eye slit read cleanly
   if (S.cgrab && S.cgrab.ph === 'up') { const G = S.cgrab, me = pos(p); follow = add(add(me, mul(G.side, 4.2)), [0, 1.3, 0]); look = add(me, [0, 0.55, 0]); }   // getting up: on you, from the side
   if (S.final) follow[1] = Math.min(follow[1], 9);   // keep the camera inside the flesh box   // the camera pulls up and back to watch him go down
-  const A = add(PAGE, mul(PAGEN, 7)), k = Math.max(0, Math.min(1, (S.t - 1.2) / 2)), e = k * k * (3 - 2 * k);
-  const want = { at: mix([A[0], 4, A[2]], follow, e), to: mix(PAGE, look, e) };
+  // coming out: a wide shot from the side, with you, the tear and the god all in frame; then it eases in behind your shoulder
+  const A = add(add(mix(PAGE, EYE, 0.4), mul([-PAGEN[2], 0, PAGEN[0]], 11)), [0, -0.6, 0]), k = Math.max(0, Math.min(1, (S.t - 2.3) / 0.9)), e = k * k * (3 - 2 * k);
+  const want = { at: mix(A, follow, e), to: mix(add(mix(PAGE, EYE, 0.5), [0, -0.6, 0]), look, e) };
   if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
   if ((S.held && S.held.cut) || (S.cgrab && S.cgrab.cut) || S.camCut) { if (S.held) S.held.cut = 0; if (S.cgrab) S.cgrab.cut = 0; S.camCut = 0; S.cam = want; }   // a hard cut in
   S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly' && S.cgrab.ph !== 'up') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
