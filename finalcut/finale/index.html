@@ -462,7 +462,7 @@ const FORCE_FINAL = new URLSearchParams(location.search).get('final') === '1';
 function reset() { S = { t: 0, p: { th: PAGE_A, r: PAGE_R, y: 3.2, vy: 0, ground: false, flips: 0, held: false, holdT: 0, land: 0, out: false, ph: 0, run: 0, jet: 0 }, G: [0, 0, 1], cam: null, open: 0, wpn: S ? S.wpn : 0, lock: false, cy: Math.PI, cp: 0.12, face: [0, 0, -1], aim: [0, 0, -1], f: [0, 0, -1], target: [0, 5, 0],
   finish: null, final: 0, formT: 0, form: 0, flesh: 0, grab: null, boss: { stun: 0, hp: BOSS_HP, phase: 1, orbT: 3, lasT: 6, waveT: 8, spkT: 5, laser: null, glare: 0, daze: 0, dazeCD: 0, reach: 0, guard: 0, guardT: 6, gdir: [0, 0, 1], nodes: null }, spikes: [], eyeP: [0, 0], eyeTo: [0, 0], moveT: 5, lunge: 0, lungeWarn: 0, reels: 6, picks: [], pickT: 8, arenaR: 18.9, php: 100, ihit: 0, shots: [], haz: [], fx: [], booms: [], splats: [], pops: [], portals: [null, null], portalNext: 0, ptCool: 0,
   cool: 0, heat: 0, over: 0, beam: null, flash: 0, fireT: 0, hit: 0, shake: 0, reelA: 0, reelKick: 0, rollCD: 0, dash: 3, fightT: 0, diff0: null, win: 0, dead: 0 }; ER = 3.2; S.squeeze = null; S.held = null; S.cgrab = null; if (S.p) { S.p.heldM = null; S.p.neckHold = 0; } S.tgs = []; S.p.roll = 0; S.p.down = 0; S.drop = null; S.p.fuel = 1; S.p.carry = 0;
-  if (FORCE_FINAL) { S.t = 3.3; S.p.out = true; S.p.r = 12; S.p.y = 0; S.p.ground = true; S.lock = true; S.eye = [...EYE]; S.final = 1; S.formT = 2.6; S.boss.hp = FINAL_HP; S.boss.orbT = S.boss.lasT = S.boss.waveT = S.boss.spkT = S.boss.guardT = 1e9; S.boss.fspk = 1.2; S.boss.forb = 2.5; S.boss.fgrab = 3.2; } }
+  if (FORCE_FINAL) { S.t = 3.3; S.p.out = true; S.p.r = 12; S.p.y = 0; S.p.ground = true; S.lock = true; S.eye = [...EYE]; startFinal(); } }
 let mdx = 0;
 // mouse look: click captures the pointer; move to look, left button fires, right button locks on, the wheel changes weapon
 addEventListener('mousemove', (e) => { if (document.pointerLockElement) { S.cy -= e.movementX * 0.0026; S.cp = Math.max(-0.45, Math.min(0.75, S.cp - e.movementY * 0.0022)); } else if (e.buttons) mdx += e.movementX; });
@@ -531,7 +531,7 @@ const FIN = [{ k: 'f', txt: 'CLAP THE SLATE!  press F / click', win: 1.3 }, { k:
 function startFinal() {   // it isn't over: the flesh floods the stage and the god stands up
   const B = S.boss; S.final = 1; S.formT = 0; B.hp = FINAL_HP; B.stun = 0; B.daze = 0; B.guard = 0; B.nodes = []; B.laser = null; S.arenaR = 18.9; S.spikes = []; S.haz = []; S.lunge = 0; S.tgs = []; S.held = null; S.cgrab = null; S.punch = null;
   B.orbT = B.lasT = B.waveT = B.spkT = B.guardT = 1e9; B.fspk = 1.2; B.forb = 2.5; B.fgrab = 3.2; B.invT = 5.0; B.invis = 0; sfx('boom'); S.shake = 1.4;
-  S.pops.push({ p: add(S.eye, [0, ER + 1.2, 0]), v: 0, txt: "IT ISN'T OVER · FINAL FORM", t: 0 }); }
+}
 const NECK_PIV = [0, 1.38, 0];
 function startCloneGrab(P) {
   const dir = nrm([P[0] - S.eyeP[0], 0, P[2] - S.eyeP[1]]), sd = [-dir[2], 0, dir[0]];
@@ -876,9 +876,15 @@ function fight(dt) {
     if (h.k === 'wave') { h.r += dt * 8.5; if (!h.hit && Math.abs(Math.hypot(P[0] - h.c[0], P[2] - h.c[1]) - h.r) < 0.6 && p.y < 0.8) { h.hit = 1; hurtMe(25); } return h.r < 20; }
     return false; });
   // ---- the god on the move: it wanders, and from phase 2 it charges you ----
-  if (S.final) { if (BOSS || BOSS_FAIL || S.formT < 1.1) S.formT += dt; S.flesh = Math.min(1, S.formT / 3); S.form = S.formT > 1.2 ? 1 : 0; ER = S.form ? 0.13 : 3.2; }   // the rise waits for his model, so the fight never starts without him
+  // the pod splits at formT 1.2: only then is it the final form (title, flesh, health bar)
+  if (S.final) { const T0 = S.formT; if (BOSS || BOSS_FAIL || S.formT < 1.1) S.formT += dt; S.flesh = ease((S.formT - 1.2) / 1.8);
+    if (T0 < 1.2 && S.formT >= 1.2) { sfx('boom'); S.shake = 1.4; S.pops.push({ p: add(S.eye, [0, 1.2, 0]), v: 0, txt: "IT ISN'T OVER · FINAL FORM", t: 0 }); }
+    S.form = S.formT > 1.2 ? 1 : 0; ER = S.form ? 0.13 : 3.2; }   // the rise waits for his model, so the fight never starts without him
   if (S.final && S.formT > 3 && B.hp > 0 && S.php > 0 && !S.finish && B.daze <= 0 && B.stun <= 0) finalAttacks(dt, P);
-  if (S.cgrab && S.php > 0) cloneGrabStep(dt, P, p);   // clones run on their own: a stun shatters the flying ones (stunBoss), not freezes them
+  if (S.cgrab && (S.php > 0 || S.cgrab.ph !== 'fly')) cloneGrabStep(dt, P, p);
+  else if (S.cgrab) { const G = S.cgrab; G.rt = (G.rt || 0) + dt;   // you're down: the clones fly back into him
+    for (const C of G.clones) if (!C.gone) { C.p = mix(C.p, [S.eye[0], C.p[1], S.eye[2]], Math.min(1, dt * 3)); C.scale = Math.max(0.05, 1.08 * (1 - G.rt / 0.8)); C.gu = Math.max(0, (C.gu || 0) - dt * 0.4); }
+    if (G.rt > 0.8) { for (const C of G.clones) if (!C.gone) spark(add(C.p, [0, 1.1, 0]), [2.4, 2.3, 2.2], 14, 5, 0.5); S.cgrab = null; } }   // clones run on their own: a stun shatters the flying ones (stunBoss), not freezes them
   if (S.finish) finishStep(dt);
   if (S.squeeze) squeezeStep(dt);
   if (S.held) heldStep(dt);
@@ -1151,7 +1157,7 @@ function render(dt) {
   if (S.t > 3.2) {
     const asp = V.W / V.H, proj = (q) => { const v = sub(q, S.cam.at), z = dot(v, fwd); if (z < 0.2) return null; return [V.W / 2 + dot(v, rt) / z * 1.5 / asp * V.W / 2, V.H / 2 - dot(v, up) / z * 1.5 * V.H / 2]; };
     const bar = (x, y, wd, k, col, label) => { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - 2, y - 2, wd + 4, 12); g.fillStyle = col; g.fillRect(x, y, wd * k, 8); if (label) txt(g, label, x, y - 8, BONE, 11); };
-    const B = S.boss, bw = Math.min(520, V.W * 0.5); bar(V.W / 2 - bw / 2, 60, bw, B.hp / (S.final ? FINAL_HP : BOSS_HP), B.daze > 0 ? '#ffd86a' : '#c0282b', `THE FALLEN GOD · ${S.final ? 'FINAL FORM' : 'PHASE ' + B.phase}`);
+    const B = S.boss, bw = Math.min(520, V.W * 0.5); if (!S.final || S.formT >= 1.2) bar(V.W / 2 - bw / 2, 60, bw, B.hp / (S.final ? FINAL_HP : BOSS_HP), B.daze > 0 ? '#ffd86a' : '#c0282b', `THE FALLEN GOD · ${S.final ? 'FINAL FORM' : 'PHASE ' + B.phase}`);
     bar(24, V.H - 64, 220, S.php / 100, S.ihit > 0 ? '#fff' : '#e8e2d0', 'DIRECTOR'); bar(24, V.H - 40, 110, p.fuel, p.fuel < 0.25 ? '#ff5a3c' : '#ffb347', 'JET FUEL');
     txt(g, 'DASH', 150, V.H - 48, BONE, 11); for (let i = 0; i < 3; i++) { const k = Math.max(0, Math.min(1, S.dash - i)); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(150 + i * 18, V.H - 40, 14, 8); g.fillStyle = k >= 1 ? '#9fe8ff' : '#456'; g.fillRect(150 + i * 18, V.H - 40, 14 * k, 8); }
     txt(g, `${S.fightT.toFixed(1)}s${best(CFG.diff) ? ' · best ' + best(CFG.diff).toFixed(1) + 's' : ''}`, V.W - 24, 62, '#888', 11, 'right');
