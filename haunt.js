@@ -14,10 +14,10 @@ const fit = (cv) => { const r = devicePixelRatio || 1, w = cv.clientWidth, h = c
 const tc = document.getElementById('title');
 let T = null;
 function buildTitle() {
-  const [g, w, h] = fit(tc), cw = w < 600 ? 6 : 8, ch = w < 600 ? 10 : 13;
+  const [g, w, h] = fit(tc), cw = w < 600 ? 4 : 8, ch = w < 600 ? 6 : 13;   // phones: finer cells, or the letters are too few rows tall to read
   const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d');
   mg.fillStyle = '#fff'; mg.textAlign = 'center'; mg.textBaseline = 'middle';
-  mg.font = `900 ${h * 0.15}px "Arial Black",Impact,sans-serif`; mg.fillText('DIRECTED  BY', w / 2, h * 0.39);
+  mg.font = `900 ${w < 600 ? Math.min(h * 0.22, w / 10.5) : h * 0.15}px "Arial Black",Impact,sans-serif`; mg.fillText('DIRECTED  BY', w / 2, h * (w < 600 ? 0.37 : 0.39));
   mg.font = `900 ${Math.min(h * 0.42, w * 0.17)}px "Arial Black",Impact,sans-serif`; mg.fillText('DANKWA', w / 2, h * 0.74);
   const cols = Math.floor(w / cw), rows = Math.floor(h / ch), s = document.createElement('canvas'); s.width = cols; s.height = rows;
   const sg = s.getContext('2d'); sg.drawImage(m, 0, 0, cols, rows);   // downscale = average coverage per cell

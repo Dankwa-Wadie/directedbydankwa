@@ -67,7 +67,9 @@ h1{margin-top:2px!important}
 .sec{max-width:1100px;margin:30px auto 0;padding:0 20px;position:relative;z-index:1}
 #camera{font:12px/1.15 Menlo,monospace;color:var(--dim);margin:10px 0 24px;overflow:hidden;white-space:pre}
 #camera .rec{color:var(--blood)}
-@media (max-width:600px){#camera{font-size:8px}}
+@media (max-width:600px){#camera{font-size:8px}
+  #title{height:200px}
+  article video,article .shots img{object-fit:contain}   /* phones: the whole frame, letterboxed, not cropped */}
 #game{position:fixed;inset:0;width:100%;height:100%;z-index:20;cursor:none}
 .fighting body{overflow:hidden}.fighting #trail{display:none}
 #fight-btn{margin:6px 0 14px;border-color:var(--blood)}
@@ -272,9 +274,9 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   <p style="font-size:13px">There are 5 secrets on this page. Some you type, some you draw. · Eye inspired by <a href="https://www.tiktok.com/@exwote" target="_blank" rel="noopener">@exwote</a>.</p>
 </footer>
 <script src="eye-gl.js"></script>
-<script src="haunt.js"></script>
+<script src="haunt.js?v=3"></script>
 <script src="imagine.js"></script>
-<script src="ascii-art.js"></script>
+<script src="ascii-art.js?v=2"></script>
 <script src="finalcut/common.js"></script>
 <script src="game.js"></script>
 </body>
