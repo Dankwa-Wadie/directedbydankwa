@@ -27,7 +27,6 @@ const SCENE = `#version 300 es
 precision highp float;
 uniform vec2 uRes; uniform float uT, uER, uOpen, uTear, uPh, uRun, uAir, uJet, uSq, uBlink, uHit;
 uniform vec3 uCam, uFwd, uRight, uUp, uE, uG, uP, uF, uAim, uPage, uPageN, uBeret, uClipP, uClipN;
-float cutR(vec3 p) { vec3 b = uP + vec3(0, 1, 0) - uCam; float h = clamp(dot(p - uCam, b) / dot(b, b), 0., 1.); return mix(6., 1.4, h) - length(p - uCam - h * b); }   // cutaway cone, wide at the camera, narrow at you
 uniform float uReach, uClipOn, uForm, uFlesh, uDome, uHasBoss; uniform vec4 uSpk[12]; uniform vec4 uTg[3]; uniform float uTgW; uniform float uTgH[3], uTgM; uniform vec4 uCo; uniform float uTgB; uniform vec3 uCoU;   // root reach 0..1; spikes: x, z, height, radius
 out vec4 o;
 const vec3 KEY = normalize(vec3(.35, .8, .45));
@@ -96,7 +95,7 @@ vec2 map(vec3 p) {
   if (gb < .3) { vec2 g = god(p); if (g.x < r.x) r = g; } else U(r, gb, 0.);
   U(r, max(abs(p.y + .4) - .4, length(p.xz) - FLOOR_R), 1.);   // the stage
   if (uDome > 0. && !gSh) { float sh = -sdEll(p - vec3(0, -1., 0), vec3(FLOOR_R - .3, 12., FLOOR_R - .3)) + (fbm(p.xz * .35 + p.y * .4) - .5) * .9;   // final form: the flesh walls you in and closes overhead (left out of shadow rays, or it would black out the stage)
-    U(r, max(max(sh, p.y - (uDome * 14. - 1.5)), cutR(p)), 6.); }   // cutaway: the wall between the camera and you is see-through
+    U(r, max(sh, p.y - (uDome * 14. - 1.5)), 6.); }   // cutaway: the wall between the camera and you is see-through
   if (uTear < 8.5) { vec3 d = p - uPage, ux = normalize(cross(vec3(0, 1, 0), uPageN)); vec3 pl = vec3(dot(d, ux), d.y, dot(d, uPageN));
     U(r, max(sdBox(pl, vec3(7., 4., .03)), -(length(pl.xy) - uTear)), 2.); }   // the torn page: after you come through it burns away
   // the god's roots: six of them, and as the fight goes on they creep out across the whole stage
@@ -1078,7 +1077,11 @@ function update(dt) {
   if (S.portrait && !intro) { const fc = S.face, rc = [-fc[2], 0, fc[0]]; want.at = add(add(add(pos(p), mul(fc, 2.4)), mul(rc, -0.9)), [0, 1.35, 0]); want.to = add(pos(p), [0, 1.0, 0]); }   // C: a look at him from the front
   if ((S.held && S.held.cut) || (S.cgrab && S.cgrab.cut) || S.camCut) { if (S.held) S.held.cut = 0; if (S.cgrab) S.cgrab.cut = 0; S.camCut = 0; S.cam = want; }   // a hard cut in
   S.cam = !S.cam || intro || S.held || (S.cgrab && S.cgrab.ph !== 'fly' && S.cgrab.ph !== 'up') ? want : { at: mix(S.cam.at, want.at, Math.min(1, dt * 5)), to: mix(S.cam.to, want.to, Math.min(1, dt * 5)) };
-  if (S.final && S.formT > 2) { const me = pos(p), c = [...S.cam.at]; c[1] = Math.max(0.5, Math.min(c[1], domeY(me[0], me[2], 0.84))); S.cam = { at: c, to: S.cam.to }; }   // the camera may sit out past the wall (cut away in the shader); it only keeps under the dome's height over you
+  if (S.final && S.formT > 2) {   // backed against the flesh wall: the camera slides in along its line toward you (over the shoulder, still behind you, still facing him) until it's inside
+    const me = add(pos(p), [0, 1.5, 0]), c0 = S.cam.at, fits = (q) => q[1] < domeY(q[0], q[2], 1) - 0.6 && Math.hypot(q[0], q[2]) < 19.3;
+    let s = 1; if (!fits(c0)) { let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (fits(mix(me, c0, m))) lo = m; else hi = m; } s = lo; }
+    let c = mix(me, c0, s); if (s < 1) { const fw = nrm([S.cam.to[0] - c[0], 0, S.cam.to[2] - c[2]]), rt = [-fw[2], 0, fw[0]], c2 = add(c, mul(rt, -0.7 * (1 - s))); if (fits(c2)) c = c2; }   // the closer it gets, the further over your shoulder, so your head isn't in the middle
+    c[1] = Math.max(0.5, c[1]); S.cam = { at: c, to: S.cam.to }; }
   S.f = f; if (S.shake > 0) { S.shake -= dt; S.cam.at = add(S.cam.at, [(Math.random() - 0.5) * S.shake * 0.4, (Math.random() - 0.5) * S.shake * 0.4, 0]); }
   // he aims at the god when he faces it, otherwise straight ahead; held at the ready, never at the sky
   // the target: locked on, the god's pupil; free, whatever is under the crosshair (the eye, the floor, or far away)
