@@ -122,10 +122,11 @@ addEventListener('pointermove', (e) => {
   const now = performance.now(); pts.push([e.clientX, e.clientY, now]); while (pts.length && now - pts[0][2] > 1400) pts.shift();
   if (pts.length > 25) {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-    let sweep = 0, rad = 0;
+    let sweep = 0, rad = 0, rad2 = 0, pos = 0, n = pts.length - 1;
     for (let i = 1; i < pts.length; i++) { let d = Math.atan2(pts[i][1] - cy, pts[i][0] - cx) - Math.atan2(pts[i - 1][1] - cy, pts[i - 1][0] - cx);
-      d = Math.atan2(Math.sin(d), Math.cos(d)); sweep += d; rad += Math.hypot(pts[i][0] - cx, pts[i][1] - cy); }
-    if (Math.abs(sweep) > Math.PI * 3.6 && rad / pts.length > 30) { pts.length = 0; rageUntil = now + 3500; egg('circle', '> you drew the circle. it answered.'); }
+      d = Math.atan2(Math.sin(d), Math.cos(d)); sweep += d; if (d > 0) pos++; const r = Math.hypot(pts[i][0] - cx, pts[i][1] - cy); rad += r; rad2 += r * r; }
+    const mr = rad / n, round = Math.sqrt(Math.max(0, rad2 / n - mr * mr)) / mr < 0.35, oneWay = Math.max(pos, n - pos) / n > 0.85;   // a real loop: steady radius, one direction (random shaking isn't)
+    if (Math.abs(sweep) > Math.PI * 3.6 && mr > 30 && round && oneWay) { pts.length = 0; rageUntil = now + 3500; egg('circle', '> you drew the circle. it answered.'); }
   }
 });
 
