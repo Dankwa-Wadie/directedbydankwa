@@ -138,11 +138,11 @@ const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollH
 function frame(now) {
   drawTitle(now);
   const idle = now - last, bottom = atBottom();
-  const wantGrain = idle > 8000 ? 1 : 0;
-  if (bottom && idle > 6000 && !finale) { finale = 1; finaleAt = now; eot.textContent = 'end of transmission. ▓ we never stopped recording.'; }
+  const wantGrain = idle > 12000 ? 1 : 0;
+  if (bottom && idle > 20000 && !finale) { finale = 1; finaleAt = now; eot.textContent = 'end of transmission. ▓ we never stopped recording.'; }
   if (finale === 1 && now - finaleAt > 4000) finale = 2;          // after its last look it returns to centre
   // always there: dim while you move so the text stays readable, brighter the longer you stay still
-  const wantGlow = idle < 350 ? 0.2 : idle < 15000 ? 0.6 : 0.85;
+  const wantGlow = idle < 12000 ? 0.2 : idle < 30000 ? 0.6 : 0.85;   // stays dim while you read; only a long pause wakes it
   glow += (wantGlow - glow) * (wantGlow < glow ? 0.25 : 0.02);
   rage += ((now < rageUntil ? 1 : 0) - rage) * 0.06;
   grain += (wantGrain - grain) * (wantGrain ? 0.01 : 0.1);
