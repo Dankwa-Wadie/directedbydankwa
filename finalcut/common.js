@@ -96,8 +96,6 @@ function shape(s) {
     if (c && i - c.i <= 2) { if (a > c.a) { c.i = i; c.a = a; } } else corners.push({ i, a }); }
   const xs = s.map((p) => p[0]), ys = s.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cost = Math.min(0.6, len / 1400);
   if (corners.length >= 2) return { k: 'net', cost, r: { x: x0, y: y0, w: Math.max(20, x1 - x0), h: Math.max(16, y1 - y0), life: 10, drawn: true, net: true } };
-  if (corners.length === 1) { const tip = pts[corners[0].i], bx = (s[0][0] + s[s.length - 1][0]) / 2, by = (s[0][1] + s[s.length - 1][1]) / 2, d = Math.hypot(tip[0] - bx, tip[1] - by);
-    if (d > 15) return { k: 'dash', cost: 0.2, dir: [(tip[0] - bx) / d, (tip[1] - by) / d] }; }
   return x1 - x0 >= y1 - y0 ? { k: 'rect', cost, r: { x: x0, y: cy - 5, w: x1 - x0, h: 10, life: 6, drawn: true } } : { k: 'rect', cost, r: { x: cx - 6, y: y0, w: 12, h: y1 - y0, life: 6, drawn: true } };
 }
 // is a point inside one of your ink nets? (they shred the god's projectiles; you and your shots pass through)
@@ -108,6 +106,11 @@ function applyShape(r, p, parts) {
   if (r.k === 'dash') { p.dash = 0.22; p.dashV = [r.dir[0] * 820, r.dir[1] * 820]; sfx('warp'); return null; }
   return r.r;
 }
+// double-tap A or D: a dash that way (fast, straight, untouchable); a short cooldown so it can't be chained
+let tapK = '', tapT = 0;
+function tapDash(p, k, ok) { if (k !== 'a' && k !== 'd') return; const now = performance.now();
+  if (ok && k === tapK && now - tapT < 260 && !(p.dash > 0) && now - (p.dashAt || 0) > 450) { p.dashAt = now; applyShape({ k: 'dash', dir: [k === 'd' ? 1 : -1, 0] }, p); tapK = ''; return; }
+  tapK = k; tapT = now; }
 function dashStep(p, dt, parts) { if (!(p.dash > 0)) return; p.dash -= dt; p.vx = p.dashV[0]; p.vy = p.dashV[1];   // a dash: fast, straight, untouchable
   parts.push({ x: p.x, y: p.y - 20, vx: 0, vy: 0, g: 0, life: 0.25, t: 0, ch: '»', c: ANSI.bcyn }); if (p.dash <= 0) { p.vx *= 0.35; p.vy *= 0.35; } }
 // the weapon in the director's hand: each one its own pixel model (barrel points along +x, grip on the hand)
@@ -170,5 +173,5 @@ function guide(id, title, lines) {
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h' && el.style.display === 'none') open(); });
   if (!localStorage.getItem('finalcut-guide-' + id)) { localStorage.setItem('finalcut-guide-' + id, '1'); open(); } }
 const guideOpen = () => !!guideEl && guideEl.style.display !== 'none';
-return { guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
+return { tapDash, guide, guideOpen, ANSI, BONE, BLOOD, SAND, PR, unlocked, unlock, beret, cycleBeret, progress, sprite, sfx, fit, txt, bar, grain, card, burst, stepParts, drawParts, firstHit, trace, segDist, beamSegs, drawPortal, shape, drawInk, eye, coarse, slots, netHit, applyShape, dashStep, gun };
 })();

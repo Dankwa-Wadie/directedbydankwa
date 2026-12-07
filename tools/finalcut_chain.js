@@ -29,6 +29,7 @@ const BASE = 'http://localhost:8765/finalcut/', OUT = process.env.OUT || '.';
   await p.waitForTimeout(300); await p.evaluate(() => { const S = window.REEL.state(); window.REEL.dmg(S.eyes.find((e) => e.k === 'heart'), 1e6); });
   log('  dying: ' + await wait(() => window.REEL.state().state === 'dying', 4000)); await shot('3dying'); if (!await go('/finalcut/end/', 12000)) return b.close();
 
+  const replayAfterR3 = await p.evaluate(() => sessionStorage.getItem('finalcut-replay') !== null);
   log('THE END (after Reel 3)'); await p.waitForTimeout(1500); await p.keyboard.press(' ');
   log('  reel links shown: ' + await wait(() => document.getElementById('links').style.opacity == 1, 15000)); await p.waitForTimeout(1600); await shot('4end');
   await p.keyboard.press('Escape').catch(() => {}); await p.waitForTimeout(300);   // the joke video, if it opened
@@ -44,5 +45,6 @@ const BASE = 'http://localhost:8765/finalcut/', OUT = process.env.OUT || '.';
   log('  final form reached: ' + await p.evaluate(() => !!window.FINALE.state().final));
   for (let i = 0; i < 80 && !(await p.evaluate(() => !!window.FINALE.state().win)); i++) { await kill(); await p.waitForTimeout(250); }
   log('  won: ' + await p.evaluate(() => !!window.FINALE.state().win)); await p.waitForTimeout(1500); await shot('5won'); if (!await go('/finalcut/end/', 12000)) return b.close();
-  log('THE END (after the finale)'); await p.waitForTimeout(1500); await shot('6end');
+  log('THE END (after the finale)'); log('  Reel 3 replay skipped: ' + await p.evaluate(() => sessionStorage.getItem('finalcut-replay') === null)); await p.waitForTimeout(1500); await shot('6end');
+  log('  Reel 3 replay after Reel 3 itself was kept: ' + replayAfterR3);
   log('\npage errors: ' + (errs.length ? '\n  ' + errs.slice(0, 5).join('\n  ') : 'none')); await b.close(); })();

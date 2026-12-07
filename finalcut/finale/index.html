@@ -992,7 +992,7 @@ function fight(dt) {
   for (const b of S.booms) b.t += dt; S.booms = S.booms.filter((b) => b.t < 0.4);
   for (const q of S.pops) q.t += dt; S.pops = S.pops.filter((q) => q.t < 1.1);
   for (const q of S.portals) if (q) q.t += dt;
-  if (S.win && S.t - S.win > 7) location.href = '../end/';
+  if (S.win && S.t - S.win > 7) { sessionStorage.removeItem('finalcut-replay'); location.href = '../end/'; }   // straight to the credits: the Reel 3 replay belongs after Reel 3
 }
 function drawFight(mu, one) {
   const tint = (c) => gl.uniform3f(mu.uTint, c[0], c[1], c[2]), draw = (P, m, c) => { tint(c); one(m, P.vao, 0, P.n); };

@@ -32,6 +32,8 @@ const barRects = () => S.bars.map((b) => { const c = S.W / 2 + Math.sin(S.t * b.
 const solids = () => barRects().concat(S.drawn.filter((d) => !d.net));
 
 addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true;
+  if (!e.repeat) FC.tapDash(S.p, k, S.state === 'play');   // double-tap A/D: dash
+ 
   if (k === 'escape') location.href = '../../';
   if (k === 'b') { S.say = 'BERET: ' + FC.cycleBeret().toUpperCase(); S.sayT = 1.2; }
   if (k === 'r' && (S.state === 'lost' || S.state === 'clear')) reset();
@@ -148,13 +150,13 @@ function render() {
   txt(g, `TAKE ${S.take} · ${(S.time || S.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 18, BAR / 2, SAND, 11, 'right');
   const y = H - BAR / 2; ['1 INK', '2 PORTAL'].forEach((n, i) => txt(g, n, 200 + i * 90, y, S.weapon === i ? ANSI.byel : '#888', 12));
   txt(g, '♥', 400, y, ANSI.bred, 13); bar(g, 414, y, 10, Math.max(0, p.hp) / 100, ANSI.bred); txt(g, 'INK', 520, y, '#888', 11); bar(g, 550, y, 8, p.ink, ANSI.cyn);
-  if (S.state === 'play' && S.st < 8) txt(g, 'climb to the lens before the light reaches you · W jump · again = double jump · hold = jetpack · click ink · 2 portal gun · SHIFT+drag draw (line = platform · circle = shield · zigzag = net · arrow > = dash) · B beret', W / 2, BAR + 16, SAND, 11, 'center');
+  if (S.state === 'play' && S.st < 8) txt(g, 'climb to the lens before the light reaches you · W jump · again = double jump · hold = jetpack · click ink · 2 portal gun · SHIFT+drag draw (line = platform · circle = shield · zigzag = net) · double-tap A/D dash · B beret', W / 2, BAR + 16, SAND, 11, 'center');
   if (S.state === 'intro') { g.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - S.st / 3)})`; g.fillRect(0, BAR, W, H - 2 * BAR); txt(g, 'REEL 2 · THE PROJECTOR', W / 2, H * 0.45, BLOOD, 24, 'center'); txt(g, 'climb. the light is coming.', W / 2, H * 0.51, BONE, 13, 'center'); }
   if (S.state === 'lost') FC.card(g, W, H, `TAKE ${S.take + 1}`, 'the light caught you', BLOOD, '[R] another take   [ESC] back to the portfolio');
   if (S.state === 'clear') FC.card(g, W, H, 'REEL 2 CLEARED', `${S.time.toFixed(1)}s · best ${best()}s`, ANSI.byel, [S.newBeret ? 'unlocked: the gold beret (press B to wear it)' : 'press B to change beret', '[ENTER] REEL 3: THE TRUE FORM   [R] run it again   [ESC] back to the portfolio']);
 }
 window.REEL = { state: () => S, TOP };   // test hook (tools/finalcut_chain.js)
-FC.guide("reel2", "REEL 2 \u00b7 THE PROJECTOR \u00b7 HOW TO PLAY", ["New here: you <b>climb</b>. Reach the lens at the top before the light below reaches you.", "<b>W</b> jumps \u00b7 press it again in the air to double jump \u00b7 <b>hold W</b> for the jetpack.", "<b>Click</b> fires ink \u00b7 <b>2</b> is the portal gun.", "Hold <b>SHIFT</b> and drag the mouse to draw: a <b>line</b> makes a platform, a <b>circle</b> a shield, a <b>zigzag</b> a net, an arrow <b>&gt;</b> a dash.", "<b>B</b> changes your beret."]);   // how to play: first visit, H to see it again
+FC.guide("reel2", "REEL 2 \u00b7 THE PROJECTOR \u00b7 HOW TO PLAY", ["New here: you <b>climb</b>. Reach the lens at the top before the light below reaches you.", "<b>W</b> jumps \u00b7 press it again in the air to double jump \u00b7 <b>hold W</b> for the jetpack.", "<b>Click</b> fires ink \u00b7 <b>2</b> is the portal gun.", "Hold <b>SHIFT</b> and drag the mouse to draw: a <b>line</b> makes a platform, a <b>circle</b> a shield, a <b>zigzag</b> a net.", "<b>Double-tap A or D</b> to dash that way: nothing can hurt you mid-dash.", "<b>B</b> changes your beret."]);   // how to play: first visit, H to see it again
 (function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; if (!FC.guideOpen()) update(dt); render(); requestAnimationFrame(loop); })(last);
 })();
 </script>
