@@ -1213,7 +1213,7 @@ function render(dt) {
     if (wn === 'spot') bar(260, V.H - 64, 120, S.heat, S.over > 0 ? '#ff5a3c' : '#ffd86a', S.over > 0 ? 'OVERHEATED' : 'HEAT');
     if (wn === 'portal') txt(g, `PORTALS ${S.portals[0] ? 'A' : '-'} ${S.portals[1] ? 'B' : '-'} · next: ${'AB'[S.portalNext]} · orbs that enter one fly out of the other at the god`, 260, V.H - 58, '#e9a6ff', 11);
     txt(g, `TARGET ${S.lock ? 'LOCKED' : 'FREE'} (right click / L)`, V.W - 24, 46, S.lock ? '#ff8a7a' : '#888', 11, 'right');
-    const c = S.lock ? proj(S.target) : [V.W / 2, V.H / 2];   // the crosshair; locked, a reticle on the pupil
+    const c = inCut() ? null : S.lock ? proj(S.target) : [V.W / 2, V.H / 2];   // the crosshair (none in a cutscene); locked, a reticle on the pupil
     if (c) { g.strokeStyle = S.lock ? '#ff5a4a' : BONE; g.lineWidth = 1.5; g.beginPath(); g.arc(c[0], c[1], S.lock ? 16 : 7, 0, Math.PI * 2); g.moveTo(c[0] - 12, c[1]); g.lineTo(c[0] - 4, c[1]); g.moveTo(c[0] + 4, c[1]); g.lineTo(c[0] + 12, c[1]); g.stroke(); }
     for (const q of S.pops) { const s = proj(q.p); if (s) txt(g, q.txt || (q.crit ? `${Math.round(q.v)}!` : `${Math.round(q.v)}`), s[0], s[1] - q.t * 40, q.txt ? '#ffd86a' : q.crit ? '#ff5a4a' : BONE, q.crit || q.txt ? 16 : 12, 'center'); }
     if (!document.pointerLockElement && !S.win && S.php > 0 && !S.paused && !S.finish) txt(g, 'CLICK TO START · mouse locks to the camera · ESC pauses', V.W / 2, V.H / 2 + 60, '#888', 12, 'center');
