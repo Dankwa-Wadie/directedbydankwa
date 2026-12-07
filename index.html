@@ -33,7 +33,8 @@ h1 span{color:var(--sand)}
 main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px}
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 article video,article .shots{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
-article video{object-fit:contain}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
+article video{object-fit:contain}
+.beat{display:flex;gap:12px;align-items:center;margin-top:12px}.beat img{width:76px;height:76px;border-radius:6px;flex:none}.beat>div{flex:1;min-width:0}.beat p{margin:0 0 4px}.beat audio{width:100%}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
 .shots{display:flex;gap:4px;overflow:hidden}.shots img{width:50%;height:100%;object-fit:cover;object-position:top}
 .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
 h2{margin:0;font-size:21px}
@@ -201,12 +202,9 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   <div class="body">
     <h2>Beats · Logic Pro</h2>
     <p class="what">Three of my beats, made in Logic Pro.</p>
-    <p class="what" style="margin:10px 0 2px"><b>Emo Vocal Beat</b> · 2:03</p>
-    <audio controls preload="none" src="media/emo_vocal_beat.mp3" style="width:100%"></audio>
-    <p class="what" style="margin:10px 0 2px"><b>Buildup Beat</b> · 130 BPM · 0:52</p>
-    <audio controls preload="none" src="media/buildup_beat_130.mp3" style="width:100%"></audio>
-    <p class="what" style="margin:10px 0 2px"><b>Dark Trap</b> · 136 BPM · 0:28</p>
-    <audio controls preload="none" src="media/dark_trap_136.mp3" style="width:100%"></audio>
+    <div class="beat"><img src="media/emo_vocal_beat.jpg" alt="" loading="lazy"><div><p class="what"><b>Emo Vocal Beat</b> · 2:03</p><audio controls preload="none" src="media/emo_vocal_beat.mp3"></audio></div></div>
+    <div class="beat"><img src="media/buildup_beat_130.jpg" alt="" loading="lazy"><div><p class="what"><b>Buildup Beat</b> · 130 BPM · 0:52</p><audio controls preload="none" src="media/buildup_beat_130.mp3"></audio></div></div>
+    <div class="beat"><img src="media/dark_trap_136.jpg" alt="" loading="lazy"><div><p class="what"><b>Dark Trap</b> · 136 BPM · 0:28</p><audio controls preload="none" src="media/dark_trap_136.mp3"></audio></div></div>
     <p class="result">Made in Logic Pro</p>
   </div>
 </article>
@@ -280,5 +278,6 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <script src="ascii-art.js?v=2"></script>
 <script src="finalcut/common.js"></script>
 <script src="game.js"></script>
+<script>addEventListener("play",(e)=>document.querySelectorAll("audio,video").forEach((m)=>m!==e.target&&m.pause()),true)   // one track at a time</script>
 </body>
 </html>
