@@ -278,7 +278,10 @@ const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
 const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
 let BOSS = null;
-loadGLB('boss.glb', BOSS_PARTS).then((m) => fetch('boss_anim.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { if (b) bossSkin(m, b); }).finally(() => { BOSS = m; }))
+// model + animation must be the same build: a browser holding a cached older boss.glb next to a newer boss_anim.bin (or the
+// reverse) can't skin him, and he'd show as the old still model. On a mismatch, fetch both again past the cache.
+const loadBoss = (q) => loadGLB('boss.glb' + q, BOSS_PARTS).then((m) => fetch('boss_anim.bin' + q, q ? { cache: 'reload' } : {}).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { if (b) bossSkin(m, b); return m; }));
+loadBoss('').then((m) => (m.skin ? m : loadBoss('?r=' + Date.now()))).then((m) => { BOSS = m; if (!m.skin) console.warn('boss: animation never matched, showing the still model'); })
   .catch((e) => { BOSS_FAIL = 1; console.warn('boss', e); });
 // the flower pod the final form blooms out of (tools/director/make_pod.py); it also hides the wait while his model loads
 const POD_PARTS = ['podBulb', 'podCore', 'petal0', 'petal1', 'petal2', 'petal3', 'petal4', 'petal5']; let POD = null;
