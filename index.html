@@ -311,6 +311,6 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <script src="game.js"></script>
 <script>document.querySelectorAll('.filters button').forEach((b) => b.onclick = () => { document.querySelectorAll('.filters button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('#work article').forEach((a) => a.classList.toggle('hide', b.dataset.f !== 'all' && a.dataset.cat !== b.dataset.f)); });</script>
-<script>addEventListener("play",(e)=>document.querySelectorAll("audio,video").forEach((m)=>m!==e.target&&m.pause()),true)   // one track at a time</script>
+<script>addEventListener("play",(e)=>{if(e.target.muted)return;document.querySelectorAll("audio,video").forEach((m)=>m!==e.target&&!m.muted&&m.pause())},true)   // one audible track at a time; muted card previews keep looping</script>
 </body>
 </html>
