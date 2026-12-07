@@ -979,7 +979,6 @@ function drawFight(mu, one) {
   const B = S.boss;
   if (S.grab && S.grab.t < 0.6) { const k = 1 - S.grab.t / 0.6; draw(RING, orient([S.grab.x, 0.06, S.grab.z], [0, 1, 0], [1.7 + k, 1.7 + k, 1]), [2.6, 0.7, 4]); draw(DISC, orient([S.grab.x, 0.03, S.grab.z], [0, 1, 0], [1.7, 1.7, 1]), [0.5, 0.15, 0.8]); }
   if (S.cgrab && S.cgrab.ph === 'fly') { const k = 0.7 + 0.3 * Math.sin(S.t * 24), P0 = pos(S.p); draw(DISC, orient([P0[0], 0.03, P0[2]], [0, 1, 0], [1.4 * k, 1.4 * k, 1]), [3.4, 0.25, 0.2]); draw(RING, orient([P0[0], 0.04, P0[2]], [0, 1, 0], [1.6, 1.6, 1]), [4, 0.4, 0.3]); }   // you're the target: move
-  if (S.cgrab && S.cgrab.ph === 'fly') { for (const C of S.cgrab.clones) if (!C.gone) draw(RING, orient([C.p[0], 0.06, C.p[2]], [0, 1, 0], [0.95, 0.95, 1]), [3.2, 0.4, 2.2]); }
   if (S.cgrab && S.cgrab.slamRing && S.cgrab.slamRing.t < 0.55) { const R = S.cgrab.slamRing, k = R.t / 0.55, sz = 0.8 + k * 4.5, fade = 1 - k; draw(RING, orient(R.p, [0, 1, 0], [sz, sz, 1.6]), [3.8 * fade, 0.55 * fade, 0.35 * fade]); }
   if (S.lungeWarn > 0) draw(DISC, orient([S.eyeP[0], 0.03, S.eyeP[1]], [0, 1, 0], [ER * 1.6, ER * 1.6, 1]), [3 + Math.sin(S.t * 30), 0.3, 0.25]);   // it's about to charge
   for (const T of S.tgs || []) if (T.ph !== 'back' && T.ph !== 'hold' && T.t >= 0) { const k = T.ph === 'stuck' ? 0.55 + 0.15 * Math.sin(S.t * 10) : 0.35; draw(SPH, orient(tgTip(T), [0, 0, 1], [k, k, k]), [4, 1.2, 0.5]); }
