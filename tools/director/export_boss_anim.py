@@ -3,14 +3,16 @@
 #   blender -b tentacle_man_v4.blend -P tools/director/export_boss_anim.py -- finalcut/finale/boss_anim.bin finalcut/finale/boss.glb
 # boss_anim.bin: Float32 header [nBones, nClips, nSamples, nVerts, punchHitSample],
 #   then mats[clip][sample][bone][12] (3x4 row-major, bake pose -> clip pose, boss.glb part space),
-#   then Uint8 [nVerts][4] = bone1, bone2, weight1*255, weight2*255 for every vertex of the SKIN parts, in glTF node order.
-# Clips: 0 Float_Move_Normal, 1 Float_Move_Attack (loops; body bob cancelled), 2 Power_Punch_Knee_Pose (one-shot; sideways drift cancelled).
+#   then Uint8 [nVerts][4] = bone1, bone2, weight1*255, weight2*255 for every vertex of the SKIN parts, in glTF node order,
+#   then Float32 hand[clip][sample][3]: his right palm (where the grab holds a neck) in part space.
+# Clips: 0 Float_Move_Normal, 1 Float_Move_Attack (loops; body bob cancelled), 2 Power_Punch_Knee_Pose, 3 Clone_Grab_Slam (one-shots; sideways drift cancelled).
+# Run it in the live Blender too: sys.argv = ['', '--', out, glb]; exec(open(script).read())
 # The bake pose is Tentacle_Man_Poses frame 1: the pose export_boss_glb.py bakes the mesh in.
 import bpy, json, struct, sys
 from mathutils import Matrix, Vector, kdtree
 
 OUT, GLB = sys.argv[sys.argv.index('--') + 1:][:2]
-CLIPS = [('Float_Move_Normal', 1, 97, 'loop'), ('Float_Move_Attack', 1, 97, 'loop'), ('Power_Punch_Knee_Pose', 1, 76, 'once')]
+CLIPS = [('Float_Move_Normal', 1, 97, 'loop'), ('Float_Move_Attack', 1, 97, 'loop'), ('Power_Punch_Knee_Pose', 1, 76, 'once'), ('Clone_Grab_Slam', 1, 66, 'once')]
 NS = 48                   # samples per clip (loops: 12 per second; punch: one every 1.5 frames)
 SKIN = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal']   # the game's separate IK arms and the old tentAttack pose stay rigid
 SRC = ['tm_body', 'tm_pants', 'tm_belt', 'tm_gear', 'tm_pockets', 'tm_body_veins', 'tm_veins', 'tm_claws', 'tm_wraps', 'tm_tentacles', 'tm_suckers']
@@ -62,7 +64,7 @@ for node in J['nodes']:
             _, i, d = kd.find(Vector(struct.unpack_from('<3f', b, o + 12 * k))); far = max(far, d)
             j1, j2, w1 = wts[i]; q = round(w1 * 255); skin += bytes((j1, j2, q, 255 - q))
 
-mats = []; hit = 0
+mats = []; hand = []; hit = 0
 for name, f0, f1, kind in CLIPS:
     use(name); best = -1e9
     for k in range(NS):
@@ -73,11 +75,12 @@ for name, f0, f1, kind in CLIPS:
         for bn in BONES:
             D = K @ (fix @ M[bn] @ base[bn].inverted()) @ Ki
             mats += [D[r][c] for r in range(3) for c in range(4)]
-        if kind == 'once':   # the hit: the right fist furthest in front of the chest (-Y is his front)
+        hand += list(K @ ((fix @ M['wrist.R']) @ Vector((0, 0.08, 0))))
+        if name == 'Power_Punch_Knee_Pose':   # the hit: the right fist furthest in front of the chest (-Y is his front)
             reach = -((fix @ M['wrist.R']).translation.y - (fix @ M['spine02']).translation.y)
             if reach > best: best, hit = reach, k
 use('Tentacle_Man_Poses'); S.frame_set(1)
 head = [len(BONES), len(CLIPS), NS, len(skin) // 4, hit]
-open(OUT, 'wb').write(struct.pack(f'<{len(head) + len(mats)}f', *head, *mats) + bytes(skin))
+open(OUT, 'wb').write(struct.pack(f'<{len(head) + len(mats)}f', *head, *mats) + bytes(skin) + struct.pack(f'<{len(hand)}f', *hand))
 assert all(abs(sum(x * x for x in mats[i + r * 4:i + r * 4 + 3]) - 1) < 1e-3 for i in range(0, len(mats), 12) for r in range(3)), 'not rigid'
 print('wrote', OUT, len(head) * 4 + len(mats) * 4 + len(skin), 'bytes;', len(BONES), 'bones;', len(skin) // 4, 'skinned vertices; furthest weight lookup', round(far, 3), 'm; punch hit sample', hit, '/', NS)

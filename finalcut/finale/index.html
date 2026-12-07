@@ -284,22 +284,22 @@ function bossSkin(m, buf) {
   const H = new Float32Array(buf, 0, 5), nb = H[0], NC = H[1], NS = H[2], nv = H[3], nm = NC * NS * nb * 12, sk = new Uint8Array(buf, (5 + nm) * 4, nv * 4);
   const on = SKIN_PARTS.map((k) => BOSS_PARTS.indexOf(k)), n = m.X.length, J = new Float32Array(n * 2), W = new Float32Array(n * 2);
   let k = 0; for (let v = 0; v < n && k < nv; v++) if (on.includes(m.X[v])) { J[v * 2] = sk[k * 4]; J[v * 2 + 1] = sk[k * 4 + 1]; W[v * 2] = sk[k * 4 + 2] / 255; W[v * 2 + 1] = sk[k * 4 + 3] / 255; k++; }
-  if (k !== nv || NC < 3) { console.warn('boss anim: does not match boss.glb', k, nv); return; }   // stale file: keep the static boss
+  if (k !== nv || NC < 4) { console.warn('boss anim: does not match boss.glb', k, nv); return; }   // stale file: keep the static boss
   gl.bindVertexArray(m.vao);
   [[J, 6], [W, 7]].forEach(([d, loc]) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0); });
   gl.bindVertexArray(null);
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);   // one row per (clip, sample); 3 texels per bone
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, nb * 3, NC * NS, 0, gl.RGBA, gl.FLOAT, new Float32Array(buf, 20, nm));
   [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((q) => gl.texParameteri(gl.TEXTURE_2D, q, gl.NEAREST));
-  m.skin = { tex, NS, hitU: H[4] / (NS - 1) }; delete m.P; delete m.X;
+  m.skin = { tex, NS, hitU: H[4] / (NS - 1), hand: new Float32Array(buf, (5 + nm) * 4 + nv * 4, NC * NS * 3) }; delete m.P; delete m.X;
 }
-// the skin uniforms for one draw: the calm/attack loops crossfaded by atk at 24 fps; pk = { u: 0..1 through the punch, w: how much of it }
+// the skin uniforms for one draw: the calm/attack loops crossfaded by atk at 24 fps; pk = { c: clip (2 punch, 3 grab), u: 0..1 through it, w: how much of it }
 function bossSkinU(mu, atk, pk) {
   const K = BOSS && BOSS.skin; if (!K) { gl.uniform4f(mu.uSkW, 0, 0, 0, 0); return false; }
   const N = K.NS, s = ((S.t * 24 / 96) % 1) * N, s0 = Math.floor(s), s1 = (s0 + 1) % N, f = s - s0;
   if (pk && pk.w > 0) {   // 4 slots: the attack loop and the punch
     const q = Math.max(0, Math.min(1, pk.u)) * (N - 1), q0 = Math.min(N - 2, Math.floor(q)), g = q - q0, w = Math.min(1, pk.w);
-    gl.uniform4i(mu.uSkR, N + s0, N + s1, 2 * N + q0, 2 * N + q0 + 1); gl.uniform4f(mu.uSkW, (1 - w) * (1 - f), (1 - w) * f, w * (1 - g), w * g);
+    const c = (pk.c || 2) * N; gl.uniform4i(mu.uSkR, N + s0, N + s1, c + q0, c + q0 + 1); gl.uniform4f(mu.uSkW, (1 - w) * (1 - f), (1 - w) * f, w * (1 - g), w * g);
   } else { gl.uniform4i(mu.uSkR, s0, s1, N + s0, N + s1); gl.uniform4f(mu.uSkW, (1 - atk) * (1 - f), (1 - atk) * f, atk * (1 - f), atk * f); }
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, K.tex); gl.uniform1i(mu.uSkin, 3); gl.activeTexture(gl.TEXTURE0); return true;   // unit 3: 1 is the portal view
 }
@@ -521,9 +521,17 @@ function startCloneGrab(P) {
   S.pops.push({ p: add(S.eye, [0, 0.8, 0]), v: 0, txt: 'DODGE! CLONE NECK-GRAB', t: 0 });
   sfx('open');
 }
+// Clone_Grab_Slam frames (1..66): reach 1-24, grip 24-28, lift 28-47, slam 47-55, hold 55-66
+const GF = (f) => (f - 1) / 65;
+function grabHand(C, u) {   // the clip's right palm in world space for a clone at C.p facing C.f (poseBoss with no pitch/roll)
+  const K = BOSS.skin, H = K.hand, q = Math.max(0, Math.min(1, u)) * (K.NS - 1), i = Math.min(K.NS - 2, Math.floor(q)), g = q - i, o = 3 * K.NS * 3;
+  const h = [0, 1, 2].map((k) => H[o + i * 3 + k] * (1 - g) + H[o + (i + 1) * 3 + k] * g), f = C.f, sq = C.scale || 1;
+  return [h[0] * f[2] + h[2] * f[0], h[1] * sq, -h[0] * f[0] + h[2] * f[2]]; }
+function grabPlace(C, nk, u) { if (!(BOSS && BOSS.skin)) return; C.gu = u; C.p = sub(nk, grabHand(C, u)); }
 function cloneGrabStep(dt, P, p) {
   const G = S.cgrab; if (!G) return;
   G.t += dt;
+  if (G.ph === 'fly') for (const C of G.clones) C.gu = BOSS && BOSS.skin ? Math.min(GF(24), G.t / 0.9 * GF(24)) : null;   // reaching in, the hand opening
   const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   if (G.ph === 'fly') {
     for (const C of G.clones) {
@@ -577,6 +585,7 @@ function cloneGrabStep(dt, P, p) {
     C.pitch = -0.18 + 0.34 * k; C.f = [...G.d]; C.reaching = true; C.reachW = nk;
     p.heldM = heldM(nk, psi, dummyD, NECK_PIV); p.gm = dummyD.gm; p.flail = 1; p.neckHold = 1; p.crouch = 0;
     G.neckW = nk; S.ihit = Math.max(S.ihit, 0.1);
+    grabPlace(C, nk, GF(24) + (GF(47) - GF(24)) * Math.min(1, t / 0.9));   // grip, then lift you overhead
     if (Math.random() < 0.35) spark(nk, [3, 0.3, 0.35], 1, 3, 0.3, 0.05);
     if (t >= 0.90) { G.ph = 'slam'; G.t = 0; G.nkPeak = [...nk]; G.cPeak = [...C.p]; sfx('open'); }
   } else if (G.ph === 'slam') {
@@ -586,6 +595,7 @@ function cloneGrabStep(dt, P, p) {
     const psi = -0.15 + (Math.PI * 0.5 + 0.15) * e;
     C.p = mix(G.cPeak, [slamNeck[0] - G.d[0] * 0.55, 0.45, slamNeck[2] - G.d[2] * 0.55], e);
     C.pitch = 0.16 - 1.12 * e; C.reaching = true; C.reachW = nk;
+    grabPlace(C, nk, GF(47) + (GF(55) - GF(47)) * k);   // the knee-drop slam
     p.heldM = heldM(nk, psi, dummyD, NECK_PIV); p.gm = dummyD.gm; p.flail = 0.4; p.neckHold = 1; S.ihit = Math.max(S.ihit, 0.1);
     if (k >= 1 && !G.hit) {
       G.hit = 1; S.ihit = 0; hurtMe(35); S.shake = 1.35; sfx('boom'); sfx('crack');
@@ -599,7 +609,7 @@ function cloneGrabStep(dt, P, p) {
       // Bounce flat on the arena floor; clone dissolves upward into crimson sparks
       const nk = [G.slamPt[0], 0.13, G.slamPt[2]];
       const psi = 0.5 * Math.PI + (t < 0.15 ? 0.12 * Math.sin(t * 36) : 0);
-      C.p[1] += dt * 1.4; C.scale = Math.max(0.05, 0.96 * (1 - t / 0.45)); C.pitch = -0.35; C.reaching = false;
+      C.p[1] += dt * 1.4; C.scale = Math.max(0.05, 0.96 * (1 - t / 0.45)); if (C.gu != null) C.gu = GF(55) + (1 - GF(55)) * t / 0.45; C.pitch = -0.35; C.reaching = false;
       if (Math.random() < 0.7) spark(add(C.p, [0, 1.0, 0]), [2.5, 0.2, 0.35], 2, 5, 0.45);
       p.heldM = heldM(nk, psi, dummyD, NECK_PIV); p.gm = dummyD.gm; p.flail = Math.max(0, 0.3 - t); p.neckHold = 1;
     } else {
@@ -1059,8 +1069,8 @@ function render(dt) {
         drawBossInst([S.eye[0], feetY, S.eye[2]], fwP, { scale: bScale, crossed: true, invis: isInv, pitch: PU ? 0 : -0.10, roll: PU ? 0 : 0.04 * Math.sin(S.t * 1.4), attack: isAtt, atkW: S.bAtk, punch: PU && { u: PU.t / PUNCH_T, w: Math.min(PU.t / 0.15, (PUNCH_T - PU.t) / 0.3) } }, bTint);
       }
       if (S.cgrab) for (const C of S.cgrab.clones) if (!C.gone) {
-        const fly = S.cgrab.ph === 'fly' && BOSS.skin;   // flying in, a clone throws the knee-punch; once it has you, its IK arms take your neck
-        drawBossInst(C.p, C.f, { scale: C.scale, pitch: fly ? -0.1 : C.pitch, roll: C.roll, crossed: fly, reachW: !fly && C.reaching ? (C.reachW || add(C.p, [C.f[0] * 0.7, 1.4, C.f[2] * 0.7])) : null, attack: true, punch: fly && { u: Math.min(BOSS.skin.hitU, S.cgrab.t / 0.95 * BOSS.skin.hitU), w: 1 } }, [1.15, 0.9, 0.95]);
+        const an = BOSS.skin && C.gu != null;   // Clone_Grab_Slam from Blender; without it, the old IK arms
+        drawBossInst(C.p, C.f, { scale: C.scale, pitch: an ? 0 : C.pitch, roll: an ? 0 : C.roll, crossed: an, reachW: !an && C.reaching ? (C.reachW || add(C.p, [C.f[0] * 0.7, 1.4, C.f[2] * 0.7])) : null, attack: true, punch: an && { c: 3, u: C.gu, w: 1 } }, [1.15, 0.9, 0.95]);
       }
       gl.uniform3f(mu.uTint, 1, 1, 1);
     }
