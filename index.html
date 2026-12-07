@@ -43,7 +43,7 @@ article.hide{display:none}.proof a{color:inherit;text-decoration:none}.verify{fo
 #topnav{position:fixed;top:12px;right:14px;z-index:20;display:flex;gap:4px;background:rgba(8,7,8,.82);backdrop-filter:blur(6px);border:1px solid #2a2724;border-radius:999px;padding:4px}
 #topnav a{color:var(--text);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px}#topnav a:hover{background:#221f1c}
 #topnav a[href="#about"]{background:var(--text);color:#0a0908}
-@media (max-width:600px){#topnav{top:auto;bottom:12px;right:50%;transform:translateX(50%)}#topnav a{font-size:13px;padding:6px 10px}}
+@media (max-width:600px){#topnav{top:8px;left:8px;right:8px;justify-content:safe center;overflow-x:auto;scrollbar-width:none}#topnav::-webkit-scrollbar{display:none}#topnav{gap:0}#topnav a{font-size:min(13px,3.55vw);padding:6px min(10px,1.7vw);white-space:nowrap;flex:none}body{padding-top:54px}[id]{scroll-margin-top:62px}}
 #about-body .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 #about-body .grid div{border:1px solid #2a2724;border-radius:10px;padding:14px 16px;background:#0d0c0b}#about-body h3{margin:0 0 4px;font-size:16px}#about-body .grid p{margin:0;color:#b9b2a7;font-size:15px}
 .beat{display:flex;gap:12px;align-items:center;margin-top:12px}.beat img{width:76px;height:76px;border-radius:6px;flex:none}.beat>div{flex:1;min-width:0}.beat p{margin:0 0 4px}.beat audio{width:100%}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
@@ -100,14 +100,14 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
 <canvas id="haunt" aria-hidden="true"></canvas>
 <canvas id="eye" aria-hidden="true"></canvas>
 <canvas id="trail" aria-hidden="true"></canvas>
-<nav id="topnav"><a href="#about">About</a><a href="#work">Work</a><a href="#engineering">Engineering</a><a href="#cv-info">Experience</a><a href="#contact">Contact</a></nav>
+<nav id="topnav"><a href="#about">About</a><a href="#work-title">Work</a><a href="#engineering">Engineering</a><a href="#cv-info">Experience</a><a href="#contact">Contact</a></nav>
 <header>
   <canvas id="title" role="img" aria-label="DIRECTED BY DANKWA in flickering ASCII film grain, under a clapperboard"></canvas>
   <p class="hi">Hi, I'm</p>
   <h1>Nana Dankwa Oduro-Wadie</h1>
   <p class="role">Computer engineering student at GCTU · <span>Game designer and creative director</span> · Accra, Ghana</p>
   <p class="lede">I design games and interactive work end to end: the mechanics, the story, the look and the feel. Then I build them with modern tools, AI coding agents included, and play-test them until they're right. Off the screen I prototype with microcontrollers, from Wokwi simulation to physical builds. I've shipped games, a drone simulator, a Mac app, civic and campus apps, 3D characters and video, all open source.</p>
-  <div class="cta"><a class="btn primary" href="#work">See my work</a><a class="btn" href="cv.pdf">Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a></div>
+  <div class="cta"><a class="btn primary" href="#work-title">See my work</a><a class="btn" href="cv.pdf">Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a></div>
   <ul class="proof">
     <li><a href="https://www.spaceappschallenge.org/2026/awards/global-nominees/" target="_blank" rel="noopener" title="Search &quot;Astrolog&quot; on the nominees page">🌍 Global Nominee, NASA Space Apps 2026 ↗</a></li>
     <li>🥉 3rd of 22 teams, Accra · team lead</li>
@@ -116,7 +116,7 @@ footer .contact{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin-botto
   </ul>
 </header>
 
-<h2 class="sec" data-ansi="SELECTED WORK"><span class="sr">Selected work</span></h2>
+<h2 class="sec" id="work-title" data-ansi="SELECTED WORK"><span class="sr">Selected work</span></h2>
 <div class="filters" role="tablist" aria-label="Filter work"><button class="on" data-f="all">All</button><button data-f="games">Games</button><button data-f="apps">Apps &amp; tools</button><button data-f="film">Film, 3D &amp; music</button></div>
 <main id="work">
 <article data-cat="games">
