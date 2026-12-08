@@ -147,6 +147,14 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </style>
 <script>if (!location.hash) { history.scrollRestoration = 'manual'; scrollTo(0, 0); }</script>
 <script data-goatcounter="https://dankwa-wadie.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+// a reload starts the page over from the top (Back/Forward still return you to where you were)
+(() => { const n = performance.getEntriesByType('navigation')[0]; if (!n || n.type !== 'reload') return;
+  history.scrollRestoration = 'manual'; if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const top = () => scrollTo({ top: 0, left: 0, behavior: 'instant' }); top();
+  addEventListener('load', top, { once: true });
+  addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; }, { once: true }); })();   // re-armed on leaving, so Back still remembers
+</script>
 </head>
 <body>
 <canvas id="haunt" aria-hidden="true"></canvas>

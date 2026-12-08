@@ -51,6 +51,14 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:14px 0}th,td{tex
 footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
 </style>
 <script data-goatcounter="https://dankwa-wadie.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+// a reload starts the page over from the top (Back/Forward still return you to where you were)
+(() => { const n = performance.getEntriesByType('navigation')[0]; if (!n || n.type !== 'reload') return;
+  history.scrollRestoration = 'manual'; if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const top = () => scrollTo({ top: 0, left: 0, behavior: 'instant' }); top();
+  addEventListener('load', top, { once: true });
+  addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; }, { once: true }); })();   // re-armed on leaving, so Back still remembers
+</script>
 </head>
 <body>
 <nav><div><a class="home" href="/">D<span>.</span></a><a href="/#work-title">← All work</a></div></nav>
