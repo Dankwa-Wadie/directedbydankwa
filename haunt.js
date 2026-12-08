@@ -167,16 +167,6 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// ---------- staring at one project too long ----------
-const LINES = ['SCENE 01 — TAKE 13 — HE\'S STILL WATCHING', 'SCENE 02 — TAKE 13 — DON\'T LOOK AT THE CORNERS', 'SCENE 03 — TAKE 13 — WHO LEFT THE CAMERA ON',
-  'SCENE 04 — TAKE 13 — IT FOLLOWS THE CURSOR', 'SCENE 05 — TAKE 13 — THE SNAIL IS CLOSER', 'SCENE 06 — TAKE 13 — THE OWL BLINKED FIRST'];
-document.querySelectorAll('main article').forEach((card, i) => {
-  const tag = document.createElement('div'); tag.className = 'take'; tag.textContent = LINES[i % LINES.length]; tag.setAttribute('aria-hidden', 'true'); card.prepend(tag);
-  let timer;
-  card.addEventListener('pointerenter', () => { timer = setTimeout(() => { card.classList.add('glitch'); setTimeout(() => card.classList.remove('glitch'), 650); }, 4000); });
-  card.addEventListener('pointerleave', () => clearTimeout(timer));
-});
-
 // ---------- leaving the tab ----------
 let away = false; const title = document.title;
 document.addEventListener('visibilitychange', () => {
