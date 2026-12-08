@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene 404 · Directed by Dankwa</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23060606'/%3E%3Cpath d='M3 16Q16 4 29 16Q16 28 3 16Z' fill='%23e8dcc4'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23b3262d'/%3E%3Ccircle cx='16' cy='16' r='2.8' fill='%23060606'/%3E%3Ccircle cx='18.2' cy='13.8' r='1.3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#060606;color:#ece6dc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{display:grid;place-items:center;padding:24px;overflow:hidden}
+::selection{background:#b3262d;color:#fff}
+.wrap{text-align:center;max-width:560px;position:relative;z-index:1}
+.eye{width:min(220px,50vw);height:auto;filter:drop-shadow(0 0 30px rgba(179,38,45,.5));animation:float 3.2s ease-in-out infinite}
+.lid{transform-origin:16px 16px;animation:blink 4s infinite}
+.pupil{transition:transform .25s ease-out;animation:look 6s ease-in-out infinite}
+.slate{margin:26px auto 0;max-width:420px;border:2px solid #2a2724;border-radius:10px;overflow:hidden;text-align:left;background:#0e0d0c}
+.sticks{height:26px;background:repeating-linear-gradient(-55deg,#ece6dc 0 22px,#060606 22px 44px)}
+.row{display:flex;border-top:1px solid #2a2724}.row div{flex:1;padding:8px 12px}.row div+div{border-left:1px solid #2a2724}
+b{display:block;font:10px Menlo,monospace;letter-spacing:.14em;color:#9b958c}
+.row span{font:16px Menlo,monospace}
+h1{font:800 clamp(30px,7vw,48px)/1.1 "Arial Black",Impact,sans-serif;margin:22px 0 8px}
+h1 em{font-style:normal;color:#df4d54}
+p{color:#b9b2a7;line-height:1.6;margin:0 0 22px}
+a.btn{display:inline-block;background:#ece6dc;color:#0a0908;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px;transition:transform .2s}
+a.btn:hover{transform:translateY(-2px)}
+a.btn:focus-visible{outline:2px solid #d8c9b0;outline-offset:3px}
+.rec{color:#e0444c;animation:recb 1s steps(1) infinite}
+.grain{position:fixed;inset:0;font:12px/14px Menlo,monospace;color:#161412;white-space:pre;overflow:hidden;pointer-events:none}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes look{0%,100%{transform:translate(0,0)}25%{transform:translate(-3.4px,.6px)}55%{transform:translate(3.4px,-.6px)}80%{transform:translate(0,1.4px)}}
+@keyframes recb{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.eye,.lid,.pupil,.rec{animation:none}}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true" id="g"></div>
+<main class="wrap">
+  <svg class="eye" viewBox="0 0 32 32" aria-hidden="true"><g class="lid"><path d="M3 16Q16 4 29 16Q16 28 3 16Z" fill="#e8dcc4"/><g class="pupil"><circle cx="16" cy="16" r="6.2" fill="#b3262d"/><circle cx="16" cy="16" r="2.8" fill="#060606"/><circle cx="18.2" cy="13.8" r="1.3" fill="#fff"/></g></g></svg>
+  <h1>Scene <em>404</em>: not found</h1>
+  <p>This shot never made the final cut. The eye looked everywhere, but the page you wanted isn't on set.</p>
+  <a class="btn" href="/">← Back to set</a>
+  <div class="slate" aria-hidden="true">
+    <div class="sticks"></div>
+    <div class="row"><div><b>SCENE</b><span>404</span></div><div><b>TAKE</b><span id="take">0</span></div></div>
+    <div class="row"><div><b>STATUS</b><span class="rec">● CUT</span></div><div><b>DIRECTOR</b><span>Dankwa</span></div></div>
+  </div>
+</main>
+<script>
+const R=' .:-=+*#%@';let s='';for(let y=0;y<80;y++){for(let x=0;x<240;x++)s+=Math.random()<.3?R[Math.floor(Math.random()*R.length)]:' ';s+='\n'}document.getElementById('g').textContent=s;
+document.getElementById('take').textContent=1+Math.floor(Math.random()*99);   // a different failed take every visit
+const p=document.querySelector('.pupil');
+if(matchMedia('(pointer:fine)').matches)addEventListener('pointermove',(e)=>{const r=p.ownerSVGElement.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy)||1,k=Math.min(1,d/300)*3.4;p.style.animation='none';p.style.transform=`translate(${dx/d*k}px,${dy/d*k*.6}px)`;},{passive:true});
+</script>
+</body>
+</html>
