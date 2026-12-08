@@ -49,7 +49,7 @@ function start() {
       mine: 0,
       plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [], spot: null,
       eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 3.5, nextTear: 2 },
-      flash: 0, shake: 0, panel: null, blink: 0, slow: 1, stats: { shots: 0, warps: 0, burned: 0 },
+      tips: {}, guide: false, flash: 0, shake: 0, panel: null, blink: 0, slow: 1, stats: { shots: 0, warps: 0, burned: 0 },
     };
     FIGHT.active = true;
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKeyUp, true);
@@ -61,7 +61,7 @@ function start() {
 }
 function stop() {
   if (!F) return;
-  if (document.pointerLockElement) document.exitPointerLock(); cancelAnimationFrame(raf); F.plats.forEach((p) => p.el && (p.el.style.visibility = '')); cv.remove();
+  if (document.pointerLockElement) document.exitPointerLock(); cancelAnimationFrame(raf); F.plats.forEach((p) => p.el && (p.el.style.visibility = '')); unburn(); cv.remove();
   document.documentElement.classList.remove('fighting'); F = null; FIGHT.active = false; keys = {};
   removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKeyUp, true); removeEventListener('pointerup', onUp);
 }
@@ -70,8 +70,24 @@ let typed = '';
 addEventListener('keydown', (e) => { if (F || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'fight') start(); });
 
 // ---------- the whole page as a level (page coordinates) ----------
+// only what a visitor can actually see is solid: not text folded away inside a closed brief, clipped off, or faded out
+function seen(r, el) {
+  for (let a = el; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a);
+    if (+s.opacity < 0.15 || s.visibility === 'hidden') return false;
+    if (a !== el && s.overflow !== 'visible') { const c = a.getBoundingClientRect(); if (r.bottom <= c.top + 1 || r.top >= c.bottom - 1 || r.right <= c.left + 1 || r.left >= c.right - 1) return false; } }
+  return true;
+}
+function hideLine(q) {   // a destroyed line of text: hide just those characters on the real page (the space stays, so nothing reflows)
+  const y = q.y - scrollY + q.h / 2, rg = document.createRange(), cuts = [], w = document.createTreeWalker(q.el, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { let a = -1, b = -1;
+    for (let i = 0; i < n.length; i++) { rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect();
+      if (r.height && r.top < y && r.bottom > y && r.right > q.x && r.left < q.x + q.w) { if (a < 0) a = i; b = i + 1; } }
+    if (a >= 0) cuts.push([n, a, b]); }
+  for (const [n, a, b] of cuts.reverse()) { rg.setStart(n, a); rg.setEnd(n, b); const s = document.createElement('span'); s.className = 'burnt'; s.style.visibility = 'hidden'; rg.surroundContents(s); }
+}
+const unburn = () => document.querySelectorAll('span.burnt').forEach((s) => { const p = s.parentNode; s.replaceWith(...s.childNodes); p.normalize(); });
 function collectPlatforms() {   // like the original: every line of text is ground, plus buttons, badges and media
-  const out = [], add = (r, el, hp, line) => { if (r.width >= 8 && r.height >= 6) out.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, el, hp, line }); };
+  const out = [], add = (r, el, hp, line) => { if (r.width >= 8 && r.height >= 6 && seen(r, el)) out.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, el, hp, line }); };
   document.querySelectorAll('.cta .btn, .proof li, main article video, main article .shots img, #fight-btn').forEach((el) => add(el.getBoundingClientRect(), el, 3, false));
   // ASCII art (the footer camera, the block-letter titles): only the drawn characters are solid, so you fall through the gaps
   const meter = document.createElement('canvas').getContext('2d');
@@ -92,6 +108,8 @@ const solids = () => F.plats.filter((p) => p.hp > 0).concat(F.drawn.filter((d) =
 function onKey(e) {
   if (!F) return;
   if (e.key === 'Escape') { e.preventDefault(); stop(); return; }
+  if (F.guide) { F.guide = false; last = performance.now(); e.preventDefault(); return; }   // any key closes the guide
+  if (e.key.toLowerCase() === 'h' && F.state === 'fight') { F.guide = true; return; }
   if ((F.state === 'won' || F.state === 'lost') && e.key.toLowerCase() === 'r') { stop(); start(); return; }
   if (/^[1-7]$/.test(e.key)) F.weapon = +e.key - 1;
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
@@ -100,6 +118,7 @@ function onKey(e) {
 function onKeyUp(e) { if (!F) return; keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') finishStroke(); }
 function onMove(e) { if (document.pointerLockElement === cv) { mouse.x = Math.max(0, Math.min(W, mouse.x + e.movementX)); mouse.y = Math.max(0, Math.min(H, mouse.y + e.movementY)); } else { mouse.x = e.clientX; mouse.y = e.clientY; } if (F && F.stroke) F.stroke.push([mx(), my()]); }
 function onDown(e) {
+  if (F && F.guide) { F.guide = false; last = performance.now(); return; }
   mouse.down = true; if (F && document.pointerLockElement !== cv) cv.requestPointerLock?.()?.catch?.(() => {});   // Esc releases the lock; a click takes it back
   if (!F || F.state !== 'fight') return;
   if (e.button === 2 && F.weapon === 6) rebuild();   // right click with the collector: build with rubble
@@ -153,7 +172,7 @@ function explode(x, y, r, dmg) {
 }
 function damagePlat(p, d) {
   if (p.drawn || p.hp <= 0) return; p.hp -= d;
-  if (p.hp <= 0) { if (!p.line && p.el) p.el.style.visibility = 'hidden'; crumble(p); sfx('crack'); }   // a destroyed text line is blacked out in render()
+  if (p.hp <= 0) { p.dead = F.t; if (p.line && p.el) hideLine(p); if (!p.line && p.el) p.el.style.visibility = 'hidden'; crumble(p); sfx('crack'); }   // a destroyed text line is blacked out in render()
 }
 function rebuild() {   // spend 25 rubble: a ledge of packed ASCII where you point
   if (F.load < 25) return say('NEED 25 RUBBLE');
@@ -173,7 +192,8 @@ function burst(x, y, n, cols, chars) {
 }
 function hurt(d) { const p = F.p; if (p.hurt > 0 || p.dash > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 21, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
   sfx('hurt'); p.hp -= d; p.hurt = 0.6; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; } }
-let sayT = 0, sayText = ''; function say(t) { sayText = t; sayT = 1.2; }
+let sayT = 0, sayText = ''; function say(t, d = 1.2) { sayText = t; sayT = d; }
+function tip(k, t) { if (F.tips[k]) return; F.tips[k] = 1; say(t, 2.6); }   // a one-time hint, the first time something happens
 function panel(text) { F.panel = { text, t: 0 }; }
 
 // line of sight: the first solid between two points (your projects are cover)
@@ -204,13 +224,13 @@ function segDist(px, py, s) { const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L2 = dx 
 // ---------- the loop ----------
 function loop(now) {
   const dt = Math.min(0.033, (now - last) / 1000) * (F.slow || 1); last = now;
-  update(dt); render(); raf = requestAnimationFrame(loop);
+  if (!F.guide) update(dt); render(); raf = requestAnimationFrame(loop);
 }
 function update(dt) {
   F.t += dt; F.stateT += dt; sayT -= dt; F.flash -= dt; F.shake -= dt; F.cool -= dt; F.blink -= dt;
   const e = F.eye, p = F.p;
   e.y = F.cam + H * 0.36;   // the god hangs over wherever you are on the page
-  if (F.state === 'intro') { e.open = Math.min(1, F.stateT / 1.6); if (F.stateT > 2.2) { F.state = 'fight'; F.stateT = 0; F.p.vx = 120; sfx('warp'); burst(F.spawn.x, F.spawn.y, 30, [ANSI.bcyn, BONE], '@%*.'); } }
+  if (F.state === 'intro') { e.open = Math.min(1, F.stateT / 1.6); if (F.stateT > 2.2) { F.guide = true; F.state = 'fight'; F.stateT = 0; F.p.vx = 120; sfx('warp'); burst(F.spawn.x, F.spawn.y, 30, [ANSI.bcyn, BONE], '@%*.'); } }
   // eye behaviour: tracks you, blinks, then its pupil is wide for a moment (that's when it's vulnerable)
   if (F.state === 'fight') {
     const tx = Math.max(-1, Math.min(1, (p.x - e.x) / (W * 0.4))), ty = Math.max(-1, Math.min(1, (p.y - e.y) / (H * 0.4)));
@@ -221,10 +241,10 @@ function update(dt) {
     else { const wasClosed = e.open < 0.9; e.open = Math.min(1, e.open + dt * 3); if (wasClosed && e.open >= 1 && e.wide <= 0) e.wide = 2.5; }
     if (e.nextBlink <= 0 && e.stun <= 0) { e.blinkT = 0; e.nextBlink = 4 + Math.random() * 2.5; }
     e.rage += ((e.wide > 0 ? 1 : 0) - e.rage) * dt * 6;
-    const phase = e.hp > 660 ? 1 : 2;
+    const phase = e.hp > 660 ? 1 : 2; if (phase === 2) tip('tears', 'PHASE II: TEARS. GET UNDER COVER'); if (e.wide > 0) tip('wide', 'PUPIL OPEN: HIT IT NOW');
     // gaze beam: a warning flicker, then it sweeps across you. Portals carry it, so it can be sent back into the eye.
     if (!F.beam && e.nextBeam <= 0 && e.open > 0.8) { const [ix, iy] = iris(), a = Math.atan2(p.y - 21 - iy, p.x - ix), dir = Math.random() < 0.5 ? -1 : 1;
-      F.beam = { t: 0, a0: a - 0.45 * dir, a1: a + 0.45 * dir }; e.nextBeam = phase === 1 ? 5 : 3.5; }
+      tip('beam', 'ITS GAZE IS COMING: MOVE OR HIDE'); F.beam = { t: 0, a0: a - 0.45 * dir, a1: a + 0.45 * dir }; e.nextBeam = phase === 1 ? 5 : 3.5; }
     if (F.beam) { const b = F.beam; b.t += dt; b.segs = null;
       if (b.t > 0.8 && e.open > 0.5) { const [ix, iy] = iris(), segs = (b.segs = trace(ix, iy, b.a0 + (b.a1 - b.a0) * Math.min(1, (b.t - 0.8) / 1.5)));
         const end = segs[segs.length - 1]; if (end.hit) damagePlat(end.hit, dt * 2.2);
@@ -337,7 +357,7 @@ function death(dt) {
     F.plats.forEach((q) => { if (q.hp > 0) return;
       for (let i = 0; i < Math.min(80, q.w * q.h / 300); i++) { const tx = q.x + Math.random() * q.w, ty = q.y + Math.random() * q.h, x = tx + (Math.random() - 0.5) * 500, y = ty + (Math.random() - 0.5) * 500;
         F.parts.push({ x, y, vx: (tx - x) / 0.9, vy: (ty - y) / 0.9, g: 0, life: 0.9, t: 0, ch: '░▒▓.:*'[i % 6], c: [BONE, SAND, ANSI.bcyn][i % 3] }); } });
-    setTimeout(() => F && F.plats.forEach((q) => { if (q.hp <= 0 && q.el) { q.hp = 3; q.el.style.visibility = ''; } }), 900);
+    setTimeout(() => F && F.plats.forEach((q) => { if (q.hp <= 0 && q.el) { q.hp = 3; q.el.style.visibility = ''; } }) || unburn(), 900);
   }
   if (k > 11 && !F.twist) { F.twist = k; sfx('thump'); }
   if (F.twist) { const z = k - F.twist; e.open = Math.min(1, z / 1.5); e.rage = 1; e.gx = Math.max(-1, Math.min(1, (F.p.x - e.x) / (W * 0.4))); e.gy = 0.9; F.shake = 0.12;
@@ -386,7 +406,8 @@ function render() {
   g.translate(0, -F.cam); g.textBaseline = 'middle';
   // crumbled elements leave scorched outlines
   F.plats.forEach((q) => { if (q.hp > 0 && q.rub) for (let x = q.x; x < q.x + q.w; x += 7) txt('#%@&$▓'[Math.floor(x / 7) % 6], x + 3, q.y + 6, q.hp < 2 ? '#8a8378' : SAND, 12, 'center');
-    if (q.hp <= 0 && q.line) { g.fillStyle = '#060606'; g.fillRect(q.x - 1, q.y, q.w + 2, q.h); } if (q.hp <= 0) { g.strokeStyle = 'rgba(179,38,45,.25)'; g.setLineDash([3, 5]); g.strokeRect(q.x, q.y, q.w, q.h); g.setLineDash([]); } });
+    if (q.hp > 0) return; const k = Math.max(0, 1 - (F.t - (q.dead || 0)) / 0.9);   // burnt away: painted out, edges glow for a moment then it's just gone
+    if (k > 0) { g.strokeStyle = `rgba(241,120,60,${k * 0.7})`; g.lineWidth = 2; g.strokeRect(q.x, q.y, q.w, q.h); g.lineWidth = 1; } });
   // portals: rings of ANSI characters turning; a lone portal stays dim until its twin exists
   F.portals.forEach((po) => { if (!po) return; const live = !!F.portals[po.link]; g.globalAlpha = live ? 1 : 0.35;
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + F.t * 2.5; txt('@%#*+=-:'[(i + Math.floor(F.t * 8)) % 8], po.x + Math.cos(a) * 15, po.y + Math.sin(a) * PR, po.col, 12, 'center'); }
@@ -433,11 +454,9 @@ function render() {
     txt(String((i + 1) % 10), x + 4, H - BAR + 12, sel ? ANSI.byel : '#777', 10); if (am !== '') txt(String(am), x + 54, H - 12, BONE, 10, 'right');
     if (i === 2 && F.heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, H - 7, 54 * Math.min(1, F.heat), 2); } });
   txt('♥', 474, y, ANSI.bred, 13); bar(488, y, 10, p.hp / 100, ANSI.bred);
-  txt('INK', 594, y, '#888', 11); bar(624, y, 8, p.ink, ANSI.cyn);
+  txt('INK', 594, y, '#888', 11); bar(624, y, 8, p.ink, ANSI.cyn); txt('H GUIDE', 700, y, '#777', 10);
   txt(`TAKE ${F.take} · ${(F.time || F.t).toFixed(1)}s${best() ? ' · BEST ' + best() + 's' : ''}`, W - 20, y, SAND, 11, 'right');
-  if (F.state === 'fight' && F.stateT < 8) {
-    txt('A/D run · W jump, tap twice more = triple · hold W = jetpack · click shoot · 1-7 weapons · 7 collector: hold = vacuum rubble, release = throw, right-click = build · SHIFT+drag draw · ESC leave', W / 2, BAR + 14, SAND, 11, 'center');
-    txt('Portals carry lasers: put one in the god\'s gaze and the other above its eye, and it burns itself', W / 2, BAR + 30, ANSI.mag, 11, 'center'); }
+  if (F.guide) guideCard();
   if (F.state === 'intro') { txt(`SCENE 13 · TAKE ${F.take}`, W / 2, H * 0.72, SAND, 14, 'center'); txt('THE EYE OF THE FALLEN GOD', W / 2, H * 0.72 + 26, BLOOD, 22, 'center'); }
   if (F.panel && F.panel.t < 1.4) mangaPanel(F.panel.text, F.panel.t);
   if (F.state === 'won' && F.stateT > 4) { const L = CREDITS(), y0 = H - BAR - (F.stateT - 4) * 45;
@@ -447,6 +466,19 @@ function render() {
       if (z > 1.2) txt(glitch('YOU ARE GOING UNDER THE PAGE'), W / 2 + (Math.random() - 0.5) * 6, H * 0.5, BLOOD, 26, 'center'); }
     else if (y0 + L.length * 26 < H * 0.4) endCard(`CUT. THAT'S A WRAP.`, `${F.time.toFixed(1)}s · best take ${best()}s · fly around as long as you like`, ANSI.byel); }
   if (F.state === 'lost') endCard(`TAKE ${F.take + 1}`, 'the god kept watching', BLOOD);
+}
+function guideCard() {   // how to play: shown before the first take, and on H
+  const L = [['GOAL', 'Hit the pupil when it opens wide: 3x damage. The bar at the top is its health.', ANSI.byel],
+    ['MOVE', 'A/D run · W jump, tap twice more for a triple · hold W in the air: jetpack', BONE],
+    ['AIM', 'The red + is your aim · click to shoot · 1-7 or the wheel to change weapon', BONE],
+    ['TRICK', "Portals carry its beam: catch the gaze in one, put the other above its eye", ANSI.mag],
+    ['PAGE', 'The page is the level: stand on text and buttons, hide behind cards, shoot them to pieces', SAND],
+    ['MORE', 'SHIFT+drag draws a ledge or shield · 7 collector: hold to vacuum rubble, release to throw', '#aaa']];
+  const w = Math.min(760, W - 40), h = 74 + L.length * 30, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  g.fillStyle = 'rgba(0,0,0,.96)'; g.fillRect(x, y, w, h); g.strokeStyle = BLOOD; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  txt('HOW TO SHOOT THIS SCENE', W / 2, y + 26, BLOOD, 16, 'center');
+  L.forEach(([k, s, c], i) => { txt(k, x + 24, y + 62 + i * 30, c, 11); txt(s, x + 90, y + 62 + i * 30, BONE, 12); });
+  txt('press any key or click to roll · H brings this back · ESC leave', W / 2, y + h - 14, '#888', 11, 'center');
 }
 function mangaPanel(text, t) {   // a freeze-frame impact panel, like the imagination panel
   const k = Math.min(1, t * 6), w = 360 * k, h = 120 * k, cx = W / 2, cy = H * 0.62, x = cx - w / 2, y = cy - h / 2;
