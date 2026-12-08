@@ -145,7 +145,6 @@ html.fighting{scroll-behavior:auto}.fighting body{overflow:hidden}.fighting #tra
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </style>
 <script>if (!location.hash) { history.scrollRestoration = 'manual'; scrollTo(0, 0); }</script>
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
 <canvas id="haunt" aria-hidden="true"></canvas>
@@ -231,7 +230,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </article>
 
 <article data-cat="apps">
-  <div class="shots"><img src="media/civicvoice-report.png" alt="CivicVoice report screen"><img src="media/civicvoice-map.png" alt="CivicVoice admin map of reports"></div>
+  <div class="shots"><img src="media/civicvoice-report.webp" alt="CivicVoice report screen" width="570" height="1024" loading="lazy" decoding="async"><img src="media/civicvoice-map.webp" alt="CivicVoice admin map of reports" width="570" height="1024" loading="lazy" decoding="async"></div>
   <div class="body">
     <h2>CivicVoice</h2>
     <p class="what">Citizens in Accra report potholes, rubbish, burst pipes and power cuts with a photo and GPS. The city sorts, maps and resolves them from one dashboard.</p>
@@ -495,6 +494,12 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   if (m.tagName === 'IMG') { if (m.complete && m.naturalWidth) return; m.classList.add('ph'); m.addEventListener('load', done, { once: true }); m.addEventListener('error', done, { once: true }); return; }
   if (m.readyState >= 2) return; m.classList.add('ph'); m.addEventListener('loadeddata', done, { once: true });
   if (m.poster) { const im = new Image(); im.onload = im.onerror = done; im.src = m.poster; } }); })();
+
+// the 3D viewer's library (250 KB) loads only when the model is about to scroll into view
+(() => { const mv = document.querySelector('model-viewer'); if (!mv) return;
+  const load = () => { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js'; document.head.append(sc); };
+  if (!('IntersectionObserver' in window)) return load();
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '800px 0px' }); io.observe(mv); })();
 </script>
 </body>
 </html>
