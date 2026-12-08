@@ -129,7 +129,7 @@ a:has(>.cert){display:inline-block}
 #camera .rec{color:var(--blood-text)}
 @media (max-width:600px){#camera{font-size:min(8px,2.4vw)}
   model-viewer{aspect-ratio:1/1!important}   /* phones: a taller stage for the 3D model */
-  #title{height:200px}
+  #title{height:250px;width:calc(100% + 28px);margin:0 -14px}   /* phones: edge to edge and taller, so the title reads */
   article .shots img{object-fit:contain}   /* phones: whole screenshots, not cropped */}
 @media (pointer:coarse){#fight-btn .mono{display:none}#fight-btn::after{content:" · desktop only";color:var(--dim);font-size:13px}#topnav a{padding-top:10px;padding-bottom:10px}.links a{padding:10px 0}.filters button{padding:10px 15px}summary{padding:10px 0}.verify{padding:10px 6px}.info h3 a:not(.verify){display:inline-block;padding:8px 0}}
 #game{position:fixed;inset:0;width:100%;height:100%;z-index:25;cursor:none}
@@ -397,7 +397,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
   <p style="font-size:13px">There are 4 secrets on this page. Some you type, some you draw. · Eye inspired by <a href="https://www.tiktok.com/@exwote" target="_blank" rel="noopener">@exwote</a>.</p>
 </footer>
 <script src="eye-gl.js"></script>
-<script src="haunt.js?v=10"></script>
+<script src="haunt.js?v=11"></script>
 <script src="imagine.js?v=3"></script>
 <script src="ascii-art.js?v=5"></script>
 <script src="finalcut/common.js"></script>

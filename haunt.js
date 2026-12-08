@@ -17,8 +17,8 @@ function buildTitle() {
   const [g, w, h] = fit(tc), cw = w < 600 ? 4 : 6, ch = w < 600 ? 6 : 9;   // fine cells, or DIRECTED BY is too few rows tall to read
   const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d');
   mg.fillStyle = '#fff'; mg.textAlign = 'center'; mg.textBaseline = 'middle';
-  mg.font = `900 ${Math.min(h * 0.27, w / 10.5)}px "Arial Black",Impact,"Roboto Black",sans-serif`; mg.fillText("DIRECTED  BY", w / 2, h * 0.36);
-  mg.font = `900 ${Math.min(h * 0.42, w * 0.17)}px "Arial Black",Impact,"Roboto Black",sans-serif`; mg.fillText('DANKWA', w / 2, h * 0.74);
+  mg.font = `900 ${Math.min(h * 0.27, w / (w < 600 ? 9 : 10.5))}px "Arial Black",Impact,"Roboto Black",sans-serif`; mg.fillText("DIRECTED  BY", w / 2, h * 0.36);
+  mg.font = `900 ${Math.min(h * 0.42, w * (w < 600 ? 0.19 : 0.17))}px "Arial Black",Impact,"Roboto Black",sans-serif`; mg.fillText('DANKWA', w / 2, h * 0.74);
   const cols = Math.floor(w / cw), rows = Math.floor(h / ch), s = document.createElement('canvas'); s.width = cols; s.height = rows;
   const sg = s.getContext('2d'); sg.drawImage(m, 0, 0, cols, rows);   // downscale = average coverage per cell
   const d = sg.getImageData(0, 0, cols, rows).data, mask = new Float32Array(cols * rows);
