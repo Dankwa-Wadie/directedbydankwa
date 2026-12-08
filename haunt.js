@@ -38,7 +38,6 @@ function drawTitle(now) {
     if (u > 0 && u < bl && v > -bh && v < 0) a = Math.floor((u + v) / (bh * 1.1)) % 2 ? 0.95 : 0.12;
     else if (x > bx && x < bx + bl && y > by + 2 && y < by + bh * 1.2) a = Math.max(a, Math.floor((x - bx + (y - by)) / (bh * 1.1)) % 2 ? 0.12 : 0.85);
     const lum = a * (0.75 + 0.25 * gr) + (gr > 0.985 ? 0.25 : 0) - (Math.abs(r - ((f * 3) % (rows * 4))) < 1 ? 0.3 : 0);
-    if (a > 0.45 && !flash) { g.fillStyle = `rgba(236,230,220,${0.13 * a})`; g.fillRect(c * cw, r * ch, cw, ch); }   // faint solid backing keeps the words legible
     if (lum < 0.06) continue;
     if (a > 0.5 && gr > 0.97) col = 'rgba(179,38,45,';
     g.fillStyle = flash ? 'rgba(6,6,6,1)' : col + cl(lum) + ')';

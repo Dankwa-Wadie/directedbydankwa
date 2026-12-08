@@ -5,11 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nana Dankwa Oduro-Wadie · Creative director &amp; computer engineering student</title>
 <link rel="canonical" href="https://directedbydankwa.com/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23060606%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-family=%22Menlo,monospace%22 font-size=%2220%22 font-weight=%22bold%22 fill=%22%23b3262d%22 text-anchor=%22middle%22%3ED%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23060606'/%3E%3Cpath d='M3 16Q16 4 29 16Q16 28 3 16Z' fill='%23e8dcc4'/%3E%3Ccircle cx='16' cy='16' r='6.2' fill='%23b3262d'/%3E%3Ccircle cx='16' cy='16' r='2.8' fill='%23060606'/%3E%3Ccircle cx='18.2' cy='13.8' r='1.3' fill='%23fff'/%3E%3C/svg%3E">
 <meta name="description" content="Dankwa is a computer engineering student and game designer who designs and ships games, simulators, apps, hardware projects and video.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://directedbydankwa.com/">
 <meta property="og:title" content="Directed by Dankwa">
 <meta property="og:description" content="Computer engineering student and game designer who designs and ships games, simulators, apps and video.">
 <meta property="og:image" content="https://directedbydankwa.com/media/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#060606">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Person","name":"Nana Dankwa Oduro-Wadie","alternateName":"Directed by Dankwa","url":"https://directedbydankwa.com/","email":"dankwawadie@gmail.com","jobTitle":["Computer Engineering Student","Game Designer","Creative Director"],"affiliation":{"@type":"CollegeOrUniversity","name":"Ghana Communication Technology University (GCTU)"},"sameAs":["https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356","https://github.com/Dankwa-Wadie"]}
+</script>
 <style>
 :root{--bg:#060606;--card:#101010;--line:#222;--text:#ece6dc;--dim:#9b958c;--sand:#d8c9b0;--sea:#c9b7a0;--blood:#b3262d;--blood-text:#df4d54}
 *{box-sizing:border-box}
@@ -36,6 +44,30 @@ h1 span{color:var(--sand)}
 .lede{color:var(--dim);font-size:19px;max-width:720px;margin:0}
 .proof{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px;padding:0;list-style:none}
 .proof li{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:15px}
+.hero-split{display:grid;grid-template-columns:1.22fr .88fr;gap:28px;align-items:center;margin-top:20px}
+.hero-split>*{min-width:0}
+@media (max-width:900px){.hero-split{grid-template-columns:1fr;gap:18px}}
+.status{display:inline-flex;align-items:center;gap:8px;border:1px solid #262e29;background:#0b110d;color:#cde4d3;border-radius:999px;padding:5px 12px;font-size:13px;margin:0 0 10px;max-width:100%}
+.status .dot{width:8px;height:8px;border-radius:50%;background:#32d583;box-shadow:0 0 8px #32d583;flex:none}
+.slate{background:linear-gradient(160deg,#12100f,#0a0909);border:1px solid #2a2724;border-radius:12px;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.45)}
+.slate-bar{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid #222;background:#151311;font:12px Menlo,monospace;color:var(--dim)}
+.slate-bar .sdot{width:9px;height:9px;border-radius:50%;background:#333}.slate-bar .sdot.r{background:#b3262d}.slate-bar .sdot.y{background:#b89748}.slate-bar .sdot.g{background:#2d7a4f}
+.slate-bar span:last-child{margin-left:auto;color:var(--sand);font-size:11px;letter-spacing:.08em}
+.slate pre{margin:0;padding:14px 16px;font:13px/1.6 Menlo,Consolas,monospace;color:#d8c9b0;white-space:pre-wrap;overflow-x:auto}
+.slate .k{color:#9b958c}.slate .v{color:#ece6dc}.slate .a{color:var(--blood-text)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 8px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#0c0b0a}
+.kpi strong{display:block;font-size:20px;line-height:1.15;color:var(--sand)}
+.kpi span{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+@media (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}}
+.eyebrow{max-width:1100px;margin:34px auto 0;padding:0 20px;font:12px Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--sand);opacity:.88;position:relative;z-index:1}
+.eyebrow+.sec{margin-top:6px!important}
+.sec-sub{max-width:1100px;margin:2px auto 6px;padding:0 20px;color:var(--dim);font-size:15px;position:relative;z-index:1}
+.btn{display:inline-flex;align-items:center;gap:7px;font-family:inherit;cursor:pointer}
+.btn svg{width:15px;height:15px;flex:none}
+details[open]{border-top-color:var(--sand)}
+details summary::-webkit-details-marker{color:var(--sand)}
+.contact-box{position:relative;background:linear-gradient(155deg,#151210,#090909);border:1px solid #2e2925;border-radius:14px;padding:34px 24px;overflow:hidden}
+.contact-box::before{content:"TAKE 13 // OPEN FOR COLLABS";display:block;font:11px Menlo,monospace;letter-spacing:.14em;color:var(--sand);margin-bottom:8px;opacity:.85}
 main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:22px}
 #eng-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
@@ -46,12 +78,16 @@ article video{object-fit:contain}
 .stage .flow{font-size:13px;color:var(--dim)}
 .filters{max-width:1100px;margin:0 auto;padding:4px 20px 0;display:flex;flex-wrap:wrap;gap:8px}.filters button{font:inherit;font-size:14px;color:var(--text);background:#121110;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}.filters button.on{background:var(--text);color:#0a0908}
 article.hide{display:none}.proof a{color:inherit;text-decoration:none}.verify{display:inline-block;font-size:13px;font-weight:400;margin-left:6px;padding:3px 4px}
-#contact{max-width:1060px;margin:40px auto;padding:28px 20px;text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}#contact h2{font-size:clamp(26px,5vw,40px);margin:0 0 8px}#contact p{color:#b9b2a7;margin:0 0 18px}#contact .cta{justify-content:center}
-#topnav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:flex-end;gap:4px;background:rgba(6,6,6,.94);backdrop-filter:blur(8px);border-bottom:1px solid #2a2724;padding:7px max(14px,calc((100% - 1100px) / 2 + 20px))}
+#contact{max-width:1100px;margin:44px auto;padding:0 20px;text-align:center}#contact h2{font-size:clamp(26px,5vw,40px);margin:0 0 8px}#contact p{color:#b9b2a7;margin:0 auto 20px;max-width:560px}#contact .cta{justify-content:center}
+#topnav{position:fixed;top:0;left:0;right:0;z-index:20;background:rgba(6,6,6,.94);backdrop-filter:blur(8px);border-bottom:1px solid #2a2724;padding:7px 20px}
+.nav-in{max-width:1060px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav-links{display:flex;gap:4px}
+#topnav .brand{font-weight:700;font-size:18px;padding:5px 0;color:var(--text)}
+#topnav .brand span{color:var(--blood-text)}
 #topnav a{color:var(--text);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px}#topnav a:hover{background:#221f1c}
 #topnav a.on{background:var(--text);color:#0a0908}
 [id]{scroll-margin-top:64px}
-@media (max-width:600px){#topnav{padding:6px 8px;justify-content:safe center;overflow-x:auto;scrollbar-width:none}#topnav::-webkit-scrollbar{display:none}#topnav{gap:0}#topnav a{font-size:min(13px,3.55vw);padding:6px min(10px,1.7vw);white-space:nowrap;flex:none}body{padding-top:52px}header{padding:14px 20px 8px}.stage{aspect-ratio:auto;padding:26px 18px}.links{gap:4px 12px}.beat img{width:50px;height:50px}}
+@media (max-width:600px){#topnav{padding:6px 8px}.nav-in{justify-content:safe center;overflow-x:auto;scrollbar-width:none;gap:2px}.nav-in::-webkit-scrollbar{display:none}.nav-links{gap:0}#topnav .brand{display:none}#topnav a{font-size:min(13px,3.55vw);padding:6px min(10px,1.7vw);white-space:nowrap;flex:none}body{padding-top:52px}header{padding:14px 20px 8px}.stage{aspect-ratio:auto;padding:26px 18px}.links{gap:4px 12px}.beat img{width:50px;height:50px}}
 @media (max-width:420px){.beat{flex-direction:column;align-items:stretch;gap:6px}.beat img{width:56px;height:56px}}
 #about-body .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
 #about-body .grid div{border:1px solid #2a2724;border-radius:10px;padding:14px 16px;background:#0d0c0b}#about-body h3{margin:0 0 4px;font-size:16px}#about-body .grid p{margin:0;color:#b9b2a7;font-size:15px}
@@ -78,10 +114,10 @@ h1{margin-top:2px!important}
 .info h3{font-size:18px;margin:10px 0 0}.info p{margin:4px 0;color:var(--dim)}.info .when{font-size:14px}
 a:has(>.cert){display:inline-block}
 .cert{width:100%;max-width:340px;border-radius:6px;border:1px solid var(--line);margin-top:6px;filter:brightness(.92)}
-#imagine{position:absolute;right:20px;top:14px;width:390px;height:300px;z-index:4;pointer-events:none;opacity:0;transform:scale(.55) rotate(-6deg);transform-origin:20% 90%;transition:opacity .18s,transform .35s cubic-bezier(.2,1.6,.4,1);box-shadow:8px 8px 0 #000}
+#imagine{position:absolute;right:20px;top:248px;width:390px;height:300px;z-index:4;pointer-events:none;opacity:0;transform:scale(.55) rotate(-6deg);transform-origin:20% 90%;transition:opacity .18s,transform .35s cubic-bezier(.2,1.6,.4,1);box-shadow:8px 8px 0 #000}
 #imagine.on{opacity:1;transform:scale(1) rotate(-2deg);pointer-events:auto;cursor:pointer}
 #imagine canvas{width:100%;height:100%;display:block}
-.imagine-word{font:inherit;color:inherit;background:none;border:0;border-bottom:1px dashed var(--sand);padding:0;cursor:pointer}.imagine-word:hover,.imagine-word[aria-expanded=true]{color:#fff;border-bottom-style:solid}
+.imagine-word{font:inherit;color:inherit;background:none;border:0;border-bottom:1px dashed var(--sand);padding:0;cursor:pointer}.imagine-word:hover,.imagine-word[aria-expanded=true]{color:#fff;border-bottom-style:solid}.imagine-word:focus-visible{outline:none;border-radius:0;color:#fff;border-bottom:2px solid #fff}
 @media (max-width:900px){#imagine{position:relative;right:auto;top:auto;width:100%;height:280px;display:none;margin:12px 0}#imagine.on{display:block;transform:none}}
 #toast{position:fixed;left:18px;bottom:18px;z-index:7;max-width:min(560px,calc(100% - 36px));font:13px Menlo,monospace;color:var(--sand);background:rgba(0,0,0,.85);border:1px solid var(--line);padding:9px 12px;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
@@ -97,8 +133,8 @@ a:has(>.cert){display:inline-block}
   article .shots img{object-fit:contain}   /* phones: whole screenshots, not cropped */}
 @media (pointer:coarse){#fight-btn .mono{display:none}#fight-btn::after{content:" · desktop only";color:var(--dim);font-size:13px}#topnav a{padding-top:10px;padding-bottom:10px}.links a{padding:10px 0}.filters button{padding:10px 15px}summary{padding:10px 0}.verify{padding:10px 6px}.info h3 a:not(.verify){display:inline-block;padding:8px 0}}
 #game{position:fixed;inset:0;width:100%;height:100%;z-index:25;cursor:none}
-.fighting body{overflow:hidden}.fighting #trail,.fighting #topnav{display:none}
-#fight-btn{margin:6px 0 14px;border-color:var(--blood)}
+html.fighting{scroll-behavior:auto}.fighting body{overflow:hidden}.fighting #trail,.fighting #topnav{display:none}
+#fight-btn{margin:6px 0 14px;border-color:var(--blood)}#fight-btn{scroll-margin:40vh}.play-link{color:var(--blood-text)!important;border:1px solid var(--blood);border-radius:999px}@media (pointer:coarse),(max-width:900px){.play-link{display:none!important}}
 #dust{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </style>
@@ -109,14 +145,35 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 <canvas id="haunt" aria-hidden="true"></canvas>
 <canvas id="eye" aria-hidden="true"></canvas>
 <canvas id="trail" aria-hidden="true"></canvas>
-<nav id="topnav"><a href="#about">About</a><a href="#work-title">Work</a><a href="#engineering">Engineering</a><a href="#cv-info">Experience</a><a href="#contact">Contact</a></nav>
-<header>
+<nav id="topnav"><div class="nav-in"><a class="brand mono" href="#top" aria-label="Back to top">D<span>.</span></a><div class="nav-links"><a href="#work-title">Work</a><a href="#engineering">Engineering</a><a href="#about-me">About</a><a href="#cv-info">Experience</a><a href="#contact">Contact</a><a class="play-link" href="#fight-btn">▶ Play the game</a></div></div></nav>
+<header id="top">
   <canvas id="title" role="img" aria-label="DIRECTED BY DANKWA in flickering ASCII film grain, under a clapperboard"></canvas>
-  <p class="hi">Hi, I'm</p>
-  <h1>Nana Dankwa Oduro-Wadie</h1>
-  <p class="role">Computer engineering student at GCTU · <span>Game designer and creative director</span> · Accra, Ghana</p>
-  <p class="lede">I design games and interactive work end to end: the mechanics, the story, the look and the feel. Then I build them with modern tools, AI coding agents included, and play-test them until they're right. Off the screen I prototype with microcontrollers, from Wokwi simulation to physical builds. I've shipped games, a drone simulator, a Mac app, civic and campus apps, 3D characters and video, all open source.</p>
-  <div class="cta"><a class="btn primary" href="#work-title">See my work</a><a class="btn" href="cv.pdf" download="Nana-Dankwa-CV.pdf">Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a></div>
+  <div class="hero-split">
+    <div>
+      <p class="status"><span class="dot" aria-hidden="true"></span>Open to internships &amp; interactive builds · Accra, Ghana</p>
+      <p class="hi">Hi, I'm</p>
+      <h1>Nana Dankwa Oduro-Wadie</h1>
+      <p class="role">Computer engineering student at GCTU · <span>Game designer and creative director</span></p>
+      <p class="lede">I design games and interactive work end to end: the mechanics, the story, the look and the feel. Then I build them with modern tools, AI coding agents included, and play-test them until they're right. Off the screen I prototype with microcontrollers, from Wokwi simulation to physical builds.</p>
+      <div class="cta"><a class="btn primary" href="#work-title"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>See my work</a><a class="btn" href="cv.pdf" download="Nana-Dankwa-CV.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download CV</a><a class="btn" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a></div>
+    </div>
+    <aside class="slate" aria-label="Director profile summary">
+      <div class="slate-bar"><span class="sdot r"></span><span class="sdot y"></span><span class="sdot g"></span><span>director_slate.json</span></div>
+      <pre>{
+  <span class="k">"name"</span>: <span class="v">"Nana Dankwa"</span>,
+  <span class="k">"base"</span>: <span class="v">"Accra, Ghana · GCTU"</span>,
+  <span class="k">"craft"</span>: [<span class="v">"Games"</span>, <span class="v">"Apps"</span>, <span class="v">"Film"</span>, <span class="v">"PCB"</span>],
+  <span class="k">"lead"</span>: <span class="v">"NASA Space Apps '26"</span>,
+  <span class="k">"status"</span>: <span class="a">"shipping open source"</span>
+}</pre>
+    </aside>
+  </div>
+  <div class="kpis" aria-label="Key highlights">
+    <div class="kpi"><strong>9+ Shipped</strong><span>Games, simulators, apps &amp; film</span></div>
+    <div class="kpi"><strong>Hardware &amp; CAD</strong><span>ESP32 · KiCad · Fusion 360</span></div>
+    <div class="kpi"><strong>9th in Ghana</strong><span>Dev3pack Global (291 / 551)</span></div>
+    <div class="kpi"><strong>GCTU · 3rd Yr</strong><span>BSc Computer Engineering</span></div>
+  </div>
   <ul class="proof">
     <li><a href="https://www.spaceappschallenge.org/2026/awards/global-nominees/" target="_blank" rel="noopener" title="Search &quot;Astrolog&quot; on the nominees page">🌍 Global Nominee, NASA Space Apps 2026 ↗</a></li>
     <li>🥉 3rd of 22 teams, Accra · team lead</li>
@@ -125,7 +182,9 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
   </ul>
 </header>
 
+<p class="eyebrow">Reel 01 // Games, Apps &amp; Film</p>
 <h2 class="sec" id="work-title" data-ansi="SELECTED WORK"><span class="sr">Selected work</span></h2>
+<p class="sec-sub">Filter by craft or open any Director's brief for decisions and tradeoffs.</p>
 <div class="filters" role="tablist" aria-label="Filter work"><button class="on" role="tab" aria-selected="true" data-f="all">All</button><button role="tab" aria-selected="false" data-f="games">Games</button><button role="tab" aria-selected="false" data-f="apps">Apps &amp; tools</button><button role="tab" aria-selected="false" data-f="film">Film, 3D &amp; music</button></div>
 <main id="work">
 <article data-cat="games">
@@ -146,8 +205,8 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
   <video src="media/kasapay.mp4" poster="media/kasapay.jpg" preload="metadata" muted loop playsinline aria-label="KasaPay demo: a voice payment going through and a phishing payment being blocked"></video>
   <div class="body">
     <h2>KasaPay</h2>
-    <p class="what">Our Dev3pack Global Hackathon build, 9th in Ghana and 291st of 551 ranked projects from 49 countries: a voice-first Solana wallet copilot that checks balances and spending limits, screens links for scams and blocks payments that break your rules. I made the motion graphics for the demo video and worked on parts of the frontend.</p>
-    <p class="result">9th in Ghana · 291st of 551 worldwide · Dev3pack Global Hackathon · November 2026 · motion graphics + parts of the frontend · Next.js, Solana devnet</p>
+    <p class="what">A voice-first Solana wallet copilot that checks balances and spending limits, screens links for scams and blocks unsafe payments.</p>
+    <p class="result">9th in Ghana · 291st of 551 worldwide · Dev3pack Global Hackathon · Nov 2026 · motion graphics + frontend · Next.js, Solana devnet</p>
     <details><summary>Director's brief</summary>
       <h3>The brief</h3><p>Show judges, in a couple of minutes, what a wallet with guardrails feels like: paying a friend by voice, and a scam payment being stopped.</p>
       <h3>What came back</h3><p>A narrated 2:24 walkthrough with AI-assisted motion graphics (a laptop opening on the app, the phone opening into its security layers), a 16-second loop for the README, and work on parts of the frontend: the demo wallet, vault wiring and UI fixes.</p>
@@ -249,7 +308,9 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </article>
 </main>
 
+<p class="eyebrow">Reel 02 // Hardware &amp; Systems</p>
 <h2 class="sec" id="engineering" data-ansi="ENGINEERING"><span class="sr">Engineering</span></h2>
+<p class="sec-sub">PCB layout, parametric CAD enclosures, embedded firmware and C systems.</p>
 <main id="eng-grid">
 <article>
   <model-viewer src="media/wifi_extender.glb?v=2" camera-orbit="35deg 65deg 100%" poster="media/wifi_extender.jpg" loading="lazy" alt="3D model of the Wi-Fi extender enclosure: drag to rotate, scroll or pinch to zoom" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.35" style="width:100%;height:auto;aspect-ratio:16/9;display:block;background:radial-gradient(#383430,#141210)"><img slot="poster" src="media/wifi_extender.jpg" alt="Wi-Fi extender 3D model preview" style="width:100%;height:100%;object-fit:contain;display:block"></model-viewer><p class="mono" style="margin:6px 18px 0;font-size:12px;color:#8d867c">3D · drag to rotate, scroll or pinch to zoom</p>
@@ -287,6 +348,12 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
 </article>
 </main>
 
+<h2 class="sec" id="about-me" data-ansi="ABOUT ME"><span class="sr">About me</span></h2>
+<section id="about-me-body" style="max-width:1060px;margin:0 auto 30px;padding:0 20px;font-size:17px;line-height:1.65;color:#d8d1c6">
+  <p>I'm Nana Dankwa Oduro-Wadie, a computer engineering student at GCTU in Accra, Ghana. I work like a director: I picture the whole project first, the mechanics, the story, the look and the feel, and then I build it myself, from the code to the 3D characters, the video and the music.</p>
+  <p>Off the screen I prototype with microcontrollers, from Wokwi simulations to physical builds. I led team Astrolog to 3rd of 22 teams in Accra and a Global Nominee spot at NASA Space Apps 2026, and I did the motion graphics and parts of the frontend for KasaPay, 9th in Ghana at the Dev3pack Global Hackathon.</p>
+  <p>I'm open to internships and collaborations in games, interactive work, video and hardware.</p>
+</section>
 <section class="info" id="cv-info">
   <div><h2>Experience</h2>
     <h3>Independent creative technologist</h3><p class="when">2025 – present · Accra</p>
@@ -303,6 +370,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
     <h3>9th in Ghana, Dev3pack Global Hackathon <a class="verify" href="https://github.com/atoblankson/TUA-ME/commits?author=Dankwa-Wadie" target="_blank" rel="noopener" title="My commits on the KasaPay repo">Verify ↗</a> <a class="verify" href="https://app.dev3pack.xyz/hackathon/leaderboard?country=Ghana" target="_blank" rel="noopener" title="Official Ghana leaderboard: KasaPay is 9th">Ghana ↗</a> <a class="verify" href="https://app.dev3pack.xyz/hackathon/leaderboard" target="_blank" rel="noopener" title="Search &quot;KasaPay&quot; on the global leaderboard: 291st of 551">Global ↗</a></h3><p class="when">KasaPay · 291st of 551 ranked projects from 49 countries · motion graphics and parts of the frontend · November 2026 · to check, search “KasaPay” on the global leaderboard</p></div>
 </section>
 
+<p class="eyebrow">Production Notes // Behind the Scenes</p>
 <h2 class="sec" id="about" data-ansi="ABOUT THIS SITE"><span class="sr">About this site</span></h2>
 <section id="about-body" style="max-width:1060px;margin:0 auto 30px;padding:0 20px">
   <p class="what" style="margin-bottom:16px">Off the clock I read manga, manhwa and manhua, game a bit, and direct music and film projects. I designed this site myself as a film set: a director's title card, a watcher in the dark, and a hidden game.</p>
@@ -317,9 +385,9 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
   </div>
 </section>
 
-<section id="contact"><h2>Let's make something.</h2><p>Games, interactive work, video, or a hardware build. I'm a student in Accra and open to collaborations.</p>
-  <div class="cta"><a class="btn primary" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener">Message me on LinkedIn</a><a class="btn" href="https://wa.me/qr/3TJ5EKBFACURO1" target="_blank" rel="noopener">Chat on WhatsApp</a><a class="btn" href="mailto:dankwawadie@gmail.com">dankwawadie@gmail.com</a><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a><a class="btn" href="cv.pdf" download="Nana-Dankwa-CV.pdf">Download CV</a></div>
-  </section>
+<section id="contact"><div class="contact-box"><h2>Let's make something.</h2><p>Games, interactive work, video, or a hardware build. I'm a student in Accra and open to internships and collaborations.</p>
+  <div class="cta"><a class="btn primary" href="https://www.linkedin.com/in/nana-dankwa-oduro-wadie-08a450356" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Message on LinkedIn</a><a class="btn" href="https://wa.me/qr/3TJ5EKBFACURO1" target="_blank" rel="noopener">WhatsApp</a><a class="btn" href="mailto:dankwawadie@gmail.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>Email me</a><button class="btn" id="copy-email" type="button">Copy email</button><a class="btn" href="https://github.com/Dankwa-Wadie" target="_blank" rel="noopener">GitHub</a><a class="btn" href="cv.pdf" download="Nana-Dankwa-CV.pdf">Download CV</a></div>
+</div></section>
 
 <footer>
   <pre id="camera" aria-hidden="true"></pre>
@@ -329,7 +397,7 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
   <p style="font-size:13px">There are 4 secrets on this page. Some you type, some you draw. · Eye inspired by <a href="https://www.tiktok.com/@exwote" target="_blank" rel="noopener">@exwote</a>.</p>
 </footer>
 <script src="eye-gl.js"></script>
-<script src="haunt.js?v=8"></script>
+<script src="haunt.js?v=9"></script>
 <script src="imagine.js?v=3"></script>
 <script src="ascii-art.js?v=4"></script>
 <script src="finalcut/common.js"></script>
@@ -354,7 +422,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   const setOn = (id) => links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
   let lock = '', lockUntil = 0;
   // the section you're in: stay clear at top hero, respect recent nav click, and highlight Contact smoothly near bottom
-  const spy = () => {
+  const spy = () => { if (document.documentElement.classList.contains('fighting')) return;   // the fight scrolls every frame; the nav is hidden then
     if (lock && performance.now() < lockUntil) { setOn(lock); return; }
     lock = '';
     if (scrollY < 80) { setOn(''); return; }
@@ -364,8 +432,15 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
     secs.forEach((s) => { if (s.getBoundingClientRect().top <= innerHeight / 3) cur = (cur && document.getElementById(cur).getBoundingClientRect().top > s.getBoundingClientRect().top) ? cur : s.id; });
     setOn(cur);
   };
-  links.forEach((a) => a.addEventListener('click', () => { lock = a.getAttribute('href').slice(1); lockUntil = performance.now() + 900; setOn(lock); }));
+  links.forEach((a) => a.addEventListener('click', () => { const href = a.getAttribute('href').slice(1); lock = href === 'top' ? '' : href; lockUntil = performance.now() + 900; setOn(lock); }));
   addEventListener('scroll', spy, { passive: true }); addEventListener('resize', spy); spy();
+  const ce = document.getElementById('copy-email');
+  if (ce) ce.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText('dankwawadie@gmail.com'); } catch (e) {}
+    const t = document.getElementById('toast');
+    if (t) { t.textContent = '> copied dankwawadie@gmail.com'; t.classList.add('on'); clearTimeout(t._ct); t._ct = setTimeout(() => t.classList.remove('on'), 2400); }
+    ce.textContent = 'Copied!'; setTimeout(() => (ce.textContent = 'Copy email'), 1800);
+  });
 })();</script>
 </body>
 </html>
