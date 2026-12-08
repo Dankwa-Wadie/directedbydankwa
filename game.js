@@ -242,7 +242,7 @@ function update(dt) {
 
   // player: run, jump, jetpack (hold jump in the air)
   const left = keys.a || keys.arrowleft, right = keys.d || keys.arrowright, jump = keys.w || keys[' '] || keys.arrowup;
-  p.vx += ((right ? 1 : 0) - (left ? 1 : 0)) * 2600 * dt; p.vx *= p.ground ? 0.82 : 0.94; p.vx = Math.max(-300, Math.min(300, p.vx));
+  p.vx += ((right ? 1 : 0) - (left ? 1 : 0)) * 5200 * dt; p.vx *= Math.pow(p.ground ? 0.82 : 0.94, dt * 60); p.vx = Math.max(-380, Math.min(380, p.vx));   // friction per second, not per frame: the same speed on a 120 Hz screen (matches reels 2 and 3)
   const press = jump && !p.held; p.held = jump; if (p.ground) p.flipped = 0;
   if (press) { if (p.ground) { p.vy = -560; p.ground = false; } else if ((p.flipped || 0) < 2) { p.flipped = (p.flipped || 0) + 1; p.vy = p.flipped === 2 ? -640 : -560; p.flip = p.flipped === 2 ? 0.5 : 0.35; } }   // tap: jump, tap again: double jump, a third time: triple jump (higher, bigger flip)
   p.holdT = jump ? (p.holdT || 0) + dt : 0; p.flip = (p.flip || 0) - dt;
