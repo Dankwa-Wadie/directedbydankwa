@@ -17,18 +17,18 @@ function buildTitle() {
   const [g, w, h] = fit(tc), cw = w < 600 ? 4 : 6, ch = w < 600 ? 6 : 9;   // fine cells, or DIRECTED BY is too few rows tall to read
   const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d');
   mg.fillStyle = '#fff'; mg.textAlign = 'center'; mg.textBaseline = 'middle';
-  mg.font = `900 ${Math.min(h * 0.27, w / 10.5)}px "Arial Black",Impact,sans-serif`; mg.fillText("DIRECTED  BY", w / 2, h * 0.36);
-  mg.font = `900 ${Math.min(h * 0.42, w * 0.17)}px "Arial Black",Impact,sans-serif`; mg.fillText('DANKWA', w / 2, h * 0.74);
+  mg.font = `900 ${Math.min(h * 0.27, w / 10.5)}px "Arial Black",Impact,"Roboto Black",sans-serif`; mg.fillText("DIRECTED  BY", w / 2, h * 0.36);
+  mg.font = `900 ${Math.min(h * 0.42, w * 0.17)}px "Arial Black",Impact,"Roboto Black",sans-serif`; mg.fillText('DANKWA', w / 2, h * 0.74);
   const cols = Math.floor(w / cw), rows = Math.floor(h / ch), s = document.createElement('canvas'); s.width = cols; s.height = rows;
   const sg = s.getContext('2d'); sg.drawImage(m, 0, 0, cols, rows);   // downscale = average coverage per cell
   const d = sg.getImageData(0, 0, cols, rows).data, mask = new Float32Array(cols * rows);
-  for (let i = 0; i < mask.length; i++) mask[i] = cl(d[i * 4 + 3] / 255 * 1.6);
+  for (let i = 0; i < mask.length; i++) mask[i] = cl(d[i * 4 + 3] / 255 * (w < 600 ? 2.4 : 1.6));   // phones: tiny cells, and Android has no Arial Black, so push coverage up or the letters break apart
   T = { g, w, h, cw, ch, cols, rows, mask, t0: performance.now() };
 }
 function drawTitle(now) {
   const { g, w, h, cw, ch, cols, rows, mask, t0 } = T, t = (now - t0) / 1000, f = Math.floor(t * 12);
   const snap = calm ? 1 : cl((t - 0.5) / 0.35) ** 3, flash = !calm && t > 0.85 && t < 0.95;
-  g.fillStyle = flash ? '#d8d2c8' : '#060606'; g.fillRect(0, 0, w, h); g.font = `${ch - 1}px Menlo,monospace`; g.textBaseline = 'top';
+  g.fillStyle = flash ? '#d8d2c8' : '#060606'; g.fillRect(0, 0, w, h); g.font = `${w < 600 ? 'bold ' : ''}${ch - 1}px Menlo,monospace`; g.textBaseline = 'top';
   // clapstick: striped bar hinged at the left, rotates from open to shut
   const ang = (1 - snap) * -0.45, bx = w * 0.18, by = h * 0.1, bl = w * 0.64, bh = h * 0.07;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {

@@ -13,8 +13,24 @@ function blockText(text) {
   while (lines.length && !lines[0]) lines.shift(); while (lines.length && !lines[lines.length - 1]) lines.pop();
   return [lines.join('\n'), c.width];
 }
+// Android has no Menlo: its fallback draws ▀▄█ at other widths and the rows slide apart, so there the titles are painted as pixels instead
+const blocksOk = (() => { const g = document.createElement('canvas').getContext('2d'); g.font = '100px Menlo,monospace'; const m = g.measureText('M').width; return ['█', '▀', '▄'].every((ch) => Math.abs(g.measureText(ch).width - m) < 1); })();
+function blockCanvas(el, art, cols) {
+  const rows = art.split('\n'), cv = document.createElement('canvas'); cv.className = 'ansi-title ansi-px'; cv.setAttribute('aria-hidden', 'true');
+  el.classList.add('has-ansi'); el.prepend(cv);
+  const draw = () => {
+    const fs = Math.min(7, (el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight) - 4) / cols / 0.62), cw = fs * 0.62, w = cols * cw, h = rows.length * fs, k = devicePixelRatio || 1;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
+    const g = cv.getContext('2d'); g.scale(k, k);
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#ece6dc'); gr.addColorStop(0.4, '#d8c9b0'); gr.addColorStop(1, '#b3262d'); g.fillStyle = gr;
+    rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === ' ') return; const top = ch !== '▄', bot = ch !== '▀';
+      g.fillRect(x * cw, y * fs + (top ? 0 : fs / 2), cw + 0.3, (top && bot ? fs : fs / 2) + 0.3); }));
+  };
+  draw(); addEventListener('resize', draw);
+}
 document.querySelectorAll('[data-ansi], .info h2').forEach((el) => {
   const [art, cols] = blockText((el.dataset.ansi || el.textContent).toUpperCase());
+  if (!blocksOk) { blockCanvas(el, art, cols); return; }
   const pre = document.createElement('pre'); pre.className = 'ansi-title'; pre.setAttribute('aria-hidden', 'true'); pre.textContent = art;
   el.classList.add('has-ansi'); el.prepend(pre);
   const fit = () => { pre.style.fontSize = Math.min(7, (el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight) - 4) / cols / 0.62) + 'px'; };   // its own box: info columns are narrower than the screen
