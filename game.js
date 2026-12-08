@@ -36,15 +36,16 @@ function start() {
     W = innerWidth; H = innerHeight; const r = devicePixelRatio || 1; cv.width = W * r; cv.height = H * r; g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
     document.documentElement.classList.add('fighting');
     const take = (+localStorage.getItem('finalcut-takes') || 12) + 1; localStorage.setItem('finalcut-takes', take);
+    document.querySelectorAll('.reveal').forEach((el) => { el.style.transition = 'none'; el.classList.add('in'); });   // show every card now, so the platforms match where they'll be
     const h1 = document.querySelector('h1').getBoundingClientRect(), sx = h1.left + h1.width / 2, sy = h1.top;
-    const docH = document.documentElement.scrollHeight, eot = document.getElementById('eot').getBoundingClientRect();
+    const docH = document.documentElement.scrollHeight, eot = document.getElementById('eot').getBoundingClientRect(), pill = document.querySelector('.dot').parentElement.getBoundingClientRect();
     F = {
       t: 0, take, state: 'intro', stateT: 0, cam: 0, docH,
       spawn: { x: sx, y: sy - 24 },
       p: { x: sx, y: sy, vx: 0, vy: 0, h: 42, ground: false, hp: 100, fuel: 1, ink: 1, face: 1, hurt: 0, shield: 0, warp: 0, scarf: Array.from({ length: 7 }, () => [sx, sy - 25]) },
       weapon: 0, cool: 0, heat: 0, ammo: [Infinity, 6, Infinity, 3, 1, Infinity, Infinity], rubble: [], load: 0,
       // a fixed pair joins the top of the page to its end; slots 2 and 3 are the pair you place with the portal gun
-      portals: [{ x: W - 70, y: H * 0.62, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: eot.left + 70, y: eot.top - 30, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
+      portals: [{ x: pill.right + 60, y: pill.top + pill.height / 2, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: eot.left + 70, y: eot.top - 30, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
       mine: 0,
       plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [], spot: null,
       eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 3.5, nextTear: 2 },
@@ -54,12 +55,13 @@ function start() {
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKeyUp, true);
     cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp);
     cv.addEventListener('contextmenu', (e) => e.preventDefault()); cv.addEventListener('wheel', (e) => { F.weapon = (F.weapon + (e.deltaY > 0 ? 1 : 6)) % 7; }, { passive: true });
+    mouse.x = W / 2; mouse.y = H / 2; cv.requestPointerLock?.()?.catch?.(() => {});   // lock the mouse: the red + is the only cursor
     last = performance.now(); raf = requestAnimationFrame(loop);
   }, 120);
 }
 function stop() {
   if (!F) return;
-  cancelAnimationFrame(raf); F.plats.forEach((p) => p.el && (p.el.style.visibility = '')); cv.remove();
+  if (document.pointerLockElement) document.exitPointerLock(); cancelAnimationFrame(raf); F.plats.forEach((p) => p.el && (p.el.style.visibility = '')); cv.remove();
   document.documentElement.classList.remove('fighting'); F = null; FIGHT.active = false; keys = {};
   removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKeyUp, true); removeEventListener('pointerup', onUp);
 }
@@ -96,9 +98,9 @@ function onKey(e) {
   keys[e.key.toLowerCase()] = true; e.stopPropagation();
 }
 function onKeyUp(e) { if (!F) return; keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') finishStroke(); }
-function onMove(e) { mouse.x = e.clientX; mouse.y = e.clientY; if (F && F.stroke) F.stroke.push([mx(), my()]); }
+function onMove(e) { if (document.pointerLockElement === cv) { mouse.x = Math.max(0, Math.min(W, mouse.x + e.movementX)); mouse.y = Math.max(0, Math.min(H, mouse.y + e.movementY)); } else { mouse.x = e.clientX; mouse.y = e.clientY; } if (F && F.stroke) F.stroke.push([mx(), my()]); }
 function onDown(e) {
-  mouse.down = true;
+  mouse.down = true; if (F && document.pointerLockElement !== cv) cv.requestPointerLock?.()?.catch?.(() => {});   // Esc releases the lock; a click takes it back
   if (!F || F.state !== 'fight') return;
   if (e.button === 2 && F.weapon === 6) rebuild();   // right click with the collector: build with rubble
   else if (e.button === 2) fire(1, true);   // right click: quick reel bomb
