@@ -99,7 +99,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
   <figure class="galaxy" id="galaxy">
     <img src="/media/last-signal/tranquility.webp" alt="The Tranquility Base site on the grey lunar surface, with the ASTROLOG counter at 0 of 20 and suit and air meters" width="1280" height="720" loading="lazy">
     <canvas aria-hidden="true"></canvas>
-    <figcaption>Tranquility Base. ASTROLOG counts your finds: 20 artifacts across the sites. <span class="hint h-mouse">Move over the surface to see what’s out there.</span><span class="hint h-touch">Tap the surface to see what’s out there.</span></figcaption>
+    <figcaption>Tranquility Base. ASTROLOG counts your finds: 20 artifacts across the sites. <span class="hint h-mouse">Move over the surface to see what’s out there.</span><span class="hint h-touch">Scroll slowly or tap the surface to see what’s out there.</span></figcaption>
   </figure>
 
   <h2><small>05 · WHAT WENT WRONG</small>Bugs I caught playing it</h2>
@@ -148,7 +148,15 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
   const at = (e) => { const b = f.querySelector('img').getBoundingClientRect(); f.style.setProperty('--x', (e.clientX - b.left) + 'px'); f.style.setProperty('--y', (e.clientY - b.top) + 'px'); };
   const img = f.querySelector('img');
   if (matchMedia('(hover:hover)').matches) { img.addEventListener('pointerenter', (e) => { at(e); f.classList.add('on'); }); img.addEventListener('pointermove', at); img.addEventListener('pointerleave', () => f.classList.remove('on')); }
-  else img.addEventListener('click', (e) => { at(e); f.classList.toggle('on'); });
+  else {
+    img.addEventListener('click', (e) => { at(e); f.classList.toggle('on'); });
+    // phones: open the window by itself while the picture crosses the middle of the screen; it drifts left to right with the scroll
+    let tapped = false; img.addEventListener('click', () => { tapped = true; });
+    const onScroll = () => { if (tapped) return; const b = img.getBoundingClientRect(), mid = innerHeight / 2;
+      const span = innerHeight * .25, p = (mid - b.top + span) / (b.height + 2 * span);   // 0..1 while the picture travels through the middle half of the screen
+      if (p > .1 && p < .9) { f.style.setProperty('--x', (15 + p * 70) + '%'); f.style.setProperty('--y', '45%'); f.classList.add('on'); } else f.classList.remove('on'); };
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  }
 })();
 </script>
 </body>
