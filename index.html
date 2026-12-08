@@ -97,6 +97,7 @@ article.hide{display:none}.proof a{color:inherit;text-decoration:none}.verify{di
 #about-body .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
 #about-body .grid div{border:1px solid #2a2724;border-radius:10px;padding:14px 16px;background:#0d0c0b}#about-body h3{margin:0 0 4px;font-size:16px}#about-body .grid p{margin:0;color:#b9b2a7;font-size:15px}
 .beat{display:flex;gap:12px;align-items:center;margin-top:12px}.beat img{width:76px;height:76px;border-radius:6px;flex:none}.beat>div{flex:1;min-width:0}.beat p{margin:0 0 4px}.beat audio{width:100%}   /* the whole frame, letterboxed: Last Signal is 3.2:1, Faded Postcard 4:3 */
+.wip{font:600 11px Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:#f2c94c;border:1px solid #5a4a1a;border-radius:999px;padding:2px 8px;vertical-align:middle;margin-left:6px}
 .shots{display:flex;gap:4px;overflow:hidden}.shots img{width:50%;height:100%;object-fit:cover;object-position:top}
 .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
 h2{margin:0;font-size:21px}
@@ -241,6 +242,20 @@ footer{max-width:1100px;margin:0 auto;padding:30px 20px 50px;color:var(--dim)}
       <h3>What came back</h3><p>A citizen app with a community forum, and an admin panel with stats, a district table and a live map.</p>
     </details>
     <div class="links"><a href="https://github.com/Dankwa-Wadie/Civic_Voice_final" target="_blank" rel="noopener">Code</a></div>
+  </div>
+</article>
+<article data-cat="apps">
+  <div class="shots"><img src="media/campusmesh-light.webp" alt="Campus Mesh chat list in light mode, 1 nearby phone connected" width="570" height="1222" loading="lazy" decoding="async"><img src="media/campusmesh-dark.webp" alt="Campus Mesh chat list in dark mode" width="570" height="1266" loading="lazy" decoding="async"></div>
+  <div class="body">
+    <h2>Campus Mesh <span class="wip">in progress</span></h2>
+    <p class="what">Chat at GCTU when the network is patchy: phones talk directly over Bluetooth and Wi-Fi, and messages hop from phone to phone. Built on the open-source bitchat mesh, with a campus layer on top.</p>
+    <p class="result">Kotlin + Jetpack Compose · works with no internet · fork of bitchat-android · not yet security-reviewed</p>
+    <details><summary>Director's brief</summary>
+      <h3>The brief</h3><p>Students lose signal across campus. Make a chat app that keeps working anyway, then make it useful for campus life.</p>
+      <h3>What I added to bitchat</h3><p>Voice notes and push-to-talk calls, an offline GCTU map with building navigation and a room finder, SOS and safe-walk alerts, lost &amp; found, a timetable, and 3D views of campus built from students' phone videos.</p>
+      <h3>Status</h3><p>Still being built. Students can help map campus by submitting videos through the community page.</p>
+    </details>
+    <div class="links"><a href="https://github.com/Dankwa-Wadie/Campus_mesh2.0" target="_blank" rel="noopener" data-goatcounter-click="campusmesh-code">Code</a><a href="https://github.com/Dankwa-Wadie/campus-mesh-community" target="_blank" rel="noopener">Help map campus</a></div>
   </div>
 </article>
 
