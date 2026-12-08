@@ -457,9 +457,10 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
 (() => {
   const c = document.querySelector('.clap'); if (!c) return;
   const take = document.getElementById('take'), tc = document.getElementById('tc'), t0 = performance.now(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const clap = (first) => { c.classList.remove('shut', 'hit'); void c.offsetWidth; setTimeout(() => { c.classList.add('shut', 'hit'); if (!first) take.textContent = +take.textContent + 1; }, first ? 700 : 160); };
+  const clap = (first) => { c.classList.remove('shut', 'hit'); void c.offsetWidth; setTimeout(() => { c.classList.add('shut', 'hit'); if (!first) take.textContent = +take.textContent + 1; }, first ? 500 : 160); };
   c.addEventListener('click', () => clap(false)); c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clap(false); } });
-  if (calm) c.classList.add('shut'); else clap(true);
+  if (calm || !('IntersectionObserver' in window)) c.classList.add('shut');
+  else { const once = new IntersectionObserver(([e]) => { if (e.isIntersecting) { clap(true); once.disconnect(); } }, { threshold: 0.6 }); once.observe(c); }   // the first clap waits until you can see it (on phones it starts below the fold)
   const p = (n) => String(n).padStart(2, '0');
   setInterval(() => { const f = Math.floor((performance.now() - t0) / 1000 * 24); tc.textContent = `${p(Math.floor(f / 86400))}:${p(Math.floor(f / 1440) % 60)}:${p(Math.floor(f / 24) % 60)}:${p(f % 24)}`; }, 42);
   if (calm || !('IntersectionObserver' in window)) return;
