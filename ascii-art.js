@@ -65,7 +65,7 @@ if (cam) {
   let f = 0;
   function draw() {
     const a = calm ? 0.4 : f * 0.35, L = reel(a), R = reel(a + 1);
-    const film = '▯▮'.repeat(20).slice(f % 2, 30 + (f % 2));
+    const film = '▯▮'.repeat(20).slice(f % 2, (innerWidth < 600 ? 10 : 30) + (f % 2));   // phones: a short strip, or it runs off the screen
     const top = L.map((l, i) => '   ' + l + '   ' + R[i]);
     const body = BODY.map((l) => l.replace('@@@@', film));
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
