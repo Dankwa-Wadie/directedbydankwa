@@ -6,7 +6,7 @@
 <canvas id="e3" aria-hidden="true"></canvas>
 <canvas id="c" aria-label="FINAL CUT, reel 3: the boss fight against the fallen god's five eyes."></canvas>
 <a id="back" href="../../">← back to the portfolio</a>
-<script src="../common.js?v=2"></script>
+<script src="../common.js?v=3"></script>
 <script src="eye3d.js"></script>
 <script>
 // FINAL CUT · REEL 3: THE TRUE FORM. The god opens all its eyes: Gaze, Tears, the Heart, the Watcher and Flash.
@@ -70,7 +70,7 @@ addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = tr
   if (/^[1-6]$/.test(k)) S.weapon = +k - 1;
   if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') endStroke(); });
-FC.lockMouse(cv);
+FC.lockMouse(cv, () => S && S.state === 'lost');
 cv.addEventListener('pointermove', (e) => { FC.aim(mouse, e); if (S.stroke) S.stroke.push([mouse.x, mouse.y]); });
 cv.addEventListener('pointerdown', (e) => { mouse.down = true; if (S.state !== 'play') return;
   if (e.button === 2) fire(1, true); else if (keys.shift) S.stroke = [[mouse.x, mouse.y]]; else if (S.weapon === 5) fire(5); });

@@ -5,13 +5,13 @@
 #back{position:fixed;left:14px;bottom:10px;font:11px Menlo,monospace;color:#d8c9b0;z-index:2}</style></head><body>
 <canvas id="c" aria-label="FINAL CUT, reel 1: a stealth maze. Move with WASD; stand still and the eye cannot see you."></canvas>
 <a id="back" href="../">← back to the portfolio</a>
-<script src="common.js?v=2"></script>
+<script src="common.js?v=3"></script>
 <script>
 // FINAL CUT · REEL 1: THE CUTTING ROOM. Under the page, in the dark, the god's eye hunts you through a maze of film.
 // Its rule comes from Curse of Stillness: it only sees what moves. Find 3 frames of the film, then reach the projector.
 (() => {
 const cv = document.getElementById('c'), g = cv.getContext('2d');
-FC.lockMouse(cv);   // keyboard game: the click just hides the cursor and keeps it from wandering off
+FC.lockMouse(cv, () => S && S.state === 'caught');   // keyboard game: the click just hides the cursor and keeps it from wandering off
 let W, H; function fit() { const r = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; cv.style.width = W + 'px'; cv.style.height = H + 'px'; g.setTransform(r, 0, 0, r, 0, 0); } fit(); addEventListener('resize', fit);
 const ANSI = { red: '#cd3131', bred: '#f14c4c', grn: '#0dbc79', yel: '#e5e510', byel: '#f5f543', cyn: '#11a8cd', bcyn: '#29b8db' };
 const BONE = '#ece6dc', BLOOD = '#b3262d', SAND = '#d8c9b0';
