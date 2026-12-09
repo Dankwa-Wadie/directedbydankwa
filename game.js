@@ -67,7 +67,7 @@ function stop() {
 }
 btn && btn.addEventListener('click', start);
 let typed = '';
-addEventListener('keydown', (e) => { if (F || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'fight') start(); });
+addEventListener('keydown', (e) => { if (F || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'fight') { window.goatcounter?.count?.({ path: 'fight-start-typed', event: true }); start(); } });
 
 // ---------- the whole page as a level (page coordinates) ----------
 // only what a visitor can actually see is solid: not text folded away inside a closed brief, clipped off, or faded out
