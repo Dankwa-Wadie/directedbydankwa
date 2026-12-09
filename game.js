@@ -486,18 +486,68 @@ function render() {
     else if (y0 + L.length * 26 < H * 0.4) endCard(`CUT. THAT'S A WRAP.`, `${F.time.toFixed(1)}s · best take ${best()}s · fly around as long as you like`, ANSI.byel); }
   if (F.state === 'lost') endCard(`TAKE ${F.take + 1}`, 'the god kept watching', BLOOD);
 }
-function guideCard() {   // how to play: shown before the first take, and on H
-  const L = [['GOAL', 'Hit the pupil when it opens wide: 3x damage. The bar at the top is its health.', ANSI.byel],
-    ['MOVE', 'A/D run · W jump, tap twice more for a triple · hold W in the air: jetpack', BONE],
-    ['AIM', 'The red + is your aim · click to shoot · 1-7 or the wheel to change weapon', BONE],
-    ['TRICK', "Portals carry its beam: catch the gaze in one, put the other above its eye", ANSI.mag],
-    ['PAGE', 'The page is the level: stand on text and buttons, hide behind cards, shoot them to pieces', SAND],
-    ['MORE', 'SHIFT+drag draws a ledge or shield · 7 collector: hold to vacuum rubble, release to throw', '#aaa']];
-  const w = Math.min(760, W - 40), h = 74 + L.length * 30, x = W / 2 - w / 2, y = H / 2 - h / 2;
-  g.fillStyle = 'rgba(0,0,0,.96)'; g.fillRect(x, y, w, h); g.strokeStyle = BLOOD; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  txt('HOW TO SHOOT THIS SCENE', W / 2, y + 26, BLOOD, 16, 'center');
-  L.forEach(([k, s, c], i) => { txt(k, x + 24, y + 62 + i * 30, c, 11); txt(s, x + 90, y + 62 + i * 30, BONE, 12); });
-  txt('press any key or click to roll · H brings this back · ESC leave', W / 2, y + h - 14, '#888', 11, 'center');
+function guideCard() {   // how to play, shown as six little looping scenes so nobody has to read much
+  const T = performance.now() / 1000, cols = 3, gap = 10, w = Math.min(900, W - 40), tw = (w - 40 - gap * 2) / cols, th = Math.min(150, (H - 2 * BAR - 120) / 2), h = 62 + 2 * th + gap + 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  g.fillStyle = 'rgba(0,0,0,.96)'; g.fillRect(x, y, w, h); g.strokeStyle = BLOOD; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  txt('HOW TO SHOOT THIS SCENE', W / 2, y + 28, BLOOD, 16, 'center');
+  const tiles = [[demoGoal, 'SHOOT THE PUPIL · WIDE OPEN = 3x', ANSI.byel], [demoMove, 'A D RUN · W JUMP · HOLD W TO FLY', BONE], [demoAim, 'MOUSE AIMS · CLICK SHOOTS · 1-7 WEAPONS', BONE],
+    [demoPortal, 'PORTALS SEND ITS BEAM BACK AT IT', ANSI.mag], [demoPage, 'STAND ON TEXT · BREAK IT · HIDE BEHIND IT', SAND], [demoDraw, 'SHIFT + DRAG DRAWS A LEDGE', ANSI.bcyn]];
+  tiles.forEach(([fn, cap, c], i) => { const tx = x + 20 + (i % cols) * (tw + gap), ty = y + 50 + Math.floor(i / cols) * (th + gap);
+    g.fillStyle = '#0d0c0b'; g.fillRect(tx, ty, tw, th); g.strokeStyle = '#2a2724'; g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    g.save(); g.beginPath(); g.rect(tx, ty, tw, th - 22); g.clip(); fn(tx + tw / 2, ty + (th - 22) / 2, tw, th - 22, T); g.restore();
+    g.textBaseline = 'middle'; txt(cap, tx + tw / 2, ty + th - 12, c, 10, 'center'); });
+  txt('press any key or click to roll · H brings this back · ESC leave', W / 2, y + h - 16, '#888', 11, 'center');
+}
+// the little scenes: cx, cy = centre of the tile's picture, T = seconds
+const miniEye = (cx, cy, R, open, wide, hit) => { g.strokeStyle = hit ? ANSI.bred : BONE; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy, R, R * 0.5 * open + 0.5, 0, 0, 7); g.stroke();
+  if (open > 0.3) { g.fillStyle = BLOOD; g.beginPath(); g.arc(cx, cy, R * 0.42 * open, 0, 7); g.fill(); g.fillStyle = wide ? ANSI.byel : '#000'; g.beginPath(); g.arc(cx, cy, R * (wide ? 0.26 : 0.12) * open, 0, 7); g.fill(); } g.lineWidth = 1; };
+const mini = (x, y, face, run, air) => sprite({ x, y, face, ground: !air, vx: run ? 100 : 0, hurt: 0 });
+const key = (x, y, k, on) => { const kw = Math.max(22, k.length * 8 + 8); g.fillStyle = on ? ANSI.byel : '#1c1a18'; g.fillRect(x - kw / 2, y - 11, kw, 22); g.strokeStyle = '#555'; g.strokeRect(x - kw / 2 + 0.5, y - 10.5, kw - 1, 21); txt(k, x, y + 1, on ? '#000' : BONE, 11, 'center'); };
+function demoGoal(cx, cy, w, h, T) {
+  const k = T % 3, wide = k > 1.6 && k < 2.6, ex = cx + w * 0.18;
+  miniEye(ex, cy - 6, 34, 1, wide, wide && (T * 8 % 1) < 0.5);
+  for (let i = 0; i < 3; i++) { const q = (T * 1.6 + i / 3) % 1; txt('•', cx - w * 0.38 + q * (ex - cx + w * 0.38), cy - 6, BONE, 14, 'center'); }
+  if (wide) txt('3x', ex, cy + 30, ANSI.byel, 12, 'center');
+}
+function demoMove(cx, cy, w, h, T) {
+  const k = T % 4, run = k < 3, dir = Math.floor(T / 2) % 2 ? -1 : 1, px = cx + Math.sin(T * Math.PI / 2) * w * 0.25, jump = Math.max(0, Math.sin((T % 2) * Math.PI)) * (k > 1 && k < 2 ? 28 : 0), ly = cy + 14;
+  txt('Off the screen I prototype with', cx, ly + 7, '#6c665e', 10, 'center');
+  mini(px, ly - jump, Math.cos(T * Math.PI / 2) >= 0 ? 1 : -1, run, jump > 2);
+  key(cx - w * 0.36, cy - h * 0.3, 'A', Math.cos(T * Math.PI / 2) < 0); key(cx - w * 0.36 + 25, cy - h * 0.3, 'D', Math.cos(T * Math.PI / 2) >= 0); key(cx - w * 0.36 + 50, cy - h * 0.3, 'W', jump > 2);
+}
+function demoAim(cx, cy, w, h, T) {
+  const ax = cx + w * 0.22 + Math.cos(T * 1.3) * 22, ay = cy - 10 + Math.sin(T * 1.7) * 16, px = cx - w * 0.3, py = cy + 26;
+  mini(px, py, 1, false, false); FC.gun(g, px + 2, py - 25, Math.atan2(ay - py + 25, ax - px), Math.floor(T / 1.5) % 6);
+  for (let i = 0; i < 3; i++) { const q = (T * 2 + i / 3) % 1; txt('•', px + (ax - px) * q, py - 25 + (ay - py + 25) * q, BONE, 13, 'center'); }
+  txt('+', ax, ay, ANSI.bred, 22, 'center');
+  ICONS.slice(0, 6).forEach((ic, n) => { const on = n === Math.floor(T / 1.5) % 6; ic.forEach((row, r) => { for (let c = 0; c < 8; c++) if (row[c] !== '.') { g.fillStyle = IPAL[row[c]]; g.globalAlpha = on ? 1 : 0.35; g.fillRect(cx - w * 0.42 + n * 22 + c * 2, cy - h * 0.42 + r * 2, 2, 2); } }); }); g.globalAlpha = 1;
+}
+function ring(x, y, col, T) { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + T * 2.5; txt('@%#*'[i % 4], x + Math.cos(a) * 9, y + Math.sin(a) * 15, col, 10, 'center'); } }
+function demoPortal(cx, cy, w, h, T) {
+  const ex = cx, ey = cy, ax = cx - w * 0.33, bx = cx + w * 0.33, on = T % 3 > 0.6, hit = on && T % 3 > 1.0;
+  miniEye(ex, ey, 26, 1, false, hit && (T * 8 % 1) < 0.5); ring(ax, ey, ANSI.mag, T); ring(bx, ey, ANSI.grn, T);
+  const beam = (x0, x1) => { for (let x = Math.min(x0, x1); x < Math.max(x0, x1); x += 7) txt('█▓▒'[Math.floor(Math.random() * 3)], x, ey, (Math.random() < 0.5 ? ANSI.bred : BLOOD), 10, 'center'); };
+  if (!on) { g.strokeStyle = 'rgba(241,76,76,.5)'; g.beginPath(); g.moveTo(ex - 12, ey); g.lineTo(ax + 10, ey); g.stroke(); }
+  else { beam(ex - 12, ax + 10); const k = Math.min(1, (T % 3 - 0.6) / 0.4); beam(bx - 10, bx - 10 - k * (bx - 10 - (ex + 26))); }
+  if (hit) txt('IT SEES ITSELF', cx, cy + 34, ANSI.byel, 10, 'center');
+}
+function demoPage(cx, cy, w, h, T) {
+  const k = T % 4, L1 = cy - 2, L2 = cy + 34;   // two lines of the page; he stands on the first, a bomb breaks it, he drops to the second
+  if (k < 1.4) txt('I design games and interactive work', cx, L1, '#8a8378', 10, 'center');
+  else if (k < 2.2) for (let n = 0; n < 10; n++) txt('░▒▓.:'[n % 5], cx - 90 + ((n * 37 + Math.floor(T * 20)) % 180), L1 + (k - 1.4) * 22 * ((n % 3) + 1), SAND, 10, 'center');
+  txt('end to end: the mechanics, the story', cx, L2, '#8a8378', 10, 'center');
+  const fy = k < 1.4 ? L1 - 6 : Math.min(L2 - 6, L1 - 6 + (k - 1.4) * (k - 1.4) * 300);
+  mini(cx + 40, fy, -1, false, fy < L2 - 6);
+  if (k > 0.6 && k < 1.4) { const q = (k - 0.6) / 0.8; txt('◎', cx - w * 0.4 + q * (w * 0.4 - 20), cy - 44 + q * q * 42, SAND, 14, 'center'); }
+  if (k > 1.35 && k < 1.6) txt('*', cx - 20, L1, ANSI.byel, 26, 'center');
+}
+function demoDraw(cx, cy, w, h, T) {
+  const k = T % 3.5, L = w * 0.5, x0 = cx - L / 2, drawn = Math.min(1, k / 1.2), ly = cy + 10;
+  for (let x = 0; x < L * drawn; x += 8) txt('▒', x0 + x, ly, ANSI.bcyn, 12, 'center');
+  if (k < 1.2) txt('+', x0 + L * drawn, ly, ANSI.bred, 20, 'center');
+  key(cx - w * 0.3, cy - h * 0.32, 'SHIFT', k < 1.2);
+  const fall = k > 1.3 ? Math.min(ly - 6, cy - h * 0.45 + (k - 1.3) * (k - 1.3) * 260) : -999;
+  if (fall > -999) mini(cx, fall, 1, false, fall < ly - 6);
 }
 function mangaPanel(text, t) {   // a freeze-frame impact panel, like the imagination panel
   const k = Math.min(1, t * 6), w = 360 * k, h = 120 * k, cx = W / 2, cy = H * 0.62, x = cx - w / 2, y = cy - h / 2;
