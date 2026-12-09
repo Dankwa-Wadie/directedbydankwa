@@ -119,7 +119,7 @@ function onKeyUp(e) { if (!F) return; keys[e.key.toLowerCase()] = false; if (e.k
 function onMove(e) { if (document.pointerLockElement === cv) { mouse.x = Math.max(0, Math.min(W, mouse.x + e.movementX)); mouse.y = Math.max(0, Math.min(H, mouse.y + e.movementY)); } else { mouse.x = e.clientX; mouse.y = e.clientY; } if (F && F.stroke) F.stroke.push([mx(), my()]); }
 function onDown(e) {
   if (F && F.guide) { F.guide = false; last = performance.now(); return; }
-  mouse.down = true; if (F && document.pointerLockElement !== cv) cv.requestPointerLock?.()?.catch?.(() => {});   // Esc releases the lock; a click takes it back
+  mouse.down = true; if (F && F.state !== 'lost' && document.pointerLockElement !== cv) cv.requestPointerLock?.()?.catch?.(() => {});   // Esc releases the lock; a click takes it back
   if (!F || F.state !== 'fight') return;
   if (e.button === 2 && F.weapon === 6) rebuild();   // right click with the collector: build with rubble
   else if (e.button === 2) fire(1, true);   // right click: quick reel bomb
@@ -191,7 +191,7 @@ function burst(x, y, n, cols, chars) {
     F.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 300, life: 0.3 + Math.random() * 0.6, t: 0, ch: chars[Math.floor(Math.random() * chars.length)], c: cols[Math.floor(Math.random() * cols.length)] }); }
 }
 function hurt(d) { const p = F.p; if (p.hurt > 0 || p.dash > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 21, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
-  sfx('hurt'); p.hp -= d; p.hurt = 0.6; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; } }
+  sfx('hurt'); p.hp -= d; p.hurt = 0.6; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; if (document.pointerLockElement) document.exitPointerLock(); } }   // defeated: give the mouse back
 let sayT = 0, sayText = ''; function say(t, d = 1.2) { sayText = t; sayT = d; }
 function tip(k, t) { if (F.tips[k]) return; F.tips[k] = 1; say(t, 2.6); }   // a one-time hint, the first time something happens
 function panel(text) { F.panel = { text, t: 0 }; }
