@@ -30,7 +30,7 @@ const mx = () => mouse.x, my = () => mouse.y + (F ? F.cam : 0);   // the mouse i
 function start() {
   if (coarse) { btn.textContent = '⚔ Fight on a computer: it needs a keyboard and mouse'; return; }
   if (F) return;
-  scrollTo(0, 0);
+  scrollTo({ top: 0, behavior: 'instant' });   // not smooth: everything below is measured from the top of the page
   setTimeout(() => {
     cv = document.createElement('canvas'); cv.id = 'game'; document.body.appendChild(cv);
     W = innerWidth; H = innerHeight; const r = devicePixelRatio || 1; cv.width = W * r; cv.height = H * r; g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
