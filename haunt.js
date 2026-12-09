@@ -28,7 +28,7 @@ function buildTitle() {
 function drawTitle(now) {
   const { g, w, h, cw, ch, cols, rows, mask, t0 } = T, t = (now - t0) / 1000, f = Math.floor(t * 12);
   const snap = calm ? 1 : cl((t - 0.5) / 0.35) ** 3, flash = !calm && t > 0.85 && t < 0.95;
-  g.fillStyle = flash ? '#d8d2c8' : '#060606'; g.fillRect(0, 0, w, h); g.font = `${w < 600 ? 'bold ' : ''}${ch - 1}px Menlo,monospace`; g.textBaseline = 'top';
+  g.clearRect(0, 0, w, h);   // transparent: only the letters, no box behind them g.font = `${w < 600 ? 'bold ' : ''}${ch - 1}px Menlo,monospace`; g.textBaseline = 'top';
   // clapstick: striped bar hinged at the left, rotates from open to shut
   const ang = (1 - snap) * -0.45, bx = w * 0.18, by = h * 0.1, bl = w * 0.64, bh = h * 0.07;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -40,7 +40,7 @@ function drawTitle(now) {
     const lum = a * (0.75 + 0.25 * gr) + (gr > 0.985 ? 0.25 : 0) - (Math.abs(r - ((f * 3) % (rows * 4))) < 1 ? 0.3 : 0);
     if (lum < 0.06) continue;
     if (a > 0.5 && gr > 0.97) col = 'rgba(179,38,45,';
-    g.fillStyle = flash ? 'rgba(6,6,6,1)' : col + cl(lum) + ')';
+    g.fillStyle = flash ? 'rgba(255,250,240,1)' : col + cl(lum) + ')';   // the snap flashes the letters, not a white box
     g.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(cl(lum) * RAMP.length))], c * cw, r * ch);
   }
 }
