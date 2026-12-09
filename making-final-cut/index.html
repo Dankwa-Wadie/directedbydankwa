@@ -138,6 +138,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <li><strong>Platforms in the wrong place.</strong> Cards slide up 28 px when they come into view, and the 3D viewer shrank by about 100 px when it loaded, after the game had measured. Everything below sat off by up to 123 px.</li>
     <li><strong>Portals in the wrong place.</strong> Starting from the bottom button, the page was still smooth-scrolling to the top when the portals were placed, so they ended up thousands of pixels off.</li>
     <li><strong>Half speed on fast screens.</strong> Friction was applied once per frame, so on a 120 Hz display you ran at about half speed.</li>
+    <li><strong>Too hard for a first level.</strong> The eye keeps moving its pupil, so most shots land beside it, and those did almost nothing: a test bot needed over a minute of nonstop shooting. Since this is the opening level and most visitors aren't gamers, I made it forgiving: hits anywhere on the eye count for much more, its beam and tears hurt less and come less often, and your health creeps back. Now it falls in about 20 seconds.</li>
     <li><strong>Ugly damage.</strong> Destroyed text was covered with black boxes that also cut through the eye. Now the actual characters are hidden on the page, so it just burns away.</li>
   </ul>
 
