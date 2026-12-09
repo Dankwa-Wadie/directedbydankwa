@@ -80,13 +80,13 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <tr><td>Parts of the frontend: demo wallet, wiring the UI to the vault, UI fixes</td><td><strong>Me</strong>, with the team</td></tr>
     <tr><td>Demo video (2:24) and README GIF</td><td><strong>Me</strong></td></tr>
     <tr><td>Backend API and the on-chain vault program (Anchor, Rust)</td><td>Stephen</td></tr>
-    <tr><td>Repo and project</td><td>atoblankson</td></tr>
+    <tr><td>Repo, project and the implementation plan (the agents' .md files)</td><td>Ato Blankson</td></tr>
   </table></div>
   <p class="note">From the project's commit history: I made 16 of the repo's 34 commits.</p>
 
   <h2><small>03 · HOW I BUILT IT</small>Mock first, then the real chain</h2>
   <ol>
-    <li><strong>A plan before code.</strong> I wrote the frontend implementation plan so the backend and frontend could be built at the same time.</li>
+    <li><strong>A plan before code.</strong> Ato Blankson wrote the implementation plan, the .md files the coding agents worked from, so the backend and frontend could be built at the same time. I built my parts of the frontend from it.</li>
     <li><strong>A mock build.</strong> I built a first version of the frontend against fake data: demo wallet, vault, voice copilot and risk card. Both demo scenes worked before the backend existed.</li>
     <li><strong>Wiring it to Solana.</strong> When Stephen's backend landed, I merged it and connected the UI to the real devnet vault and APIs.</li>
     <li><strong>Testing end to end.</strong> I made the devnet end-to-end test rerunnable and got it passing against the redeployed vault, then added Deposit and Withdraw All.</li>
