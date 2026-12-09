@@ -61,7 +61,7 @@ function start() {
 }
 function stop() {
   if (!F) return;
-  if (document.pointerLockElement) document.exitPointerLock(); cancelAnimationFrame(raf); F.plats.forEach((p) => p.el && (p.el.style.visibility = '')); unburn(); cv.remove();
+  if (document.pointerLockElement) document.exitPointerLock(); cancelAnimationFrame(raf); F.plats.forEach((p) => p.el && (p.el.style.visibility = '')); unburn(); shakeEl(null); cv.remove();
   document.documentElement.classList.remove('fighting'); F = null; FIGHT.active = false; keys = {};
   removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKeyUp, true); removeEventListener('pointerup', onUp);
 }
@@ -196,6 +196,22 @@ let sayT = 0, sayText = ''; function say(t, d = 1.2) { sayText = t; sayT = d; }
 function tip(k, t) { if (F.tips[k]) return; F.tips[k] = 1; say(t, 2.6); }   // a one-time hint, the first time something happens
 function panel(text) { F.panel = { text, t: 0 }; }
 
+// ---------- the eye and the page ----------
+function stare() {   // its pupil opens and the two lines of text nearest it are torn off the page
+  const [ix, iy] = iris(), R = F.eye.R;
+  const near = F.plats.filter((q) => q.hp > 0 && q.line && Math.hypot(q.x + q.w / 2 - ix, q.y + q.h / 2 - iy) < R * 0.8).sort((a, b) => Math.hypot(a.x + a.w / 2 - ix, a.y - iy) - Math.hypot(b.x + b.w / 2 - ix, b.y - iy)).slice(0, 2);
+  near.forEach((q) => { damagePlat(q, 9); for (let i = 0; i < 14; i++) F.parts.push({ x: q.x + Math.random() * q.w, y: q.y, vx: (ix - q.x - q.w / 2) * 0.6 + (Math.random() - 0.5) * 80, vy: -120 - Math.random() * 160, g: 60, life: 1.2, t: 0, ch: 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)], c: BONE }); });
+  if (near.length) tip('stare', 'ITS STARE TEARS THE PAGE APART');
+}
+function behind(s, p) {   // is the player just past the thing the beam hit, on the same line? (hiding behind it)
+  const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, px = p.x - s.x0, py = p.y - 21 - s.y0, along = px * ux + py * uy;
+  return along > L && along < L + 160 && Math.abs(px * uy - py * ux) < 40;
+}
+let shaken = null;
+function shakeEl(q) {   // the target trembles: real elements jitter on the page, lines of text get a trembling red bracket in render()
+  if (shaken && shaken !== q && shaken.el && !shaken.line) shaken.el.style.translate = '';
+  shaken = q; if (q && q.el && !q.line) q.el.style.translate = `${(Math.random() - 0.5) * 4}px ${(Math.random() - 0.5) * 3}px`;
+}
 // line of sight: the first solid between two points (your projects are cover)
 function firstHit(x0, y0, x1, y1) {
   let best = null, bt = 1;
@@ -237,8 +253,8 @@ function update(dt) {
     e.gx += (tx - e.gx) * dt * 3; e.gy += (ty - e.gy) * dt * 3;
     e.wide -= dt; e.stun -= dt; e.nextBlink -= dt; e.nextBeam -= dt; e.nextTear -= dt;
     if (e.stun > 0) e.open = Math.max(0, e.open - dt * 6);
-    else if (e.blinkT >= 0) { e.blinkT += dt; e.open = e.blinkT < 0.15 ? 1 - e.blinkT / 0.15 : Math.min(1, (e.blinkT - 0.15) / 0.15); if (e.blinkT > 0.3) { e.blinkT = -1; e.wide = 1.6; sfx('thump'); } }
-    else { const wasClosed = e.open < 0.9; e.open = Math.min(1, e.open + dt * 3); if (wasClosed && e.open >= 1 && e.wide <= 0) e.wide = 2.5; }
+    else if (e.blinkT >= 0) { e.blinkT += dt; e.open = e.blinkT < 0.15 ? 1 - e.blinkT / 0.15 : Math.min(1, (e.blinkT - 0.15) / 0.15); if (e.blinkT > 0.3) { e.blinkT = -1; e.wide = 1.6; stare(); sfx('thump'); } }
+    else { const wasClosed = e.open < 0.9; e.open = Math.min(1, e.open + dt * 3); if (wasClosed && e.open >= 1 && e.wide <= 0) { e.wide = 2.5; stare(); } }
     if (e.nextBlink <= 0 && e.stun <= 0) { e.blinkT = 0; e.nextBlink = 4 + Math.random() * 2.5; }
     e.rage += ((e.wide > 0 ? 1 : 0) - e.rage) * dt * 6;
     const phase = e.hp > 660 ? 1 : 2; if (phase === 2) tip('tears', 'PHASE II: TEARS. GET UNDER COVER'); if (e.wide > 0) tip('wide', 'PUPIL OPEN: HIT IT NOW');
@@ -247,11 +263,12 @@ function update(dt) {
       tip('beam', 'ITS GAZE IS COMING: MOVE OR HIDE'); F.beam = { t: 0, a0: a - 0.45 * dir, a1: a + 0.45 * dir }; e.nextBeam = phase === 1 ? 5 : 3.5; }
     if (F.beam) { const b = F.beam; b.t += dt; b.segs = null;
       if (b.t > 0.8 && e.open > 0.5) { const [ix, iy] = iris(), segs = (b.segs = trace(ix, iy, b.a0 + (b.a1 - b.a0) * Math.min(1, (b.t - 0.8) / 1.5)));
-        const end = segs[segs.length - 1]; if (end.hit) damagePlat(end.hit, dt * 2.2);
+        const end = segs[segs.length - 1]; if (end.hit) { const hid = behind(end, p); damagePlat(end.hit, dt * (hid ? 5 : 2.2)); if (hid) tip('cover', 'IT SEES YOU BEHIND THAT. IT WILL BURN THROUGH'); }
         let back = false;
         for (const s of segs) { if (segDist(p.x, p.y - 21, s) < 16) hurt(18); if (s.depth > 0 && segDist(ix, iy, s) < e.R * 0.3) back = true; }
         if (back) { const d = dt * (e.wide > 0 ? 260 : 150); F.stats.burned += d; e.hp = Math.max(0, e.hp - d); e.rage = 1; burst(ix, iy, 3, [ANSI.bred, ANSI.byel], '*#'); if (!b.told) { b.told = true; panel('IT SEES ITSELF'); } } }
-      if (b.t > 2.3 || e.stun > 0) F.beam = null; }
+      if (b.t <= 0.8) { const [ix, iy] = iris(); b.warn = firstHit(ix, iy, ix + Math.cos(b.a0) * 4000, iy + Math.sin(b.a0) * 4000)[0]; } else b.warn = null;
+      shakeEl(b.warn); if (b.t > 2.3 || e.stun > 0) { F.beam = null; shakeEl(null); } }
     // tears: phase two rains red spikes
     if (phase === 2 && e.nextTear <= 0 && e.open > 0.6) { for (let i = 0; i < 5; i++) F.tears.push({ x: e.x + (Math.random() - 0.5) * e.R * 1.6, y: e.y + e.R * 0.3, vy: 120 + Math.random() * 120 }); e.nextTear = 1.1; }
     if (e.hp <= 0) { F.state = 'won'; F.stateT = 0; F.time = F.t; if (!best() || F.time < best()) localStorage.setItem('finalcut-best', F.time.toFixed(1));
@@ -417,6 +434,7 @@ function render() {
   F.drawn.forEach((d) => FC.drawInk(g, d));
   if (F.stroke) F.stroke.forEach(([x, y], i) => i % 2 || txt('▒', x, y, ANSI.cyn, 12, 'center'));
   // the god's gaze
+  if (F.beam && F.beam.warn) { const q = F.beam.warn, j = () => (Math.random() - 0.5) * 3; g.strokeStyle = `rgba(241,76,76,${0.5 + Math.random() * 0.4})`; g.lineWidth = 2; g.strokeRect(q.x - 3 + j(), q.y - 2 + j(), q.w + 6, q.h + 4); g.lineWidth = 1; }
   if (F.beam && F.beam.t <= 0.8) { const [ix, iy] = iris(); g.strokeStyle = `rgba(241,76,76,${Math.random() * 0.6})`; g.lineWidth = 1; g.beginPath(); g.moveTo(ix, iy); g.lineTo(ix + Math.cos(F.beam.a0) * 3000, iy + Math.sin(F.beam.a0) * 3000); g.stroke(); }
   if (F.beam && F.beam.segs) beamSegs(F.beam.segs, [ANSI.bred, BLOOD], '█▓▒', 9);
   F.tears.forEach((t) => txt('|', t.x, t.y, ANSI.bred, 16, 'center'));
