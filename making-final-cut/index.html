@@ -171,6 +171,34 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <figcaption>Cut. The god bursts, the page pulls itself back together, and the credits roll. Then the twist.</figcaption>
   </figure>
 
+  <h2><small>07 · THE 3D</small>WebGL2, no engine, almost no files</h2>
+  <p>The finale's 3D isn't built in a game engine. It's a ray marcher written straight in WebGL2: for every pixel on screen, the graphics card sends a ray into the scene and steps along it until it hits something. The world isn't stored as models. It's described by maths, so the floor, the god's flesh mound, the roots and tentacles, the sky and the effects are all a few hundred lines of shader code.</p>
+  <figure>
+    <img src="/media/finalcut/arena.webp" width="1280" height="720" loading="lazy" alt="The finale arena: the director on the jetpack facing the god's giant eye on its flesh mound, under a starry red sky">
+    <figcaption>Everything here but the two characters is code: no model or texture file for the arena.</figcaption>
+  </figure>
+  <h3>Why it keeps games small</h3>
+  <p>A normal 3D game ships its world as files: meshes, textures, lightmaps, often hundreds of megabytes. A ray marcher ships the recipe instead. A brick wall is a formula for where bricks and mortar are, not a 4K photo of one, so it costs a line of code. Shadows, ambient light and fog come out of the same rays, so there's nothing baked to download either.</p>
+  <ul>
+    <li><strong>Curse of Stillness</strong>, my castle game, is where I learned this. Its first version was one HTML file of 50,217 bytes (17.8 KB compressed), with no models, images or sounds: the castle, its bricks, the water and the trees are generated in code and ray-traced from a heightmap. The game has grown since, and its whole code is still about 120 KB compressed, with no asset files.</li>
+    <li><strong>The finale</strong> is one file of about 157 KB, 54 KB compressed, and that covers the arena, the fight, the menus and the ASCII effect. The exception is the characters: the director and the god are triangle meshes, and those are where the megabytes are (the director is 1.7 MB). The rule I'd take from it: build the world from maths, and spend your file size only on what has to look hand-made.</li>
+  </ul>
+  <figure>
+    <img src="/media/finalcut/cos-wipe.webp" width="1280" height="720" loading="lazy" alt="Curse of Stillness: the same castle view split between the ASCII renderer and the ray-traced renderer">
+    <figcaption>Curse of Stillness: the same castle, ASCII on one side and ray-traced on the other, from one 49 KB file.</figcaption>
+  </figure>
+  <h3>How the pieces fit</h3>
+  <ul>
+    <li><strong>Two kinds of 3D in one frame.</strong> The marched arena is drawn first, with its depth. Then the director, the god and the weapons are drawn as ordinary meshes, tested against that depth, so they stand in the scene and go behind the mound correctly.</li>
+    <li><strong>Matching the drawings.</strong> The meshes use a cel shader with a rim outline. Cutting the director down to 44,000 triangles flipped a few faces, so the shader turns each normal towards the camera instead of hiding back faces.</li>
+    <li><strong>The ASCII pass.</strong> A last pass redraws the image as characters, so the 3D still looks like the rest of the site. G switches it between strong, subtle and off.</li>
+    <li><strong>Normal laptops.</strong> Every pixel costs a ray, so quality means resolution: low draws at half size, medium at three quarters, high at full. Auto watches the frame time and lowers or raises the resolution to keep it smooth, and remembers what worked. An FPS counter is in the pause menu.</li>
+  </ul>
+  <figure>
+    <img src="/media/finalcut/cos-stats.webp" width="1280" height="720" loading="lazy" alt="Curse of Stillness stats card: index.html, 50,217 bytes, 944 lines, 17.8 KB gzipped, 0 non-ASCII bytes. One file. No assets. Ray-traced from text.">
+    <figcaption>The whole first version of Curse of Stillness.</figcaption>
+  </figure>
+
   <div class="cta">
     <a href="/#fight-btn" data-goatcounter-click="finalcut-play-from-making-of">⚔ Play it on the homepage</a>
     <a href="https://github.com/Dankwa-Wadie/directedbydankwa" target="_blank" rel="noopener">Code ↗</a>
