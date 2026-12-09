@@ -223,7 +223,7 @@ const SCENES = {   // one card per stage: [scene, caption]
   reel1: [['walk', 'WASD OR ARROWS MOVE'], ['stealth', 'IT ONLY SEES WHAT MOVES'], ['frames', '3 FRAMES, THEN THE PROJECTOR']],
   reel2: [['climb', 'CLIMB BEFORE THE LIGHT GETS YOU'], ['jet', 'W JUMP · AGAIN · HOLD = JETPACK'], ['aim', 'CLICK FIRES INK · 2 = PORTAL GUN'], ['draw', 'SHIFT + DRAG TO DRAW'], ['dash', 'DOUBLE-TAP A/D TO DASH'], ['portal', 'PORTALS CARRY SHOTS']],
   reel3: [['eyes', 'BLIND EVERY EYE · HEART LAST'], ['move', 'A/D RUN · W JUMP · HOLD W FLY'], ['aim', 'CLICK SHOOTS · 1-6 WEAPONS'], ['portal', 'ITS BOLTS GO THROUGH PORTALS'], ['cover', 'HIDE FROM THE FLASH'], ['dash', 'DOUBLE-TAP A/D TO DASH']],
-  finale: [['lock', 'CLICK TO LOCK THE MOUSE'], ['wasd', 'WASD RUN · MOUSE AIMS'], ['lockon', 'CLICK/F FIRES · L LOCKS ON'], ['sdash', 'SHIFT DASHES THROUGH ATTACKS'], ['clap', 'MAKE THE FINAL CUT']],
+  finale: [['lock', 'CLICK TO LOCK THE MOUSE'], ['wasd', 'WASD RUN · MOUSE AIMS'], ['lockon', 'CLICK/F FIRES · L LOCKS ON'], ['sdash', 'SHIFT DASHES, EVEN IN THE AIR'], ['clap', 'MAKE THE FINAL CUT']],
 };
 let guideEl = null;
 function guide(id, title, lines, wait, onClose) {   // onClose(e): runs inside the closing click/key, so it may lock the pointer   // wait: on the first visit, don't open yet; call the returned function when the stage is ready

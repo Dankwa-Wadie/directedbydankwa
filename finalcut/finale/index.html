@@ -12,7 +12,7 @@
 <style>#pause button,#pause a{font:14px Menlo,monospace;background:none;border:1px solid #e8e2d0;color:#e8e2d0;padding:9px 18px;margin:0 7px;cursor:pointer;text-decoration:none;display:inline-block}#pause button:hover,#pause a:hover,#pause button.on{background:#e8e2d0;color:#000}</style>
 <canvas id="gl" aria-label="FINAL CUT finale: the director has stepped off the page into 3D, facing the fallen god's eye."></canvas>
 <canvas id="hud" aria-hidden="true"></canvas>
-<script src="../common.js?v=3"></script>
+<script src="../common.js?v=4"></script>
 <script>
 // FINAL CUT · OFF THE PAGE. The god tore through the page and you followed it into 3D.
 // Built the way Curse of Stillness is: one WebGL2 ray marcher at full resolution over signed-distance shapes
@@ -1255,7 +1255,7 @@ function render(dt) {
     if (S.win) { txt(g, "THAT'S A WRAP.", V.W / 2, V.H * 0.4, BONE, 34, 'center'); txt(g, `${S.fightT.toFixed(1)}s${S.newBest ? ' · NEW BEST' : ''}`, V.W / 2, V.H * 0.4 + 38, S.newBest ? '#ffd86a' : '#aaa', 14, 'center'); }
     if (S.php <= 0 && !(S.rip && S.rip.t < 2.2)) { txt(g, 'CUT!', V.W / 2, V.H * 0.4, BLOOD, 40, 'center'); txt(g, 'R to go again: take two', V.W / 2, V.H * 0.4 + 40, BONE, 14, 'center'); }
   }
-  if (S.t > 3.2) txt(g, 'mouse look · LMB/F fire · RMB/L lock on · wheel/1-4 weapon · WASD run · SHIFT dash (3) · SPACE jump, hold = jetpack (fuel) · G ASCII · C front view · R restart · ESC pause', V.W / 2, V.H - 22, SAND, 11, 'center');
+  if (S.t > 3.2) txt(g, 'mouse look · LMB/F fire · RMB/L lock on · wheel/1-4 weapon · WASD run · SHIFT dash, also in the air (3) · SPACE jump, hold = jetpack (fuel) · G ASCII · C front view · R restart · ESC pause', V.W / 2, V.H - 22, SAND, 11, 'center');
   if (S.gly && S.gly.length && S.camB) { const [at, f, r, uu, asp] = S.camB, L = [];   // the spilled glyphs, projected the way the shader casts rays (focal 1.5)
     S.gly.forEach((q) => { const v = [q.P[0] - at[0], q.P[1] - at[1], q.P[2] - at[2]], z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2]; if (z < 0.3) return;
       L.push({ q, z, sz: Math.round(Math.max(8, Math.min(46, (q.word ? 50 : 120) / z)) / 4) * 4, sx: (1 + (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / z * 1.5 / asp) / 2 * V.W, sy: (1 - (v[0] * uu[0] + v[1] * uu[1] + v[2] * uu[2]) / z * 1.5) / 2 * V.H }); });
@@ -1266,7 +1266,7 @@ function render(dt) {
 }
 let last = performance.now();
 { const c = document.createElement('canvas').getContext('2d'); [8, 14, 24, 46].forEach((z) => txt(c, '░▒▓#%@*+=:/| SELECTED WORK', 0, 10, BONE, z)); FC.sfx('warm'); }   // warm the glyph fonts now, not on the frame you burst out of the tear
-const showGuide = FC.guide("finale", "OFF THE PAGE \u00b7 HOW TO PLAY", ["New here: it's <b>3D</b>. <b>Click</b> the game to lock the mouse to the camera \u00b7 <b>ESC</b> pauses.", "<b>WASD</b> run \u00b7 <b>mouse</b> looks and aims \u00b7 <b>SPACE</b> jumps, hold it for the jetpack (it uses fuel).", "<b>Click</b> or <b>F</b> fires \u00b7 <b>wheel</b> or <b>1-4</b> switch weapons \u00b7 <b>right-click</b> or <b>L</b> locks on to the god.", "<b>SHIFT</b> dashes (3 charges). Nothing hurts you mid-dash: dash through an attack just before it lands.", "When its health runs out, follow the prompts on screen to make the final cut."], true, (e) => { if (e.key !== 'Escape' && cv.requestPointerLock) cv.requestPointerLock(); });   // how to play: first visit, H to see it again
+const showGuide = FC.guide("finale", "OFF THE PAGE \u00b7 HOW TO PLAY", ["New here: it's <b>3D</b>. <b>Click</b> the game to lock the mouse to the camera \u00b7 <b>ESC</b> pauses.", "<b>WASD</b> run \u00b7 <b>mouse</b> looks and aims \u00b7 <b>SPACE</b> jumps, hold it for the jetpack (it uses fuel).", "<b>Click</b> or <b>F</b> fires \u00b7 <b>wheel</b> or <b>1-4</b> switch weapons \u00b7 <b>right-click</b> or <b>L</b> locks on to the god.", "<b>SHIFT</b> dashes (3 charges), on the ground or in the air. Nothing hurts you mid-dash: dash through an attack just before it lands.", "When its health runs out, follow the prompts on screen to make the final cut."], true, (e) => { if (e.key !== 'Escape' && cv.requestPointerLock) cv.requestPointerLock(); });   // how to play: first visit, H to see it again
 (function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused && (!FC.guideOpen() || !S.cam)) update(Math.min(dt, 0.033)); render(S.paused || FC.guideOpen() ? 0 : dt); requestAnimationFrame(loop); })(last);
 window.FINALE = { state: () => S, stun: (s, w) => stunBoss(s, w), hurt: (d) => hurtBoss(d, S.eye, true), mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
 })();
