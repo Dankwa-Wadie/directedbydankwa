@@ -456,7 +456,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   const pill = document.createElement('span'); pill.className = 'nav-pill'; document.querySelector('.nav-links').prepend(pill);
   const setOn = (id) => { let hit = null; links.forEach((a) => { const on = a.getAttribute('href') === '#' + id; a.classList.toggle('on', on); if (on && a.parentNode === pill.parentNode) hit = a; });
     pill.style.opacity = hit ? 1 : 0; if (hit) { const r = hit.getBoundingClientRect(), p = pill.parentNode.getBoundingClientRect(); pill.style.width = r.width + 'px'; pill.style.transform = `translateX(${r.left - p.left}px)`; } };   // one pill that slides to the section you're in
-  const fab = document.querySelector('.eye-fab'); addEventListener('scroll', () => fab.classList.toggle('show', scrollY > 500), { passive: true });   // phones: the eye floats in once you've scrolled
+  const fab = document.querySelector('.eye-fab'); let lastY = scrollY; addEventListener('scroll', () => { fab.classList.toggle('show', scrollY > 500 && scrollY < lastY); lastY = scrollY; }, { passive: true });   // phones: the eye floats in when you scroll back up, and stays off the text while you read down
   const pupil = document.querySelector('.nav-eye .pupil');
   if (pupil && matchMedia('(pointer:fine)').matches) addEventListener('pointermove', (e) => { const r = pupil.ownerSVGElement.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 200) * 3.2;
     pupil.setAttribute('transform', `translate(${dx / d * k} ${dy / d * k * 0.6})`); }, { passive: true });   // it watches your cursor
