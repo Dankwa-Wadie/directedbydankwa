@@ -7,7 +7,7 @@
   const st = document.createElement('style');
   st.textContent = `.cnav{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:2px;max-width:820px;margin:10px auto 0;overflow-x:auto;scrollbar-width:none}.cnav::-webkit-scrollbar{display:none}
 .cnav a{position:relative;z-index:1;flex:none;padding:6px 12px;border-radius:999px;font-size:13px;color:var(--dim,#9b958c);text-decoration:none;white-space:nowrap;transition:color .25s}
-.cnav a.on{color:#0a0908}.cnav a:hover{color:var(--text,#ece6dc)}.cnav a.on:hover{color:#0a0908}
+.cnav a.on{color:#0a0908}@media (hover:hover){.cnav a:hover{color:var(--text,#ece6dc)}.cnav a.on:hover{color:#0a0908}}
 .cnav .pill{position:absolute;top:0;left:0;height:100%;border-radius:999px;background:var(--text,#ece6dc);opacity:0;z-index:0;transition:transform .45s cubic-bezier(.3,1.4,.5,1),width .45s cubic-bezier(.3,1.4,.5,1),opacity .2s}
 main h2[id]{scroll-margin-top:110px}@media (prefers-reduced-motion:reduce){.cnav .pill{transition:none}}`;
   document.head.append(st);
