@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:14px 0}th,td{tex
 .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .cta a{display:inline-block;padding:11px 18px;border-radius:999px;border:1px solid #3a3530;text-decoration:none;color:var(--text)}.cta a:first-child{background:var(--text);color:#0a0908;border-color:var(--text)}
 footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
-</style>
+.toc{position:static;inset:auto;z-index:auto;backdrop-filter:none;background:none;height:auto;display:flex;flex-direction:column;gap:6px;margin:28px 0 8px;padding:16px 18px;border:1px solid #2a2724;border-radius:10px}.toc b{font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.2em;color:#b3262d;margin-bottom:4px}.toc a{color:inherit;text-decoration:none;opacity:.85}.toc a:hover{opacity:1;text-decoration:underline}h2[id]{scroll-margin-top:80px}</style>
 <script data-goatcounter="https://dankwa-wadie.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // a reload starts the page over from the top (Back/Forward still return you to where you were)
@@ -71,14 +71,15 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <figcaption>The 84-second promo (sound on): where it started, the boss built in Blender, the main character made from a picture and his moves, every reel and the finale.</figcaption>
   </figure>
 
-  <h2><small>01 · THE IDEA</small>The site was already watching you</h2>
+  <nav class="toc" aria-label="Contents"><b>CONTENTS</b><a href="#s01">01 · The site was already watching you</a><a href="#s02">02 · Every line of text is ground</a><a href="#s03">03 · Cover doesn't last</a><a href="#s04">04 · Three reels and a 3D finale</a><a href="#s05">05 · Bugs I found by measuring the page</a><a href="#s06">06 · Bots that play it</a><a href="#s07">07 · WebGL2, no engine, almost no files</a></nav>
+  <h2 id="s01"><small>01 · THE IDEA</small>The site was already watching you</h2>
   <figure>
     <img src="/media/finalcut/intro.webp" width="1280" height="720" loading="lazy" alt="The fight opening on the homepage: a portal opens over the hero, 'SCENE 13 · TAKE 13 · THE EYE OF THE FALLEN GOD'">
     <figcaption>Scene 13. A portal opens over my homepage and the director steps out. Everything around him is the real page.</figcaption>
   </figure>
   <p>The portfolio has a big ASCII eye that follows your cursor. I wanted it to stop being decoration. In FINAL CUT it's the eye of a fallen god, and it has been watching you scroll the whole time. The rules come from my horror game <strong>Curse of Stillness</strong>, where the monster only sees what moves. Its sounds carry over too: the same heartbeat thump and creak.</p>
 
-  <h2><small>02 · THE PAGE IS THE LEVEL</small>Every line of text is ground</h2>
+  <h2 id="s02"><small>02 · THE PAGE IS THE LEVEL</small>Every line of text is ground</h2>
   <p>When the fight starts, the game measures the real page and turns it into a level:</p>
   <div class="tw"><table>
     <tr><th>On the page</th><th>In the fight</th></tr>
@@ -97,7 +98,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
   </figure>
   <p>You have seven weapons drawn as pixel art in your hand: an ink pen, film-reel bombs, a spotlight, a flash bulb, one apple, a portal gun and a rubble collector. Holding Shift and drawing makes a ledge or a shield out of ink.</p>
 
-  <h2><small>03 · THE EYE AGAINST THE PAGE</small>Cover doesn't last</h2>
+  <h2 id="s03"><small>03 · THE EYE AGAINST THE PAGE</small>Cover doesn't last</h2>
   <ul>
     <li><strong>It warns you.</strong> Before its gaze fires, whatever it will hit first trembles inside a red frame.</li>
     <li><strong>It burns your cover,</strong> and faster if you're hiding right behind it.</li>
@@ -113,7 +114,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <figcaption>The camera follows you all the way down. A portal at the end of the page takes you back to the top.</figcaption>
   </figure>
 
-  <h2><small>04 · UNDER THE PAGE</small>Three reels and a 3D finale</h2>
+  <h2 id="s04"><small>04 · UNDER THE PAGE</small>Three reels and a 3D finale</h2>
   <div class="tw"><table>
     <tr><th>Stage</th><th>What happens</th></tr>
     <tr><td>Reel 1 · The Cutting Room</td><td>A maze of film in the dark. The eye only sees what moves. Find 3 frames, then reach the projector. Keyboard only, at a slower walk, so sneaking feels tense.</td></tr>
@@ -132,6 +133,10 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
   </figure>
   <h3>The main character: a picture, not a sculpt</h3>
   <p>The god was modelled by hand in Blender. For the director, the character you play, I didn't want to do that again, so I started from a picture: Meshy's image-to-3D turned the concept art into a textured model.</p>
+  <figure>
+    <img src="/media/finalcut/concept-to-3d.webp" width="1270" height="900" loading="lazy" alt="Left: the concept art of the director, a boy in a red beret and bandana, black leather jacket, white tee, cargo pants and a twin-rocket jetpack, in a park. Right: the same character as Meshy's textured 3D model">
+    <figcaption>The concept art, generated with Gemini (left), and what Meshy's image-to-3D made from it (right).</figcaption>
+  </figure>
   <p>It came out at about 1.07 million triangles, far too heavy to run in a browser. A Blender script cuts it down to about 44,000 triangles (around 4% of the original), keeps only the colour texture at 1024 px, and slices the body into 10 rigid parts by where each face sits: head, torso, upper and lower arms, legs. The game hinges those parts itself, so the running, jumping, aiming and jetpack poses are all written in code, with no skeleton rig. Meshy fused the hands into fists, so I replaced them with jointed hands that curl, point and spread, and modelled the four weapons in Blender. A cel shader with an outline makes him match the drawings.</p>
   <h3>Making him move and fight</h3>
   <ul>
@@ -148,7 +153,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
   </figure>
   <p>Before Meshy, I tried building him by hand from the front, back and side concept art, first as voxels and then shape by shape. Those versions never looked like the drawings, which is why I switched to image-to-3D.</p>
 
-  <h2><small>05 · WHAT WENT WRONG</small>Bugs I found by measuring the page</h2>
+  <h2 id="s05"><small>05 · WHAT WENT WRONG</small>Bugs I found by measuring the page</h2>
   <ul>
     <li><strong>Invisible ledges.</strong> Each project card's folded “Director's brief” is still laid out below the card, just clipped. The game counted about 50 hidden lines as ground. Now only what you can see is solid.</li>
     <li><strong>Platforms in the wrong place.</strong> Cards slide up 28 px when they come into view, and the 3D viewer shrank by about 100 px when it loaded, after the game had measured. Everything below sat off by up to 123 px.</li>
@@ -159,7 +164,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <li><strong>Ugly damage.</strong> Destroyed text was covered with black boxes that also cut through the eye. Now the actual characters are hidden on the page, so it just burns away.</li>
   </ul>
 
-  <h2><small>06 · TESTING</small>Bots that play it</h2>
+  <h2 id="s06"><small>06 · TESTING</small>Bots that play it</h2>
   <p>A game with this many stages breaks in the handovers, so I test it with scripts that play it in a real browser:</p>
   <ul>
     <li><strong>A straight-through run</strong> from Reel 1 to the end page, finishing each reel by its own rules.</li>
@@ -171,7 +176,7 @@ footer{max-width:820px;margin:0 auto;padding:20px 20px 50px;color:var(--dim);fon
     <figcaption>Cut. The god bursts, the page pulls itself back together, and the credits roll. Then the twist.</figcaption>
   </figure>
 
-  <h2><small>07 · THE 3D</small>WebGL2, no engine, almost no files</h2>
+  <h2 id="s07"><small>07 · THE 3D</small>WebGL2, no engine, almost no files</h2>
   <p>The finale's 3D isn't built in a game engine. It's a ray marcher written straight in WebGL2: for every pixel on screen, the graphics card sends a ray into the scene and steps along it until it hits something. The world isn't stored as models. It's described by maths, so the floor, the god's flesh mound, the roots and tentacles, the sky and the effects are all a few hundred lines of shader code.</p>
   <figure>
     <img src="/media/finalcut/arena.webp" width="1280" height="720" loading="lazy" alt="The finale arena: the director standing on the stone floor facing the god's giant eye on its flesh mound, under a starry red sky">
