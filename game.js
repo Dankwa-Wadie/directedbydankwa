@@ -48,7 +48,7 @@ function start() {
       portals: [{ x: pill.right + 60, y: pill.top + pill.height / 2, col: ANSI.bcyn, link: 1, label: '▼ TO THE END' }, { x: eot.left + 70, y: eot.top - 30, col: ANSI.bcyn, link: 0, label: '▲ BACK TO THE TOP' }],
       mine: 0,
       plats: collectPlatforms(), drawn: [], stroke: null, shots: [], parts: [], beam: null, tears: [], spot: null,
-      eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 3.5, nextTear: 2 },
+      eye: { x: W / 2, y: H * 0.36, R: Math.min(W * 0.28, H * 0.42), hp: 1000, open: 0, gx: 0, gy: 0, rage: 0, stun: 0, wide: 0, nextBlink: 3, blinkT: -1, nextBeam: 5, nextTear: 2 },
       tips: {}, guide: false, flash: 0, shake: 0, panel: null, blink: 0, slow: 1, stats: { shots: 0, warps: 0, burned: 0 },
     };
     FIGHT.active = true;
@@ -159,7 +159,7 @@ function hitEye(x, y, dmg, label) {
   const e = F.eye, [ix, iy] = iris();
   if (Math.abs(x - e.x) > e.R * 0.95 || Math.abs(y - e.y) > e.R * 0.45 * Math.max(0.15, e.open)) return false;
   const onIris = Math.hypot(x - ix, y - iy) < e.R * 0.29 && e.open > 0.5;
-  e.hp = Math.max(0, e.hp - dmg * (!onIris ? 0.15 : e.wide > 0 ? 3 : 1));
+  e.hp = Math.max(0, e.hp - dmg * (!onIris ? 0.6 : e.wide > 0 ? 3 : 1));
   if (onIris && e.wide > 0 && dmg) burst(x, y, 10, [ANSI.bred, ANSI.red, BLOOD], '*+x#');
   if (label && onIris) panel(label);
   return true;
@@ -168,7 +168,7 @@ function explode(x, y, r, dmg) {
   sfx('boom'); burst(x, y, 70, [ANSI.yel, ANSI.byel, ANSI.red, ANSI.bred, ANSI.wht], '*+x#@%░▒▓'); F.shake = 0.3;
   hitEye(x, y, dmg);
   F.plats.forEach((p) => { if (p.hp > 0 && x > p.x - r && x < p.x + p.w + r && y > p.y - r && y < p.y + p.h + r) damagePlat(p, 3); });
-  const p = F.p; if (Math.hypot(p.x - x, p.y - 21 - y) < r) hurt(12);
+  const p = F.p; if (Math.hypot(p.x - x, p.y - 21 - y) < r) hurt(8);
 }
 function damagePlat(p, d) {
   if (p.drawn || p.hp <= 0) return; p.hp -= d;
@@ -191,7 +191,7 @@ function burst(x, y, n, cols, chars) {
     F.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 300, life: 0.3 + Math.random() * 0.6, t: 0, ch: chars[Math.floor(Math.random() * chars.length)], c: cols[Math.floor(Math.random() * cols.length)] }); }
 }
 function hurt(d) { const p = F.p; if (p.hurt > 0 || p.dash > 0) return; if (p.shield > 0) { p.shield = 0; burst(p.x, p.y - 21, 30, [ANSI.cyn, BONE], 'o○'); say('SHIELD BROKE'); return; }
-  sfx('hurt'); p.hp -= d; p.hurt = 0.6; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; if (document.pointerLockElement) document.exitPointerLock(); } }   // defeated: give the mouse back
+  sfx('hurt'); p.hp -= d; p.hurt = 1; F.shake = 0.2; if (p.hp <= 0) { F.state = 'lost'; F.stateT = 0; if (document.pointerLockElement) document.exitPointerLock(); } }   // defeated: give the mouse back
 let sayT = 0, sayText = ''; function say(t, d = 1.2) { sayText = t; sayT = d; }
 function tip(k, t) { if (F.tips[k]) return; F.tips[k] = 1; say(t, 2.6); }   // a one-time hint, the first time something happens
 function panel(text) { F.panel = { text, t: 0 }; }
@@ -261,21 +261,21 @@ function update(dt) {
     const phase = e.hp > 660 ? 1 : 2; if (phase === 2) tip('tears', 'PHASE II: TEARS. GET UNDER COVER'); if (e.wide > 0) tip('wide', 'PUPIL OPEN: HIT IT NOW');
     // gaze beam: a warning flicker, then it sweeps across you. Portals carry it, so it can be sent back into the eye.
     if (!F.beam && e.nextBeam <= 0 && e.open > 0.8) { const [ix, iy] = iris(), a = Math.atan2(p.y - 21 - iy, p.x - ix), dir = Math.random() < 0.5 ? -1 : 1;
-      tip('beam', 'ITS GAZE IS COMING: MOVE OR HIDE'); F.beam = { t: 0, a0: a - 0.45 * dir, a1: a + 0.45 * dir }; e.nextBeam = phase === 1 ? 5 : 3.5; }
+      tip('beam', 'ITS GAZE IS COMING: MOVE OR HIDE'); F.beam = { t: 0, a0: a - 0.45 * dir, a1: a + 0.45 * dir }; e.nextBeam = phase === 1 ? 7 : 5; }
     if (F.beam) { const b = F.beam; b.t += dt; b.segs = null;
       if (b.t > 0.8 && e.open > 0.5) { const [ix, iy] = iris(), segs = (b.segs = trace(ix, iy, b.a0 + (b.a1 - b.a0) * Math.min(1, (b.t - 0.8) / 1.5)));
         const end = segs[segs.length - 1]; if (end.hit) { const hid = behind(end, p); damagePlat(end.hit, dt * (hid ? 5 : 2.2)); if (hid) tip('cover', 'IT SEES YOU BEHIND THAT. IT WILL BURN THROUGH'); }
         let back = false;
-        for (const s of segs) { if (segDist(p.x, p.y - 21, s) < 16) hurt(18); if (s.depth > 0 && segDist(ix, iy, s) < e.R * 0.3) back = true; }
+        for (const s of segs) { if (segDist(p.x, p.y - 21, s) < 16) hurt(10); if (s.depth > 0 && segDist(ix, iy, s) < e.R * 0.3) back = true; }
         if (back) { const d = dt * (e.wide > 0 ? 260 : 150); F.stats.burned += d; e.hp = Math.max(0, e.hp - d); e.rage = 1; burst(ix, iy, 3, [ANSI.bred, ANSI.byel], '*#'); if (!b.told) { b.told = true; panel('IT SEES ITSELF'); } } }
       if (b.t <= 0.8) { const [ix, iy] = iris(); b.warn = firstHit(ix, iy, ix + Math.cos(b.a0) * 4000, iy + Math.sin(b.a0) * 4000)[0]; } else b.warn = null;
       shakeEl(b.warn); if (b.t > 2.3 || e.stun > 0) { F.beam = null; shakeEl(null); } }
     // tears: phase two rains red spikes
-    if (phase === 2 && e.nextTear <= 0 && e.open > 0.6) { for (let i = 0; i < 5; i++) F.tears.push({ x: e.x + (Math.random() - 0.5) * e.R * 1.6, y: e.y + e.R * 0.3, vy: 120 + Math.random() * 120 }); e.nextTear = 1.1; }
+    if (phase === 2 && e.nextTear <= 0 && e.open > 0.6) { for (let i = 0; i < 5; i++) F.tears.push({ x: e.x + (Math.random() - 0.5) * e.R * 1.6, y: e.y + e.R * 0.3, vy: 120 + Math.random() * 120 }); e.nextTear = 1.6; }
     if (e.hp <= 0) { F.state = 'won'; F.stateT = 0; F.time = F.t; if (!best() || F.time < best()) localStorage.setItem('finalcut-best', F.time.toFixed(1));
       F.beam = null; F.tears.forEach((t) => burst(t.x, t.y, 4, [ANSI.bred], '.*')); F.tears = []; panel('CUT!'); sfx('thump'); }
   } else if (F.state === 'won') death(dt);
-  F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (FC.netHit(F.drawn, t.x, t.y)) { burst(t.x, t.y, 5, [ANSI.mag, ANSI.bred], '*.'); return false; } if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 21)) < 22) { hurt(10); return false; }
+  F.tears = F.tears.filter((t) => { t.vy += 600 * dt; t.y += t.vy * dt; if (FC.netHit(F.drawn, t.x, t.y)) { burst(t.x, t.y, 5, [ANSI.mag, ANSI.bred], '*.'); return false; } if (Math.abs(t.x - p.x) < 12 && Math.abs(t.y - (p.y - 21)) < 22) { hurt(6); return false; }
     const [hit] = firstHit(t.x, t.y - 8, t.x, t.y + 8); if (hit) { damagePlat(hit, 0.4); return false; } return t.y < F.cam + H; });
   Object.assign(FIGHT, { x: e.x, y: e.y - F.cam, R: e.R, open: e.open, gx: e.gx, gy: e.gy, rage: Math.min(1, e.rage + (F.state === 'won' ? 1 : 0)) });
   if (F.state === 'intro' || F.state === 'lost') { stepParts(dt); return; }
@@ -296,7 +296,7 @@ function update(dt) {
   if (p.y - p.h < BAR) { p.y = BAR + p.h; p.vy = Math.max(0, p.vy); }
   p.x = Math.max(10, Math.min(W - 10, p.x));
   if (p.ground) p.fuel = Math.min(1, p.fuel + dt * 0.8);
-  p.ink = Math.min(1, p.ink + dt * 0.1); p.hurt -= dt; p.shield -= dt; p.warp -= dt; if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx);
+  p.ink = Math.min(1, p.ink + dt * 0.1); if (p.hurt < -2) p.hp = Math.min(100, p.hp + dt * 4);   // easy first level: health creeps back after 3 s without a hit p.hurt -= dt; p.shield -= dt; p.warp -= dt; if (Math.abs(p.vx) > 20 && !mouse.down) p.face = Math.sign(p.vx);
   if (mouse.down && !keys.shift) p.face = mx() >= p.x ? 1 : -1;
   // portals: step into one, come out of its twin with your speed kept
   if (p.lastOut && Math.hypot(p.x - p.lastOut.x, p.y - 21 - p.lastOut.y) > PR + 8) p.lastOut = null;
