@@ -23,7 +23,7 @@ function sfx(k) {
 }
 
 let cv, g, W, H, F = null, keys = {}, mouse = { x: 0, y: 0, down: false }, raf = 0, last = 0;
-const FIGHT = (window.FIGHT = { active: false, kill: () => F && F.state === 'fight' && (F.eye.hp = 0, true) });   // kill: test hook for the ending
+const FIGHT = (window.FIGHT = { active: false, kill: () => F && F.state === 'fight' && (F.eye.hp = 0, true), peek: () => F && { state: F.state, x: F.p.x, dash: F.p.dash } });   // kill: test hook for the ending
 const mx = () => mouse.x, my = () => mouse.y + (F ? F.cam : 0);   // the mouse in page (world) coordinates
 
 // ---------- entering and leaving ----------
@@ -113,6 +113,7 @@ function onKey(e) {
   if ((F.state === 'won' || F.state === 'lost') && e.key.toLowerCase() === 'r') { stop(); start(); return; }
   if (/^[1-7]$/.test(e.key)) F.weapon = +e.key - 1;
   if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
+  if (!e.repeat) FC.tapDash(F.p, e.key.toLowerCase(), F.state === 'fight');   // double-tap A/D: dash, as in the reels
   keys[e.key.toLowerCase()] = true; e.stopPropagation();
 }
 function onKeyUp(e) { if (!F) return; keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') finishStroke(); }
@@ -490,7 +491,7 @@ function guideCard() {   // how to play, shown as six little looping scenes so n
   const T = performance.now() / 1000, cols = 3, gap = 10, w = Math.min(900, W - 40), tw = (w - 40 - gap * 2) / cols, th = Math.min(150, (H - 2 * BAR - 120) / 2), h = 62 + 2 * th + gap + 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   g.fillStyle = 'rgba(0,0,0,.96)'; g.fillRect(x, y, w, h); g.strokeStyle = BLOOD; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   txt('HOW TO SHOOT THIS SCENE', W / 2, y + 28, BLOOD, 16, 'center');
-  const tiles = [[demoGoal, 'SHOOT THE PUPIL · WIDE OPEN = 3x', ANSI.byel], [demoMove, 'A D RUN · W JUMP · HOLD W TO FLY', BONE], [demoAim, 'MOUSE AIMS · CLICK SHOOTS · 1-7 WEAPONS', BONE],
+  const tiles = [[demoGoal, 'SHOOT THE PUPIL · WIDE OPEN = 3x', ANSI.byel], [demoMove, 'A D RUN · DOUBLE-TAP DASHES · W JUMP/FLY', BONE], [demoAim, 'MOUSE AIMS · CLICK SHOOTS · 1-7 WEAPONS', BONE],
     [demoPortal, 'PORTALS SEND ITS BEAM BACK AT IT', ANSI.mag], [demoPage, 'STAND ON TEXT · BREAK IT · HIDE BEHIND IT', SAND], [demoDraw, 'SHIFT + DRAG DRAWS A LEDGE', ANSI.bcyn]];
   tiles.forEach(([fn, cap, c], i) => { const tx = x + 20 + (i % cols) * (tw + gap), ty = y + 50 + Math.floor(i / cols) * (th + gap);
     g.fillStyle = '#0d0c0b'; g.fillRect(tx, ty, tw, th); g.strokeStyle = '#2a2724'; g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
