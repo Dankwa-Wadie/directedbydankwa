@@ -517,10 +517,17 @@ function demoMove(cx, cy, w, h, T) {
 }
 function demoAim(cx, cy, w, h, T) {
   const ax = cx + w * 0.22 + Math.cos(T * 1.3) * 22, ay = cy - 10 + Math.sin(T * 1.7) * 16, px = cx - w * 0.3, py = cy + 26;
-  mini(px, py, 1, false, false); FC.gun(g, px + 2, py - 25, Math.atan2(ay - py + 25, ax - px), Math.floor(T / 1.5) % 6);
-  for (let i = 0; i < 3; i++) { const q = (T * 2 + i / 3) % 1; txt('•', px + (ax - px) * q, py - 25 + (ay - py + 25) * q, BONE, 13, 'center'); }
-  txt('+', ax, ay, ANSI.bred, 22, 'center');
-  ICONS.slice(0, 6).forEach((ic, n) => { const on = n === Math.floor(T / 1.5) % 6; ic.forEach((row, r) => { for (let c = 0; c < 8; c++) if (row[c] !== '.') { g.fillStyle = IPAL[row[c]]; g.globalAlpha = on ? 1 : 0.35; g.fillRect(cx - w * 0.42 + n * 22 + c * 2, cy - h * 0.42 + r * 2, 2, 2); } }); }); g.globalAlpha = 1;
+  const wn = Math.floor(T / 1.5) % 7, t = T % 1.5, ox = px + 2, oy = py - 25, L = (q) => [ox + (ax - ox) * q, oy + (ay - oy) * q];   // each weapon shows its own shot, as in the fight
+  mini(px, py, 1, false, false); FC.gun(g, ox, oy, Math.atan2(ay - oy, ax - ox), wn);
+  if (wn === 0) for (let i = 0; i < 3; i++) { const [x, y] = L((T * 2 + i / 3) % 1); txt('•', x, y, BONE, 13, 'center'); }   // ink: a fast stream
+  if (wn === 1) { const q = (t % 0.75) / 0.75, [x, y] = L(q); if (q < 0.85) txt('◎', x, y - Math.sin(q * Math.PI) * 18, SAND, 16, 'center'); else txt('✶', ax, ay, ANSI.byel, 24, 'center'); }   // reel: lobbed, then it blows
+  if (wn === 2) for (let q = 0.08; q < 1; q += 0.07) { const [x, y] = L(q); txt('▒', x, y, ANSI.byel, 11, 'center'); }   // spotlight: a held beam
+  if (wn === 3) { const f = t % 0.75; if (f < 0.25) { g.fillStyle = `rgba(255,250,235,${0.5 * (1 - f / 0.25)})`; g.fillRect(cx - w / 2, cy - h / 2, w, h); } txt('*', ox + 14, oy, ANSI.wht, 22 - f * 12, 'center'); }   // flash: a blinding pop
+  if (wn === 4) { const q = (t % 1) / 1, [x, y] = L(q); txt('@', x, y - Math.sin(q * Math.PI) * 14, ANSI.bred, 16, 'center'); txt('`', x + 2, y - Math.sin(q * Math.PI) * 14 - 9, ANSI.grn, 12, 'center'); }   // apple: thrown in an arc
+  if (wn === 5) { ring(ax, ay, ANSI.mag, T); if (t > 0.75) ring(cx + w * 0.02, cy + h * 0.08, ANSI.grn, T); }   // portal gun: places a pair
+  if (wn === 6) for (let i = 0; i < 4; i++) { const q = 1 - ((T * 1.2 + i / 4) % 1), [x, y] = L(q); txt('▓░▒#'[i], x, y, SAND, 11, 'center'); }   // collector: sucks rubble in
+  if (wn !== 5) txt('+', ax, ay, ANSI.bred, 22, 'center');
+  ICONS.forEach((ic, n) => { const on = n === wn; ic.forEach((row, r) => { for (let c = 0; c < 8; c++) if (row[c] !== '.') { g.fillStyle = IPAL[row[c]]; g.globalAlpha = on ? 1 : 0.35; g.fillRect(cx - w * 0.44 + n * 19 + c * 2, cy - h * 0.42 + r * 2, 2, 2); } }); }); g.globalAlpha = 1;
 }
 function ring(x, y, col, T) { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + T * 2.5; txt('@%#*'[i % 4], x + Math.cos(a) * 9, y + Math.sin(a) * 15, col, 10, 'center'); } }
 function demoPortal(cx, cy, w, h, T) {
