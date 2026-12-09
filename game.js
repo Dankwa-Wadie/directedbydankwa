@@ -198,6 +198,7 @@ function panel(text) { F.panel = { text, t: 0 }; }
 
 // ---------- the eye and the page ----------
 function stare() {   // its pupil opens and the two lines of text nearest it are torn off the page
+  if (F.eye.hp > 660) return;   // phase II only
   const [ix, iy] = iris(), R = F.eye.R;
   const near = F.plats.filter((q) => q.hp > 0 && q.line && Math.hypot(q.x + q.w / 2 - ix, q.y + q.h / 2 - iy) < R * 0.8).sort((a, b) => Math.hypot(a.x + a.w / 2 - ix, a.y - iy) - Math.hypot(b.x + b.w / 2 - ix, b.y - iy)).slice(0, 2);
   near.forEach((q) => { damagePlat(q, 9); for (let i = 0; i < 14; i++) F.parts.push({ x: q.x + Math.random() * q.w, y: q.y, vx: (ix - q.x - q.w / 2) * 0.6 + (Math.random() - 0.5) * 80, vy: -120 - Math.random() * 160, g: 60, life: 1.2, t: 0, ch: 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)], c: BONE }); });
