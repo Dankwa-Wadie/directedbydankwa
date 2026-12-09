@@ -162,14 +162,87 @@ function slots(g, x0, y, names, sel, ammo, heat = 0) { names.forEach((n, i) => {
   if (n === 'spot' && heat > 0) { g.fillStyle = ANSI.red; g.fillRect(x + 2, y + 33, 54 * Math.min(1, heat), 2); } }); }
 const coarse = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 // how-to-play card: shown over a stage on its first visit (the game waits), any key or click closes it, H brings it back
+// ---------- the guide's little looping scenes: most people won't read, so each card shows how to play ----------
+const SC = (() => {
+  const T = { g: null };
+  const fig = (g, x, y, face, pose, t) => sprite(g, x, y, face, pose, t, 2);   // feet at y
+  const key = (g, x, y, k, on) => { const w = Math.max(20, k.length * 7 + 8); g.fillStyle = on ? ANSI.byel : '#1c1a18'; g.fillRect(x - w / 2, y - 10, w, 20); g.strokeStyle = '#555'; g.strokeRect(x - w / 2 + 0.5, y - 9.5, w - 1, 19); txt(g, k, x, y + 1, on ? '#000' : BONE, 10, 'center'); };
+  const eye = (g, x, y, R, open, pupil = '#000', hit = false) => { g.strokeStyle = hit ? ANSI.bred : BONE; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, R, R * 0.5 * open + 0.5, 0, 0, 7); g.stroke(); g.lineWidth = 1;
+    if (open > 0.3) { g.fillStyle = BLOOD; g.beginPath(); g.arc(x, y, R * 0.42 * open, 0, 7); g.fill(); g.fillStyle = pupil; g.beginPath(); g.arc(x, y, R * 0.14 * open, 0, 7); g.fill(); } };
+  const ring = (g, x, y, col, t) => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + t * 2.5; txt(g, '@%#*'[i % 4], x + Math.cos(a) * 8, y + Math.sin(a) * 13, col, 9, 'center'); } };
+  const dots = (g, x0, y0, x1, y1, t, c = BONE) => { for (let i = 0; i < 3; i++) { const q = (t * 2 + i / 3) % 1; txt(g, '•', x0 + (x1 - x0) * q, y0 + (y1 - y0) * q, c, 12, 'center'); } };
+  const blocks = (g, x0, y, x1, c = ANSI.bcyn, ch = '▒') => { for (let x = x0; x < x1; x += 7) txt(g, ch, x, y, c, 11, 'center'); };
+  const S = {
+    move: (g, cx, cy, w, h, t) => { const s = Math.sin(t * Math.PI / 2), px = cx + s * w * 0.25, k = t % 2, j = k > 1 && k < 1.6 ? Math.sin((k - 1) / 0.6 * Math.PI) * 26 : 0, ly = cy + 22, f = Math.cos(t * Math.PI / 2) >= 0 ? 1 : -1;
+      blocks(g, cx - w * 0.4, ly + 5, cx + w * 0.4, '#4a453f', '▬'); fig(g, px, ly - j, f, j > 1 ? 'air' : 'run', t); key(g, cx - w * 0.36, cy - h * 0.34, 'A', f < 0); key(g, cx - w * 0.36 + 23, cy - h * 0.34, 'D', f > 0); key(g, cx - w * 0.36 + 46, cy - h * 0.34, 'W', j > 1); },
+    walk: (g, cx, cy, w, h, t) => { const px = cx + Math.sin(t * 1.2) * w * 0.28, py = cy + 10 + Math.cos(t * 0.9) * 14;
+      for (let i = -3; i <= 3; i++) { txt(g, '▓', cx + i * 28, cy - 22, '#3a3530', 12, 'center'); txt(g, '▓', cx + i * 28, cy + 40, '#3a3530', 12, 'center'); }
+      fig(g, px, py + 12, Math.cos(t * 1.2) >= 0 ? 1 : -1, 'run', t); ['W', 'A', 'S', 'D'].forEach((k, i) => key(g, cx - w * 0.38 + i * 23, cy - h * 0.38, k, Math.floor(t * 2) % 4 === i)); },
+    stealth: (g, cx, cy, w, h, t) => { const k = t % 4, look = k > 1.5 && k < 3.2, moving = k < 1.5 || k > 3.4, ex = cx + w * 0.25, px = cx - w * 0.28 + (k < 1.5 ? k : k > 3.4 ? 1.5 + (k - 3.4) : 1.5) * 26;
+      eye(g, ex, cy - 14, 24, look ? 1 : 0.15, '#000'); if (look) { g.fillStyle = 'rgba(179,38,45,.18)'; g.beginPath(); g.moveTo(ex - 12, cy - 10); g.lineTo(cx - w * 0.45, cy + 4); g.lineTo(cx - w * 0.45, cy + 44); g.fill(); }
+      fig(g, px, cy + 34, 1, moving ? 'run' : 'stand', t); txt(g, look ? 'STAND STILL' : 'MOVE', px, cy - 26, look ? ANSI.byel : '#888', 10, 'center'); },
+    frames: (g, cx, cy, w, h, t) => { const n = Math.min(4, Math.floor(t % 5)); for (let i = 0; i < 3; i++) { const x = cx - w * 0.3 + i * 34; txt(g, '▣', x, cy - 6, i < n ? ANSI.byel : '#3a3530', 22, 'center'); }
+      txt(g, '→', cx + w * 0.12, cy - 6, '#888', 16, 'center'); txt(g, '◎', cx + w * 0.3, cy - 6, n >= 3 ? ANSI.byel : '#3a3530', 26, 'center'); txt(g, `${Math.min(3, n)}/3 FRAMES`, cx, cy + 30, n >= 3 ? ANSI.byel : SAND, 10, 'center'); },
+    climb: (g, cx, cy, w, h, t) => { const k = t % 4, top = cy - h * 0.42, bot = cy + h * 0.46, lv = bot - k * 14;
+      [0, 1, 2].forEach((i) => blocks(g, cx - 40 + (i % 2) * 50, bot - 14 - i * 26, cx + (i % 2) * 50, '#6c665e', '▬'));
+      const step = Math.min(2, Math.floor(k / 1.2)), px = cx - 20 + (step % 2) * 50, py = bot - 20 - step * 26 - Math.max(0, Math.sin((k % 1.2) / 1.2 * Math.PI)) * 14; fig(g, px, py, 1, 'air', t);
+      g.fillStyle = 'rgba(245,245,67,.25)'; g.fillRect(cx - w / 2, lv, w, bot - lv + 30); txt(g, '◉', cx + w * 0.3, top + 6, ANSI.byel, 16, 'center'); },
+    jet: (g, cx, cy, w, h, t) => { const k = t % 3, ly = cy + 34, y = k < 0.5 ? ly - Math.sin(k / 0.5 * Math.PI / 2) * 24 : k < 1 ? ly - 24 - Math.sin((k - 0.5) / 0.5 * Math.PI / 2) * 22 : k < 2.2 ? ly - 46 - (k - 1) * 12 : ly - 60 + (k - 2.2) * 75, jet = k > 1 && k < 2.2;
+      blocks(g, cx - 40, ly + 5, cx + 40, '#4a453f', '▬'); fig(g, cx, Math.min(ly, y), 1, y < ly - 1 ? 'air' : 'stand', t); if (jet) for (let i = 0; i < 3; i++) txt(g, '░▒▓'[i], cx - 4, Math.min(ly, y) + 4 + i * 6, [ANSI.byel, ANSI.yel, ANSI.red][i], 10, 'center');
+      key(g, cx - w * 0.33, cy - h * 0.34, 'W', k < 0.1 || (k > 0.5 && k < 0.6) || jet); txt(g, k < 0.5 ? 'JUMP' : k < 1 ? 'DOUBLE' : jet ? 'HOLD: JETPACK' : '', cx + w * 0.2, cy - h * 0.34, SAND, 9, 'center'); },
+    aim: (g, cx, cy, w, h, t) => { const ax = cx + w * 0.24 + Math.cos(t * 1.3) * 18, ay = cy - 8 + Math.sin(t * 1.7) * 14, px = cx - w * 0.3, py = cy + 30, wn = Math.floor(t / 1.5) % 6;
+      fig(g, px, py, 1, 'stand', t); gun(g, px + 2, py - 17, Math.atan2(ay - py + 17, ax - px), wn); dots(g, px, py - 17, ax, ay, t); txt(g, '+', ax, ay, ANSI.bred, 20, 'center'); },
+    portal: (g, cx, cy, w, h, t) => { const ax = cx - w * 0.32, bx = cx + w * 0.32, on = t % 3 > 0.6, hit = on && t % 3 > 1;
+      eye(g, cx, cy, 22, 1, '#000', hit && (t * 8 % 1) < 0.5); ring(g, ax, cy, ANSI.mag, t); ring(g, bx, cy, ANSI.grn, t);
+      if (on) { blocks(g, ax + 10, cy, cx - 10, ANSI.bred, '▓'); const q = Math.min(1, (t % 3 - 0.6) / 0.4); blocks(g, bx - 10 - q * (bx - cx - 32), cy, bx - 10, ANSI.bred, '▓'); } else dots(g, cx - 12, cy, ax + 10, cy, t, ANSI.bred);
+      if (hit) txt(g, 'IT HITS ITSELF', cx, cy + 32, ANSI.byel, 9, 'center'); },
+    draw: (g, cx, cy, w, h, t) => { const n = Math.floor(t / 2.4) % 3, k = (t % 2.4) / 1.2, q = Math.min(1, k), lbl = ['LINE: PLATFORM', 'CIRCLE: SHIELD', 'ZIGZAG: NET'][n]; key(g, cx - w * 0.28, cy - h * 0.36, 'SHIFT', k < 1);
+      if (n === 0) blocks(g, cx - 50, cy + 6, cx - 50 + 100 * q); if (n === 1) for (let a = 0; a < 6.283 * q; a += 0.35) txt(g, '○', cx + Math.cos(a) * 26, cy + 4 + Math.sin(a) * 26, ANSI.bcyn, 11, 'center');
+      if (n === 2) for (let i = 0; i < 12 * q; i++) txt(g, i % 2 ? '╲' : '╱', cx - 45 + i * 8, cy + 4, ANSI.mag, 12, 'center'); txt(g, lbl, cx, cy + 40, SAND, 9, 'center'); },
+    sdash: (g, cx, cy, w, h, t) => S.dash(g, cx, cy, w, h, t, true),
+    dash: (g, cx, cy, w, h, t, shift) => { const k = t % 2.4, ly = cy + 28, px = k < 0.4 ? cx - w * 0.32 : k < 0.75 ? cx - w * 0.32 + (k - 0.4) / 0.35 * w * 0.64 : cx + w * 0.32;
+      blocks(g, cx - w * 0.42, ly + 5, cx + w * 0.42, '#4a453f', '▬'); txt(g, '▲▲', cx, ly - 6, ANSI.bred, 14, 'center');
+      if (k > 0.4 && k < 0.9) for (let i = 1; i < 4; i++) { g.globalAlpha = 0.25 / i; fig(g, px - i * 14, ly, 1, 'run', t); } g.globalAlpha = 1; fig(g, px, ly, 1, k > 0.4 && k < 0.75 ? 'run' : 'stand', t);
+      if (shift) key(g, cx - w * 0.3, cy - h * 0.34, 'SHIFT', k > 0.3 && k < 0.45); else { key(g, cx - w * 0.3, cy - h * 0.34, 'D', (k > 0.1 && k < 0.18) || (k > 0.26 && k < 0.34)); key(g, cx - w * 0.3 + 26, cy - h * 0.34, 'D', k > 0.26 && k < 0.34); } if (k > 0.4 && k < 0.9) txt(g, 'CAN\'T BE HURT', cx + w * 0.18, cy - h * 0.34, ANSI.byel, 9, 'center'); },
+    eyes: (g, cx, cy, w, h, t) => { const k = t % 6, shut = Math.floor(k / 0.9); [-1.5, -0.5, 0.5, 1.5].forEach((i, n) => eye(g, cx + i * w * 0.2, cy - 18, 14, n < shut ? 0.1 : 1));
+      const heart = shut >= 4; eye(g, cx, cy + 22, 18, 1, heart ? ANSI.byel : '#000'); if (!heart) { g.strokeStyle = ANSI.bcyn; g.beginPath(); g.arc(cx, cy + 22, 24, 0, 7); g.stroke(); } txt(g, heart ? 'NOW THE HEART' : 'HEART SHIELDED', cx, cy + 48, heart ? ANSI.byel : '#888', 9, 'center'); },
+    cover: (g, cx, cy, w, h, t) => { const k = t % 3.5, charge = Math.min(1, k / 2), fl = k > 2 && k < 2.3, ly = cy + 30;
+      txt(g, '◉', cx + w * 0.3, cy - 18, ANSI.wht, 22, 'center'); g.fillStyle = ANSI.byel; g.fillRect(cx + w * 0.3 - 20, cy + 2, 40 * charge, 3);
+      blocks(g, cx - 6, ly - 4, cx - 5, ANSI.bcyn); for (let y = ly - 44; y < ly; y += 8) txt(g, '▒', cx - 2, y, ANSI.bcyn, 11, 'center');
+      fig(g, cx - 26, ly, 1, 'stand', t); txt(g, 'FLASH CHARGING: TAKE COVER', cx, cy - h * 0.4, ANSI.byel, 9, 'center'); if (fl) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(cx - 2, cy - h / 2, w, h); } },
+    lock: (g, cx, cy, w, h, t) => { const k = t % 3, locked = k > 1; txt(g, locked ? '🔒' : '🖱', cx - w * 0.22, cy, BONE, 26, 'center'); txt(g, locked ? 'MOUSE LOCKED' : 'CLICK THE GAME', cx + w * 0.12, cy - 6, locked ? ANSI.byel : SAND, 10, 'center'); key(g, cx + w * 0.12, cy + 22, 'ESC', k > 2.6); txt(g, 'pauses', cx + w * 0.12 + 34, cy + 22, '#888', 9, 'left'); },
+    wasd: (g, cx, cy, w, h, t) => { const f = Math.floor(t * 2) % 5; ['W', 'A', 'S', 'D'].forEach((k, i) => key(g, cx - w * 0.3 + (i ? (i - 1) * 23 : 23), cy - 14 + (i ? 22 : 0), k, f === i)); key(g, cx + w * 0.18, cy + 8, 'SPACE', f === 4); txt(g, 'jump · hold: jetpack', cx + w * 0.18, cy + 30, '#888', 9, 'center'); },
+    lockon: (g, cx, cy, w, h, t) => { const k = t % 3, on = k > 1.2; eye(g, cx + w * 0.18, cy - 4, 24, 1); const ax = on ? cx + w * 0.18 : cx - w * 0.25 + k * 40, ay = cy - 4;
+      if (on) { g.strokeStyle = ANSI.bred; g.strokeRect(ax - 32, ay - 20, 64, 40); txt(g, 'LOCKED ON', ax, ay + 32, ANSI.bred, 9, 'center'); dots(g, cx - w * 0.4, cy + 10, ax, ay, t); } else txt(g, '+', ax, ay, ANSI.bred, 20, 'center'); key(g, cx - w * 0.3, cy - h * 0.36, 'L', on && k < 1.4); },
+    clap: (g, cx, cy, w, h, t) => { const k = t % 2.5, shut = k > 1.2, a = shut ? 0 : -0.5 * (1 - k / 1.2) - 0.05; g.save(); g.translate(cx - 40, cy - 4); g.rotate(a);
+      for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#111' : BONE; g.fillRect(i * 10, -10, 10, 10); } g.restore(); g.fillStyle = '#1c1a18'; g.fillRect(cx - 40, cy - 2, 80, 36); txt(g, shut ? 'CUT!' : 'FOLLOW THE PROMPTS', cx, cy + 16, shut ? ANSI.byel : SAND, shut ? 14 : 8, 'center'); },
+  };
+  return { S };
+})();
+const SCENES = {   // one card per stage: [scene, caption]
+  reel1: [['walk', 'WASD OR ARROWS MOVE'], ['stealth', 'IT ONLY SEES WHAT MOVES'], ['frames', '3 FRAMES, THEN THE PROJECTOR']],
+  reel2: [['climb', 'CLIMB BEFORE THE LIGHT GETS YOU'], ['jet', 'W JUMP · AGAIN · HOLD = JETPACK'], ['aim', 'CLICK FIRES INK · 2 = PORTAL GUN'], ['draw', 'SHIFT + DRAG TO DRAW'], ['dash', 'DOUBLE-TAP A/D TO DASH'], ['portal', 'PORTALS CARRY SHOTS']],
+  reel3: [['eyes', 'BLIND EVERY EYE · HEART LAST'], ['move', 'A/D RUN · W JUMP · HOLD W FLY'], ['aim', 'CLICK SHOOTS · 1-6 WEAPONS'], ['portal', 'ITS BOLTS GO THROUGH PORTALS'], ['cover', 'HIDE FROM THE FLASH'], ['dash', 'DOUBLE-TAP A/D TO DASH']],
+  finale: [['lock', 'CLICK TO LOCK THE MOUSE'], ['wasd', 'WASD RUN · MOUSE AIMS'], ['lockon', 'CLICK/F FIRES · L LOCKS ON'], ['sdash', 'SHIFT DASHES THROUGH ATTACKS'], ['clap', 'MAKE THE FINAL CUT']],
+};
 let guideEl = null;
 function guide(id, title, lines, wait, onClose) {   // onClose(e): runs inside the closing click/key, so it may lock the pointer   // wait: on the first visit, don't open yet; call the returned function when the stage is ready
   const el = guideEl = document.createElement('div'); el.id = 'fc-guide';
   el.style.cssText = 'position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);font:14px Menlo,monospace;color:' + BONE;
   el.innerHTML = '<div style="max-width:640px;padding:28px 34px;border:1px solid ' + BONE + ';background:#0b0b0b"><div style="color:' + BLOOD + ';letter-spacing:.2em;margin-bottom:16px">' + title + '</div>'
-    + lines.map((l) => '<div style="margin:9px 0;line-height:1.5">' + l + '</div>').join('') + '<div style="margin-top:20px;color:#888;font-size:12px">any key or click to play · H shows this again</div></div>';
+    + (SCENES[id] ? '<canvas aria-hidden="true" style="display:block;margin:4px auto 0"></canvas><div class="fc-sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' : '')
+    + lines.map((l) => '<div style="margin:9px 0;line-height:1.5">' + l + '</div>').join('') + (SCENES[id] ? '</div>' : '') + '<div style="margin-top:20px;color:#888;font-size:12px">any key or click to play · H shows this again</div></div>';
+  if (SCENES[id]) el.firstChild.style.maxWidth = '760px';
   document.body.appendChild(el);
-  const open = () => { el.style.display = 'flex'; }, close = () => { el.style.display = 'none'; };
+  const cv = el.querySelector('canvas'); let raf = 0;
+  const play = () => { if (!cv) return; const sc = SCENES[id], cols = Math.min(3, sc.length), tw = Math.min(220, (Math.min(760, innerWidth - 40) - 68) / cols - 8), th = 128, rows = Math.ceil(sc.length / cols), W = cols * (tw + 8) - 8, H = rows * (th + 8) - 8, r = devicePixelRatio || 1;
+    cv.width = W * r; cv.height = H * r; [['position', 'static'], ['inset', 'auto'], ['width', W + 'px'], ['height', H + 'px'], ['z-index', 'auto'], ['pointer-events', 'none']].forEach(([k, v]) => cv.style.setProperty(k, v, 'important')); /* stage pages style every canvas as a full-screen layer */ const g = cv.getContext('2d');
+    const frame = (now) => { const t = now / 1000; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+      sc.forEach(([k, cap], i) => { const x = (i % cols) * (tw + 8), y = Math.floor(i / cols) * (th + 8); g.fillStyle = '#121110'; g.fillRect(x, y, tw, th); g.strokeStyle = '#2a2724'; g.strokeRect(x + 0.5, y + 0.5, tw - 1, th - 1);
+        g.save(); g.beginPath(); g.rect(x, y, tw, th - 20); g.clip(); SC.S[k](g, x + tw / 2, y + (th - 20) / 2, tw, th - 20, t); g.restore(); g.globalAlpha = 1; txt(g, cap, x + tw / 2, y + th - 11, SAND, 9, 'center'); });
+      raf = el.style.display === 'none' ? 0 : requestAnimationFrame(frame); };
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); };
+  const open = () => { el.style.display = 'flex'; play(); }, close = () => { el.style.display = 'none'; };
   const eat = (e) => { if (el.style.display === 'none') return; e.stopImmediatePropagation(); e.preventDefault(); if (e.type !== 'keyup' && e.type !== 'mouseup') { close(); if (onClose) onClose(e); } };
   ['keydown', 'keyup', 'mousedown', 'mouseup'].forEach((t) => addEventListener(t, eat, true));   // while it's up, nothing reaches the game
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h' && el.style.display === 'none') open(); });
