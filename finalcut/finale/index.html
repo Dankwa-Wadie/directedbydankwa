@@ -263,7 +263,10 @@ const GLYPH = [0, 0.18, 0.6]; let glyph = 1;
 const PARTS = ['chest', 'head', 'upperArmR', 'upperArmL', 'foreArmR', 'foreArmL', 'thighR', 'thighL', 'shinR', 'shinL', 'handR', 'handL'];
 for (const s of 'RL') for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) PARTS.push(`f${s}${i}${j}`);   // fingers 0-3 index to pinky, 4 the thumb; segment 0 at the knuckle
 let MESH = null;
-const loadGLB = (url, names) => fetch(url).then((r) => r.arrayBuffer()).then((buf) => {   // a glTF's nodes in `names` -> one VAO; part index = position in names
+// fetch with progress: on(fraction 0-1) as the bytes arrive (gzip makes the total unknown, so it's measured against the file's own size)
+const fetchP = (url, size, on) => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); if (!on || !r.body) return r.arrayBuffer(); const rd = r.body.getReader(), parts = []; let got = 0;
+  const pump = () => rd.read().then(({ done, value }) => { if (done) return new Blob(parts).arrayBuffer(); parts.push(value); got += value.length; on(Math.min(1, got / size)); return pump(); }); return pump(); });
+const loadGLB = (url, names, size, on) => fetchP(url, size, on).then((buf) => {   // a glTF's nodes in `names` -> one VAO; part index = position in names
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
   const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
     return a.componentType === 5126 ? new Float32Array(buf, o, n) : a.componentType === 5125 ? new Uint32Array(buf, o, n) : new Uint16Array(buf, o, n); };
@@ -283,7 +286,8 @@ const loadGLB = (url, names) => fetch(url).then((r) => r.arrayBuffer()).then((bu
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }); }
   return { vao, n: I.length, piv, tex, range, P, X };
 });
-loadGLB('director.glb', PARTS).then((m) => (MESH = m));
+let MESH_FAIL = 0, MESH_P = 0;   // the fight waits for him: on a slow connection his model takes a while, and playing without him is confusing
+loadGLB('director.glb', PARTS, 1784772, (f) => (MESH_P = f)).then((m) => (MESH = m)).catch((e) => { MESH_FAIL = 1; console.warn('director', e); });
 const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
 loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
 const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
@@ -1223,6 +1227,7 @@ function render(dt) {
   gl.uniform2f(PO.u.uRes, W, H); gl.uniform2f(PO.u.uCell, 7 * dpr, 12 * dpr); gl.uniform1f(PO.u.uGlyph, GLYPH[glyph]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   const { g } = V; g.clearRect(0, 0, V.W, V.H);
+  if (!MESH && !MESH_FAIL) txt(g, 'LOADING THE DIRECTOR · ' + Math.round(MESH_P * 100) + '%', V.W / 2, V.H / 2 + 60, SAND, 14, 'center');
   if (S.held || (S.cgrab && S.cgrab.ph !== 'fly')) { const k = S.held ? Math.min(1, S.held.t / 0.15, Math.max(0, (2.6 - S.held.t) / 0.25)) : Math.min(1, (S.cgrab.ph === 'up' ? Math.max(0, (1.25 - S.cgrab.t) / 0.25) : 1)), hb = V.H * 0.12 * k; g.fillStyle = '#000'; g.fillRect(0, 0, V.W, hb); g.fillRect(0, V.H - hb, V.W, hb); }
   if (CFG.fps) txt(g, `${Math.round(1000 / msAvg)} fps · render ${Math.round(RS * 100)}%`, V.W - 24, 78, '#7f7', 11, 'right');
   txt(g, 'FINAL CUT · OFF THE PAGE', 24, 26, BLOOD, 13); txt(g, `ASCII ${['off', 'subtle', 'strong'][glyph]} (G)`, V.W - 24, 26, '#888', 11, 'right');
@@ -1268,7 +1273,7 @@ function render(dt) {
 let last = performance.now();
 { const c = document.createElement('canvas').getContext('2d'); [8, 14, 24, 46].forEach((z) => txt(c, '░▒▓#%@*+=:/| SELECTED WORK', 0, 10, BONE, z)); FC.sfx('warm'); }   // warm the glyph fonts now, not on the frame you burst out of the tear
 const showGuide = FC.guide("finale", "OFF THE PAGE \u00b7 HOW TO PLAY", ["New here: it's <b>3D</b>. <b>Click</b> the game to lock the mouse to the camera \u00b7 <b>ESC</b> pauses.", "<b>WASD</b> run \u00b7 <b>mouse</b> looks and aims \u00b7 <b>SPACE</b> jumps, hold it for the jetpack (it uses fuel).", "<b>Click</b> or <b>F</b> fires \u00b7 <b>wheel</b> or <b>1-4</b> switch weapons \u00b7 <b>right-click</b> or <b>L</b> locks on to the god.", "<b>SHIFT</b> dashes (3 charges), on the ground or in the air. Nothing hurts you mid-dash: dash through an attack just before it lands.", "When its health runs out, follow the prompts on screen to make the final cut."], true, (e) => { if (e.key !== 'Escape' && cv.requestPointerLock) cv.requestPointerLock(); });   // how to play: first visit, H to see it again
-(function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused && (!FC.guideOpen() || !S.cam)) update(Math.min(dt, 0.033)); render(S.paused || FC.guideOpen() ? 0 : dt); requestAnimationFrame(loop); })(last);
+(function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused && (((!FC.guideOpen()) && (MESH || MESH_FAIL)) || !S.cam)) update(Math.min(dt, 0.033)); render(S.paused || FC.guideOpen() ? 0 : dt); requestAnimationFrame(loop); })(last);
 window.FINALE = { state: () => S, stun: (s, w) => stunBoss(s, w), hurt: (d) => hurtBoss(d, S.eye, true), mesh: () => MESH, boss: () => BOSS, pose, poseBoss, guns: () => GUNS, startFinal, startCloneGrab, pt: (o, d) => portalTarget(o, d), pv: () => { const o = {}; PVIEW.forEach((v, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); const px = new Uint8Array(4); gl.readPixels(PVIEW.w >> 1, PVIEW.h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); o[i] = [...px, gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE]; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return o; }, mu: () => ME.u };   // test hook
 })();
 </script>
