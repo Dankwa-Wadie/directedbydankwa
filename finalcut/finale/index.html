@@ -263,9 +263,19 @@ const GLYPH = [0, 0.18, 0.6]; let glyph = 1;
 const PARTS = ['chest', 'head', 'upperArmR', 'upperArmL', 'foreArmR', 'foreArmL', 'thighR', 'thighL', 'shinR', 'shinL', 'handR', 'handL'];
 for (const s of 'RL') for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) PARTS.push(`f${s}${i}${j}`);   // fingers 0-3 index to pinky, 4 the thumb; segment 0 at the knuckle
 let MESH = null;
-// fetch with progress: on(fraction 0-1) as the bytes arrive (gzip makes the total unknown, so it's measured against the file's own size)
-const fetchP = (url, size, on) => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); if (!on || !r.body) return r.arrayBuffer(); const rd = r.body.getReader(), parts = []; let got = 0;
-  const pump = () => rd.read().then(({ done, value }) => { if (done) return new Blob(parts).arrayBuffer(); parts.push(value); got += value.length; on(Math.min(1, got / size)); return pump(); }); return pump(); });
+// Ship pre-gzipped assets to reduce transfer size; decode as they stream in.
+const fetchP = (url, size, on, optional = false) => {
+  const compressed = 'DecompressionStream' in window, requestURL = compressed ? url.replace(/(\?.*)?$/, '.gz$1') : url;
+  return fetch(requestURL).then(async (r) => {
+    if (!r.ok) { if (optional) return null; throw new Error(url + ' ' + r.status); }
+    const source = r.body || new Blob([await r.arrayBuffer()]).stream();
+    const body = compressed ? source.pipeThrough(new DecompressionStream('gzip')) : source;
+    if (!on) return new Response(body).arrayBuffer();
+    const rd = body.getReader(), parts = []; let got = 0;
+    const pump = () => rd.read().then(({ done, value }) => { if (done) return new Blob(parts).arrayBuffer(); parts.push(value); got += value.length; on(Math.min(1, got / size)); return pump(); });
+    return pump();
+  });
+};
 const loadGLB = (url, names, size, on) => fetchP(url, size, on).then((buf) => {   // a glTF's nodes in `names` -> one VAO; part index = position in names
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
   const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
@@ -294,7 +304,7 @@ const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNorm
 let BOSS = null;
 // model + animation must be the same build: a browser holding a cached older boss.glb next to a newer boss_anim.bin (or the
 // reverse) can't skin him, and he'd show as the old still model. On a mismatch, fetch both again past the cache.
-const loadBoss = (q) => loadGLB('boss.glb' + q, BOSS_PARTS).then((m) => fetch('boss_anim.bin' + q, q ? { cache: 'reload' } : {}).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { if (b) bossSkin(m, b); return m; }));
+const loadBoss = (q) => loadGLB('boss.glb' + q, BOSS_PARTS).then((m) => fetchP('boss_anim.bin' + q, undefined, undefined, true).then((b) => { if (b) bossSkin(m, b); return m; }));
 loadBoss('').then((m) => (m.skin ? m : loadBoss('?r=' + Date.now()))).then((m) => { BOSS = m; if (!m.skin) console.warn('boss: animation never matched, showing the still model'); })
   .catch((e) => { BOSS_FAIL = 1; console.warn('boss', e); });
 // the flower pod the final form blooms out of (tools/director/make_pod.py); it also hides the wait while his model loads
