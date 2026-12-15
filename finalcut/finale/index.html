@@ -200,16 +200,16 @@ void main() {
   float z = m < 0. ? 1e4 : t * dot(rd, uFwd); gl_FragDepth = m < 0. ? 1. : clamp(((NF.x + NF.y) / (NF.y - NF.x) - 2. * NF.x * NF.y / ((NF.y - NF.x) * z)) * .5 + .5, 0., 1.);   // depth, so the mesh pass can sit inside the scene
 }`;
 const MVS = `#version 300 es
-in vec3 aP, aN, aC; in float aI; in vec2 aU, aJ, aW; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp; uniform float uAsp, uLine;
+in vec3 aP, aN, aC; in float aI; in vec2 aU, aJ, aW; out vec2 vU; uniform mat4 uM[42]; uniform vec3 uCam, uFwd, uRight, uUp, uPosScale, uPosOffset; uniform float uAsp, uLine;
 uniform highp sampler2D uSkin; uniform ivec4 uSkR; uniform vec4 uSkW; out vec3 vN, vC, vW, vL;
 vec3 sk(int b, vec4 p) { vec3 o = vec3(0); for (int k = 0; k < 4; k++) { if (uSkW[k] == 0.) continue; ivec2 t = ivec2(b * 3, uSkR[k]);   // a bone's 3x4 at four (clip, frame) rows, blended
   o += uSkW[k] * vec3(dot(texelFetch(uSkin, t, 0), p), dot(texelFetch(uSkin, t + ivec2(1, 0), 0), p), dot(texelFetch(uSkin, t + ivec2(2, 0), 0), p)); } return o; }
-void main() { mat4 M = uM[int(aI + .5)]; vec3 P = aP, Nn = aN;
-  if (aW.x + aW.y > 0. && uSkW != vec4(0)) { vec4 p = vec4(aP, 1.), q = vec4(aN, 0.); int a = int(aJ.x + .5), b = int(aJ.y + .5);   // the boss's tentacles: two-bone skinning from boss_anim.bin
+void main() { mat4 M = uM[int(aI + .5)]; vec3 P = aP * uPosScale + uPosOffset, Nn = aN;
+  if (aW.x + aW.y > 0. && uSkW != vec4(0)) { vec4 p = vec4(P, 1.), q = vec4(Nn, 0.); int a = int(aJ.x + .5), b = int(aJ.y + .5);   // the boss's tentacles: two-bone skinning from boss_anim.bin
     P = aW.x * sk(a, p) + aW.y * sk(b, p); Nn = aW.x * sk(a, q) + aW.y * sk(b, q); }
   vec3 w = (M * vec4(P, 1.)).xyz, n = normalize(mat3(M) * Nn); vec3 v = w - uCam; float z = dot(v, uFwd);
   w += n * uLine * (.006 + z * .0012) + normalize(v) * uLine * .03; v = w - uCam; z = dot(v, uFwd);   // the shell sits a touch behind him, so it shows only at his silhouette   // the outline pass pushes a black shell out along the normals
-  vN = n; vC = aC; vW = w; vL = aP; vU = aU; const float N = .05, F = 120.;
+  vN = n; vC = aC; vW = w; vL = P; vU = aU; const float N = .05, F = 120.;
   gl_Position = vec4(dot(v, uRight) * 1.5 / uAsp, dot(v, uUp) * 1.5, (F + N) / (F - N) * z - 2. * F * N / (F - N), z); }`;
 const MFS = `#version 300 es
 precision highp float; in vec3 vN, vC, vW, vL; in vec2 vU; uniform sampler2D uTex, uPV; uniform vec3 uTint; uniform float uPortal, uBossBlink, uWhite; uniform vec2 uVRes; uniform vec3 uCam, uE; uniform float uLine; out vec4 o;
@@ -270,51 +270,65 @@ const fetchP = (url, size, on, optional = false) => {
     if (!r.ok) {
       if (compressed && target === requestURL && r.status === 404) return fetch(url).then((fallback) => read(fallback, url));
       if (optional && r.status === 404) return null;
-      throw new Error(target + ' ' + r.status);
+      const error = new Error(target + ' ' + r.status); error.status = r.status; throw error;
     }
     const source = r.body || new Blob([await r.arrayBuffer()]).stream();
     const body = target === requestURL && compressed ? source.pipeThrough(new DecompressionStream('gzip')) : source;
     if (!on) return new Response(body).arrayBuffer();
-    const rd = body.getReader(), parts = []; let got = 0;
-    const pump = () => rd.read().then(({ done, value }) => { if (done) return new Blob(parts).arrayBuffer(); parts.push(value); got += value.length; on(Math.min(1, got / size)); return pump(); });
+    const rd = body.getReader(), parts = [], header = new Uint8Array(12); let got = 0, headerBytes = 0, expected = size;
+    const pump = () => rd.read().then(({ done, value }) => { if (done) return new Blob(parts).arrayBuffer(); parts.push(value); got += value.length;
+      if (headerBytes < header.length) { const take = Math.min(header.length - headerBytes, value.length); header.set(value.subarray(0, take), headerBytes); headerBytes += take;
+        if (headerBytes === header.length && header[0] === 0x67 && header[1] === 0x6c && header[2] === 0x54 && header[3] === 0x46) expected = new DataView(header.buffer).getUint32(8, true); }
+      on(expected ? Math.min(1, got / expected) : 0); return pump(); });
     return pump();
   };
   return fetch(requestURL).then((r) => read(r, requestURL));
 };
 const loadGLB = (url, names, size, on) => fetchP(url, size, on).then((buf) => {   // a glTF's nodes in `names` -> one VAO; part index = position in names
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
-  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
-    return a.componentType === 5126 ? new Float32Array(buf, o, n) : a.componentType === 5125 ? new Uint32Array(buf, o, n) : new Uint16Array(buf, o, n); };
+  const quant = J.asset.extras && J.asset.extras.directedByDankwaQuantization;
+  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], c = { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type], n = a.count * c, sizes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 },
+      bytes = sizes[a.componentType], stride = v.byteStride || c * bytes, o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), Type = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType];
+    if (!Type || !c) throw new Error('Unsupported accessor: ' + i); const out = new Type(n);
+    for (let row = 0; row < a.count; row++) for (let col = 0; col < c; col++) { const off = o + row * stride + col * bytes; out[row * c + col] = bytes === 1 ? (a.componentType === 5120 ? dv.getInt8(off) : dv.getUint8(off)) : bytes === 2 ? (a.componentType === 5122 ? dv.getInt16(off, true) : dv.getUint16(off, true)) : a.componentType === 5125 ? dv.getUint32(off, true) : dv.getFloat32(off, true); } return out; };
   const P = [], N = [], C = [], I = [], X = [], UV = []; const piv = {}, range = {};
-  J.nodes.forEach((nd) => { const pi = names.indexOf(nd.name); if (pi < 0 || nd.mesh == null) return; piv[nd.name] = nd.translation || [0, 0, 0]; const i0 = I.length;
+  J.nodes.forEach((nd) => { const pi = names.indexOf(nd.name); if (pi < 0 || nd.mesh == null) return; piv[nd.name] = nd.extras && nd.extras.directedByDankwaQuantizationPivot || nd.translation || [0, 0, 0]; const i0 = I.length;
     J.meshes[nd.mesh].primitives.forEach((pr) => { const pos = acc(pr.attributes.POSITION), nor = acc(pr.attributes.NORMAL), uv = pr.attributes.TEXCOORD_0 != null && J.materials[pr.material].pbrMetallicRoughness.baseColorTexture ? acc(pr.attributes.TEXCOORD_0) : null,   // flat-coloured materials ignore their UVs
         idx = acc(pr.indices), base = P.length / 3;
       const mt = J.materials[pr.material], e = mt.emissiveFactor || [0, 0, 0], c = (mt.pbrMetallicRoughness.baseColorFactor || [1, 1, 1]).map((v, i) => v + e[i] * 3);   // glow: colour pushed past 1
-      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); UV.push(uv ? uv[k * 2] : -1, uv ? uv[k * 2 + 1] : -1); } for (const k of idx) I.push(base + k); }); range[nd.name] = [i0, I.length - i0]; });
+      for (let k = 0; k < pos.length; k++) { P.push(pos[k]); N.push(nor[k]); } for (let k = 0; k < pos.length / 3; k++) { C.push(c[0], c[1], c[2]); X.push(pi); UV.push(uv ? uv[k * 2] : quant ? -32767 : -1, uv ? uv[k * 2 + 1] : quant ? -32767 : -1); } for (const k of idx) I.push(base + k); }); range[nd.name] = [i0, I.length - i0]; });
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  [[P, 3], [N, 3], [C, 3], [X, 1], [UV, 2]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 0, 0); });
+  const attributes = quant ? [[new Int16Array(P), 3, gl.SHORT, true], [new Int8Array(N), 3, gl.BYTE, true], [new Float32Array(C), 3, gl.FLOAT, false], [new Float32Array(X), 1, gl.FLOAT, false], [new Int16Array(UV), 2, gl.SHORT, true]] :
+    [[new Float32Array(P), 3, gl.FLOAT, false], [new Float32Array(N), 3, gl.FLOAT, false], [new Float32Array(C), 3, gl.FLOAT, false], [new Float32Array(X), 1, gl.FLOAT, false], [new Float32Array(UV), 2, gl.FLOAT, false]];
+  attributes.forEach(([d, n, type, normalized], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, type, normalized, 0, 0); });
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   const im = J.images && J.images[0];
   if (im) { const v = J.bufferViews[im.bufferView]; createImageBitmap(new Blob([new Uint8Array(buf, bin + (v.byteOffset || 0), v.byteLength)], { type: im.mimeType })).then((bmp) => {
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }); }
-  return { vao, n: I.length, piv, tex, range, P, X };
+  return { vao, n: I.length, piv, tex, range, P, X, quant };
 });
+const loadOptimizedGLB = (url, names, size, on) => loadGLB(url.replace(/\.glb(?=\?|$)/, '.qglb'), names, size, on).catch((error) => {
+  if (error.status !== 404) throw error;
+  return loadGLB(url, names, size, on);
+});
+const setQuant = (u, model) => { const q = model && model.quant; gl.uniform3f(u.uPosScale, q ? q.positionScale : 1, q ? q.positionScale : 1, q ? q.positionScale : 1);
+  gl.uniform3f(u.uPosOffset, ...(q ? q.positionOffset : [0, 0, 0])); };
 let MESH_FAIL = 0, MESH_P = 0;   // the fight waits for him: on a slow connection his model takes a while, and playing without him is confusing
-loadGLB('director.glb', PARTS, 1784772, (f) => (MESH_P = f)).then((m) => (MESH = m)).catch((e) => { MESH_FAIL = 1; console.warn('director', e); });
+loadOptimizedGLB('director.glb', PARTS, 1784772, (f) => (MESH_P = f)).then((m) => (MESH = m)).catch((e) => { MESH_FAIL = 1; console.warn('director', e); });
 const WPN = ['ink', 'reel', 'spot', 'portal', 'reelWheel'], WNAME = ['INK PEN', 'REEL LAUNCHER', 'SPOTLIGHT', 'PORTAL SLATE']; let GUNS = null;
-loadGLB('weapons.glb', WPN).then((m) => (GUNS = m));
+loadOptimizedGLB('weapons.glb', WPN).then((m) => (GUNS = m));
 const BOSS_PARTS = ['torso', 'torsoGhost', 'armsCrossed', 'armsGhost', 'tentNormal', 'tentAttack', 'upperArmR', 'foreArmR', 'handR', 'upperArmL', 'foreArmL', 'handL'];
 let BOSS = null;
-// model + animation must be the same build: a browser holding a cached older boss.glb next to a newer boss_anim.bin (or the
+// model + animation must be the same build: a browser holding a cached older boss.qglb next to a newer boss_anim.bin (or the
 // reverse) can't skin him, and he'd show as the old still model. On a mismatch, fetch both again past the cache.
-const loadBoss = (q) => loadGLB('boss.glb' + q, BOSS_PARTS).then((m) => fetchP('boss_anim.bin' + q, undefined, undefined, true).then((b) => { if (b) bossSkin(m, b); return m; }));
+const loadBoss = (q) => loadOptimizedGLB('boss.glb' + q, BOSS_PARTS).then((m) => fetchP('boss_anim.bin' + q, undefined, undefined, true).then((b) => { if (b) bossSkin(m, b); return m; }));
 loadBoss('').then((m) => (m.skin ? m : loadBoss('?r=' + Date.now()))).then((m) => { BOSS = m; if (!m.skin) console.warn('boss: animation never matched, showing the still model'); })
   .catch((e) => { BOSS_FAIL = 1; console.warn('boss', e); });
 // the flower pod the final form blooms out of (tools/director/make_pod.py); it also hides the wait while his model loads
 const POD_PARTS = ['podBulb', 'podCore', 'petal0', 'petal1', 'petal2', 'petal3', 'petal4', 'petal5']; let POD = null;
-loadGLB('pod.glb', POD_PARTS).then((m) => { POD = m; }).catch((e) => console.warn('pod', e));
+loadOptimizedGLB('pod.glb', POD_PARTS).then((m) => { POD = m; }).catch((e) => console.warn('pod', e));
 const domeY = (x, z, k) => { const u = k * k - (x * x + z * z) / (19.7 * 19.7); return u > 0 ? 12 * Math.sqrt(u) - 1 : -1; };   // height of the final form's flesh dome (the shader's ellipsoid, scaled by k) at x, z
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 function podMats(at, T) {   // T = formT: rise 0-0.7, closed and breathing until he's loaded, bloom 1.2-2.1, sink 3.0-4.2
@@ -1024,9 +1038,9 @@ function fight(dt) {
   if (S.win && S.t - S.win > 7) { sessionStorage.removeItem('finalcut-replay'); location.href = '../end/'; }   // straight to the credits: the Reel 3 replay belongs after Reel 3
 }
 function drawFight(mu, one) {
-  const tint = (c) => gl.uniform3f(mu.uTint, c[0], c[1], c[2]), draw = (P, m, c) => { tint(c); one(m, P.vao, 0, P.n); };
+  const tint = (c) => gl.uniform3f(mu.uTint, c[0], c[1], c[2]), draw = (P, m, c) => { tint(c); one(m, P.vao, 0, P.n, P); };
   for (const s of S.shots) {
-    if (s.k === 'reel' && GUNS) { tint([1, 1, 1]); one(M4.mul(orient(s.p, s.v, [1.3, 1.3, 1.3]), M4.Rx(s.t * 25)), GUNS.vao, ...GUNS.range.reelWheel); }   // the reel itself, spinning through the air
+    if (s.k === 'reel' && GUNS) { tint([1, 1, 1]); one(M4.mul(orient(s.p, s.v, [1.3, 1.3, 1.3]), M4.Rx(s.t * 25)), GUNS.vao, ...GUNS.range.reelWheel, GUNS); }   // the reel itself, spinning through the air
     else draw(SPH, orient(s.p, s.v, s.k === 'ink' ? [0.08, 0.08, 0.16] : [0.13, 0.13, 0.13]), s.k === 'ink' ? [1.1, 3.4, 4] : [3.2, 1, 3.8]); }
   for (const h of S.haz) {
     if (h.k === 'orb') { draw(SPH, orient(h.p, [0, 0, 1], [0.34, 0.34, 0.34]), h.back ? [3.2, 1, 3.8] : h.psy ? [2.4, 0.7, 4] : [4, 0.55, 0.4]); draw(SPH, orient(h.p, [0, 0, 1], [0.2, 0.2, 0.2]), [4, 3.5, 3]); }
@@ -1176,22 +1190,22 @@ function render(dt) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); }
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
   if (MESH) {   // the director, depth-tested against the marched scene, cel-shaded with a rim outline
-    const mu = ME.u, wname = WPN[S.wpn]; gl.useProgram(ME.p); gl.uniform3f(mu.uTint, 1, 1, 1); gl.uniform1f(mu.uBossBlink, 0); gl.bindVertexArray(MESH.vao);
+    const mu = ME.u, wname = WPN[S.wpn]; gl.useProgram(ME.p); setQuant(mu, MESH); gl.uniform3f(mu.uTint, 1, 1, 1); gl.uniform1f(mu.uBossBlink, 0); gl.bindVertexArray(MESH.vao);
     gl.uniformMatrix4fv(mu['uM[0]'], false, new Float32Array(p.down > 0 ? pose(p, S.face, nrm([-S.face[0] * 0.3, -1, -S.face[2] * 0.3]), 1, S.t, 'ink') : pose(p, S.face, S.aim, p.land > 0 ? 1 - 0.22 * p.land / 0.2 : 1, S.t, wname)));
     gl.uniform3fv(mu.uCam, S.cam.at); gl.uniform3fv(mu.uFwd, fwd); gl.uniform3fv(mu.uRight, rt); gl.uniform3fv(mu.uUp, up); gl.uniform3fv(mu.uE, S.eye); gl.uniform1f(mu.uAsp, w / h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, MESH.tex); gl.uniform1i(mu.uTex, 0);
     gl.uniform1f(mu.uLine, 0); gl.drawElements(gl.TRIANGLES, MESH.n, gl.UNSIGNED_INT, 0);   // no culling: decimation flipped a few faces, so the shader turns normals to the camera
-    const one = (m, vao, i0, n) => { const all = new Float32Array(16 * 42); for (let i = 0; i < 42; i++) all.set(m, i * 16);   // every slot: a mesh's part index picks one
+    const one = (m, vao, i0, n, model = null) => { setQuant(mu, model); const all = new Float32Array(16 * 42); for (let i = 0; i < 42; i++) all.set(m, i * 16);   // every slot: a mesh's part index picks one
       gl.bindVertexArray(vao); gl.uniformMatrix4fv(mu['uM[0]'], false, all); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, i0 * 4); };
-    if (GUNS && S.drop) one(S.drop.m, GUNS.vao, ...GUNS.range[S.drop.w]);   // knocked out of his hands
+    if (GUNS && S.drop) one(S.drop.m, GUNS.vao, ...GUNS.range[S.drop.w], GUNS);   // knocked out of his hands
     if (GUNS && !S.drop) {   // the weapon, where pose() put it; the reel keeps turning, faster when he runs
-      one(pose.gun, GUNS.vao, ...GUNS.range[wname]);
-      if (wname === 'reel') one(M4.mul(M4.mul(pose.gun, M4.T(...GUNS.piv.reelWheel)), M4.Rx(S.reelA)), GUNS.vao, ...GUNS.range.reelWheel);
+      one(pose.gun, GUNS.vao, ...GUNS.range[wname], GUNS);
+      if (wname === 'reel') one(M4.mul(M4.mul(pose.gun, M4.T(...GUNS.piv.reelWheel)), M4.Rx(S.reelA)), GUNS.vao, ...GUNS.range.reelWheel, GUNS);
     }
     drawFight(mu, one);
     if (POD && S.final && S.formT < 4.2) {   // he blooms out of a pod: no stand-in while his model loads
       const pm = podMats([S.eye[0], 0, S.eye[2]], S.formT), all = new Float32Array(16 * 42);
       POD_PARTS.forEach((kn, i) => all.set(pm[kn], i * 16));
-      gl.bindVertexArray(POD.vao); gl.uniformMatrix4fv(mu['uM[0]'], false, all); gl.uniform3f(mu.uTint, 1, 1, 1); gl.uniform1f(mu.uWhite, 0); gl.uniform1f(mu.uBossBlink, 0);
+      setQuant(mu, POD); gl.bindVertexArray(POD.vao); gl.uniformMatrix4fv(mu['uM[0]'], false, all); gl.uniform3f(mu.uTint, 1, 1, 1); gl.uniform1f(mu.uWhite, 0); gl.uniform1f(mu.uBossBlink, 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, POD.tex); gl.uniform1i(mu.uTex, 0); gl.drawElements(gl.TRIANGLES, POD.n, gl.UNSIGNED_INT, 0);
     }
     if (BOSS && (S.form > 0.5 || S.cgrab)) {
@@ -1202,7 +1216,7 @@ function render(dt) {
         const mats = poseBoss(bp, bf, opts);
         const all = new Float32Array(16 * 42);
         BOSS_PARTS.forEach((kn, i) => all.set(mats[kn], i * 16));
-        gl.bindVertexArray(BOSS.vao);
+        setQuant(mu, BOSS); gl.bindVertexArray(BOSS.vao);
         gl.uniformMatrix4fv(mu['uM[0]'], false, all);
         gl.uniform3f(mu.uTint, tCol[0], tCol[1], tCol[2]); gl.uniform1f(mu.uWhite, opts.white ? 1 : 0);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, BOSS.tex); gl.uniform1i(mu.uTex, 0);
